@@ -51,7 +51,7 @@ jobs:
       - run: flutter pub get
       - name: Write deployment build identifier
         run: printf '{"build":"%s-%s"}\\n' "$GITHUB_RUN_ID" "$GITHUB_RUN_ATTEMPT" > web/build-info.json
-      - run: flutter build web --release --web-content-hash --base-href "/${{ github.event.repository.name }}/"
+      - run: flutter build web --release --web-content-hash --base-href "/${{ github.event.repository.name }}/" --dart-define=NIRON_API_BASE_URL="${{ vars.NIRON_API_BASE_URL }}"
       - uses: actions/upload-artifact@v4
         with:
           name: nir-academy-ai-web
