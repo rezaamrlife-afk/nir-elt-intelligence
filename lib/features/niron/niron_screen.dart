@@ -50,6 +50,7 @@ class _NironScreenState extends State<NironScreen> {
   bool _busy = false;
   String? _error;
   Map<String, dynamic>? _coreOutput;
+  String _coreResultSection = 'diagnosis';
   List<Map<String, dynamic>> _words = [];
   int _wordIndex = 0;
   bool _revealed = true;
@@ -402,7 +403,7 @@ class _NironScreenState extends State<NironScreen> {
         ),
         if (_coreOutput != null) ...[
           const SizedBox(height: 16),
-          _renderMap(context, _coreOutput!, title: 'NIRON analysis'),
+          _coreResultPanel(context),
           if (_coreType == 'grammar')
             OutlinedButton.icon(
               onPressed: () async {
@@ -421,6 +422,61 @@ class _NironScreenState extends State<NironScreen> {
     );
   }
 
+  Widget _coreResultPanel(BuildContext context) {
+    const sections = [
+      ('diagnosis', 'Diagnosis', Icons.psychology_outlined),
+      ('analysis', 'Analysis', Icons.analytics_outlined),
+      ('practice', 'Practice', Icons.edit_note_outlined),
+      ('pathway', 'Pathway', Icons.route_outlined),
+      ('definitions', 'Definitions', Icons.menu_book_outlined),
+    ];
+    final data = _coreOutput ?? <String, dynamic>{};
+    final children = <Widget>[];
+    switch (_coreResultSection) {
+      case 'diagnosis':
+        for (final key in ['diagnosis', 'analysis', 'core_content']) {
+          final value = data[key];
+          if (value is Map) children.add(_renderMap(context, Map<String, dynamic>.from(value), title: _pretty(key)));
+        }
+        break;
+      case 'analysis':
+        for (final key in ['ielts_application', 'error_intelligence']) {
+          final value = data[key];
+          if (value is Map) children.add(_renderMap(context, Map<String, dynamic>.from(value), title: _pretty(key)));
+        }
+        break;
+      case 'practice':
+      case 'pathway':
+        final value = data[_coreResultSection];
+        if (value is Map) children.add(_renderMap(context, Map<String, dynamic>.from(value), title: _pretty(_coreResultSection)));
+        break;
+      case 'definitions':
+        final value = data['definitions'];
+        if (value is List) {
+          for (var index = 0; index < value.length; index++) {
+            final entry = value[index];
+            if (entry is Map) children.add(_renderMap(context, Map<String, dynamic>.from(entry), title: 'Definition ' + (index + 1).toString()));
+          }
+        }
+        if (children.isEmpty) children.add(const Card(child: Padding(padding: EdgeInsets.all(14), child: Text('No definitions were returned for this analysis.'))));
+        break;
+    }
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      const Text('NIRON Intelligence Report', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
+      const SizedBox(height: 10),
+      SingleChildScrollView(scrollDirection: Axis.horizontal, child: Row(children: [
+        for (final section in sections)
+          Padding(padding: const EdgeInsetsDirectional.only(end: 8), child: ChoiceChip(
+            avatar: Icon(section.$3, size: 17),
+            label: Text(section.$2),
+            selected: _coreResultSection == section.$1,
+            onSelected: (_) => setState(() => _coreResultSection = section.$1),
+          )),
+      ])),
+      const SizedBox(height: 10),
+      ...children,
+    ]);
+  }
   Widget _vocabularyPanel(BuildContext context) {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
