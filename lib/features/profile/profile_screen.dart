@@ -43,6 +43,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
   late Set<String> _skillSet;
   late Set<String> _interestSet;
   late double _progress;
+  late final AppState _app;
 
   Set<String> _csv(String? v) =>
       (v ?? '').split(',').where((e) => e.isNotEmpty).toSet();
@@ -51,6 +52,8 @@ class _ProfileScreenState extends State<ProfileScreen> {
   void initState() {
     super.initState();
     final app = context.getInheritedWidgetOfExactType<AppScope>()!.notifier!;
+    _app = app;
+    app.registerDirtyProbe(_isDirty);
     _pf = Map<String, String>.of(app.pf);
     _name = TextEditingController(text: app.profileName);
     _goal = TextEditingController(text: app.profileGoal);
@@ -64,12 +67,34 @@ class _ProfileScreenState extends State<ProfileScreen> {
 
   @override
   void dispose() {
+    _app.unregisterDirtyProbe(_isDirty);
     _name.dispose();
     _goal.dispose();
     for (final c in _c.values) {
       c.dispose();
     }
     super.dispose();
+  }
+
+  /// True when the form holds edits that are not saved yet (blocks automatic updates).
+  bool _isDirty() {
+    final a = _app;
+    if (_name.text.trim() != a.profileName ||
+        _goal.text.trim() != a.profileGoal ||
+        _level != a.profileLevel ||
+        _role != a.role) {
+      return true;
+    }
+    for (final e in _c.entries) {
+      if (e.value.text.trim() != (a.pf[e.key] ?? '')) return true;
+    }
+    bool differs(Set<String> x, Set<String> y) => x.length != y.length || !x.containsAll(y);
+    if (differs(_skillSet, _csv(a.pf['lSkills'])) ||
+        differs(_interestSet, _csv(a.pf['gInterests']))) {
+      return true;
+    }
+    if (_progress.round() != (double.tryParse(a.pf['lProgress'] ?? '') ?? 0).round()) return true;
+    return _prefLang != (a.pf['gLang'] ?? a.locale.languageCode);
   }
 
   TextEditingController _ctl(String key) =>
