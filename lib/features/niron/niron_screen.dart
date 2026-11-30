@@ -1433,8 +1433,10 @@ class _NironScreenState extends State<NironScreen> {
         final activeHubs = sharedTerms.entries.where((entry) => entry.value.length >= 2).toList()
           ..sort((a, b) => b.value.length.compareTo(a.value.length));
         final activeFamilies = familyGroups.entries.where((entry) => entry.value.length >= 2).toList();
-        final selected = items.where((item) => item['id'].toString() == _networkSelectedId).firstOrNull;
-        final selectedItem = selected;
+        Map<String, dynamic>? selectedItem;
+        for (final item in items) {
+          if (item['id'].toString() == _networkSelectedId) selectedItem = item;
+        }
         final selectedId = selectedItem?['id']?.toString();
         final related = <String, String>{};
         if (selectedId != null) {
