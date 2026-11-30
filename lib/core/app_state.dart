@@ -42,6 +42,15 @@ class AppState extends ChangeNotifier {
   String profileLevel = 'B1';
   String profileGoal = '';
 
+  /// 'general' | 'teacher' | 'learner'
+  String role = 'general';
+
+  /// Role-specific profile fields (keys such as tSpec, lTarget, gEmail).
+  Map<String, String> pf = {};
+
+  /// Settings preferences (notifications, accessibility, AI, privacy).
+  Map<String, String> prefs = {};
+
   static Future<AppState> load() async {
     final p = await SharedPreferences.getInstance();
     final s = AppState._(p);
@@ -56,6 +65,9 @@ class AppState extends ChangeNotifier {
     profileName = _p.getString('p_name') ?? '';
     profileLevel = _p.getString('p_level') ?? 'B1';
     profileGoal = _p.getString('p_goal') ?? '';
+    role = _p.getString('role') ?? 'general';
+    pf = _readMap('pf');
+    prefs = _readMap('prefs');
 
     final raw = _p.getString('chats');
     if (raw == null) {
@@ -78,8 +90,25 @@ class AppState extends ChangeNotifier {
 
   void _sort() => chats.sort((a, b) => b.updated.compareTo(a.updated));
 
-  void _saveChats() =>
-      _p.setString('chats', jsonEncode(chats.map((c) => c.toJson()).toList()));
+  Map<String, String> _readMap(String key) {
+    final raw = _p.getString(key);
+    if (raw == null) return {};
+    try {
+      return Map<String, String>.from(jsonDecode(raw) as Map);
+    } catch (_) {
+      return {};
+    }
+  }
+
+  void _writeMap(String key, Map<String, String> m) => _p.setString(key, jsonEncode(m));
+
+  void _saveChats() {
+    if (!saveHistory) {
+      _p.setString('chats', '[]');
+      return;
+    }
+    _p.setString('chats', jsonEncode(chats.map((c) => c.toJson()).toList()));
+  }
 
   Chat get current {
     for (final c in chats) {
@@ -150,6 +179,7 @@ class AppState extends ChangeNotifier {
       prompt: t,
       options: meta,
       history: List<Message>.of(chat.messages),
+      preferences: {...pf, ...prefs, 'role': role},
     ));
 
     chat.messages.add(Message(
@@ -206,6 +236,44 @@ class AppState extends ChangeNotifier {
     _p.setString('p_name', profileName);
     _p.setString('p_level', profileLevel);
     _p.setString('p_goal', profileGoal);
+    notifyListeners();
+  }
+
+  void saveRoleProfile(String newRole, Map<String, String> data) {
+    role = newRole;
+    pf = {...pf, ...data};
+    _p.setString('role', role);
+    _writeMap('pf', pf);
+    notifyListeners();
+  }
+
+  void setPref(String key, String value) {
+    prefs[key] = value;
+    _writeMap('prefs', prefs);
+    if (key == 'saveHistory') _saveChats();
+    notifyListeners();
+  }
+
+  bool pref(String key, {bool def = false}) =>
+      prefs.containsKey(key) ? prefs[key] == '1' : def;
+
+  bool get saveHistory => pref('saveHistory', def: true);
+  bool get boldText => pref('bold');
+  double get textScale => double.tryParse(prefs['textScale'] ?? '') ?? 1.0;
+
+  /// Clears the local profile, role fields and chats (theme and language stay).
+  void resetProfileAndData() {
+    profileName = '';
+    profileLevel = 'B1';
+    profileGoal = '';
+    role = 'general';
+    pf = {};
+    chats.clear();
+    activeId = null;
+    for (final k in ['p_name', 'p_level', 'p_goal', 'role', 'pf']) {
+      _p.remove(k);
+    }
+    _saveChats();
     notifyListeners();
   }
 
