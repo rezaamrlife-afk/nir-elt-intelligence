@@ -2,9 +2,9 @@ name: Build NIR Intelligence
 
 on:
   push:
-    branches: [main]
+    branches: [main, feature/niron-parity-phase1]
   pull_request:
-    branches: [main]
+    branches: [main, feature/niron-native-integration]
   workflow_dispatch:
 
 permissions:
@@ -13,6 +13,22 @@ permissions:
   id-token: write
 
 jobs:
+  quality:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+      - name: Generate platform folders
+        run: |
+          flutter create --org academy.nir --project-name nir_academy_ai --platforms android,web .
+          rm -f test/widget_test.dart
+      - run: flutter pub get
+      - run: flutter analyze
+      - run: flutter test
+
   android:
     runs-on: ubuntu-latest
     steps:
@@ -57,7 +73,7 @@ jobs:
           name: nir-academy-ai-web
           path: build/web
       - name: Prepare GitHub Pages artifact
-        if: github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main')
+        if: (github.event_name == 'push' && github.ref == 'refs/heads/main') || (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main')
         uses: actions/upload-pages-artifact@v3
         with:
           path: build/web
