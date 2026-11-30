@@ -1,5 +1,8 @@
 const UPSTREAM = "https://niron-nir-academy-ai.vercel.app";
-const ALLOWED_ORIGIN = "https://rezaamrlife-afk.github.io";
+const ALLOWED_ORIGINS = new Set([
+  "https://rezaamrlife-afk.github.io",
+  "https://nir-elt-intelligence-git-featu-2b797f-rezaamrlife-afks-projects.vercel.app",
+]);
 const ALLOWED_PATHS = new Set(["/api/grok", "/api/vocab", "/api/dictionary"]);
 const MAX_BODY_BYTES = 24 * 1024;
 
@@ -16,7 +19,7 @@ function cors(origin) {
 export default {
   async fetch(request) {
     const origin = request.headers.get("Origin") || "";
-    if (origin !== ALLOWED_ORIGIN) {
+    if (!ALLOWED_ORIGINS.has(origin)) {
       return new Response("Forbidden origin", { status: 403 });
     }
 
