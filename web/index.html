@@ -16,43 +16,86 @@
 </head>
 <body>
   <script>
-    // Check Flutter's generated version metadata and offer a safe reload after deployment.
+    // NIR Intelligence: event-driven update detection (no polling).
+    // This script only ANNOUNCES a new deployment ('nir-update-ready'); the Flutter app
+    // decides when a reload is safe and then asks for it ('nir-apply-update').
+    window.__NIR_BUILD = '__BUILD_ID__'; // stamped by CI; stays a placeholder in local builds
     (function () {
-      let currentVersion = null;
-      let updatePrompted = false;
+      var sw = navigator.serviceWorker;
+      var hadController = !!(sw && sw.controller);
+      var reg = null, announced = false, lastCheck = 0;
 
-      async function readVersion() {
-        const url = new URL('build-info.json', document.baseURI);
-        url.searchParams.set('check', Date.now().toString());
-        const response = await fetch(url, { cache: 'no-store' });
-        if (!response.ok) throw new Error('Version check failed');
-        return await response.json();
-      }
-
-      async function checkForUpdate() {
-        if (document.visibilityState !== 'visible' || updatePrompted) return;
+      function recentlyApplied() {
         try {
-          const latestVersion = await readVersion();
-          if (currentVersion === null) {
-            currentVersion = JSON.stringify(latestVersion);
-            return;
-          }
-          if (JSON.stringify(latestVersion) !== currentVersion) {
-            updatePrompted = true;
-            if (window.confirm('A new version of NIR Intelligence is available. Reload now to update?')) {
-              window.location.reload();
-            }
-          }
-        } catch (_) {
-          // Keep the app usable if the version endpoint is temporarily unavailable.
-        }
+          var t = Number(sessionStorage.getItem('nirAppliedAt'));
+          return t && Date.now() - t < 120000; // guards against reload loops on stale CDN
+        } catch (_) { return false; }
+      }
+      function announce() {
+        if (announced || recentlyApplied()) return;
+        announced = true;
+        window.dispatchEvent(new CustomEvent('nir-update-ready'));
+      }
+      function watch(r) {
+        if (!r || reg === r) return;
+        reg = r;
+        if (r.waiting && hadController) announce();
+        r.addEventListener('updatefound', function () {
+          var w = r.installing;
+          if (!w) return;
+          w.addEventListener('statechange', function () {
+            if (w.state === 'installed' && hadController) announce();
+          });
+        });
+      }
+      if (sw) {
+        sw.getRegistration().then(watch).catch(function () {});
+        sw.ready.then(watch).catch(function () {});
+        sw.addEventListener('controllerchange', function () { if (hadController) announce(); });
       }
 
-      readVersion()
-        .then((version) => { currentVersion = JSON.stringify(version); })
-        .catch(() => {});
-      window.setInterval(checkForUpdate, 60000);
-      window.addEventListener('focus', checkForUpdate);
+      function readBuild() {
+        var url = new URL('build-info.json', document.baseURI);
+        url.searchParams.set('check', Date.now().toString());
+        return fetch(url, { cache: 'no-store' }).then(function (r) {
+          if (!r.ok) throw new Error('no build info');
+          return r.json();
+        });
+      }
+      // Runs only on events (load, tab visible, back online): never on a timer.
+      function check() {
+        var now = Date.now();
+        if (announced || now - lastCheck < 30000) return;
+        lastCheck = now;
+        if (reg) reg.update().catch(function () {});
+        var mine = window.__NIR_BUILD;
+        if (!mine || mine.indexOf('__') === 0) return; // local/dev build
+        readBuild().then(function (info) {
+          if (info && info.build && info.build !== mine) announce();
+        }).catch(function () {});
+      }
+      window.addEventListener('nir-check-update', check);
+      window.addEventListener('load', function () { setTimeout(check, 3000); });
+
+      window.addEventListener('nir-apply-update', function () {
+        var done = false;
+        function reload() {
+          if (done) return;
+          done = true;
+          try { sessionStorage.setItem('nirAppliedAt', String(Date.now())); } catch (_) {}
+          window.location.reload();
+        }
+        if (!reg || !sw) return reload();
+        reg.update().catch(function () {}).then(function () {
+          if (reg.installing || reg.waiting) {
+            sw.addEventListener('controllerchange', reload);
+            if (reg.waiting) reg.waiting.postMessage('skipWaiting');
+            setTimeout(reload, 4000);
+          } else {
+            reload();
+          }
+        });
+      });
     })();
   </script>
   <script src="flutter_bootstrap.js" async></script>
