@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../../core/app_state.dart';
 import '../../core/ext.dart';
 import '../../core/l10n.dart';
 import '../../core/widgets.dart';
@@ -43,7 +44,11 @@ void showModePicker(BuildContext context) {
                           ? Icon(Icons.check_rounded, color: ctx.cs.primary)
                           : null,
                       onTap: () {
-                        app.setMode(m.id);
+                        if (m.id == 'niron') {
+                          app.setSection(Section.niron);
+                        } else {
+                          app.setMode(m.id);
+                        }
                         Navigator.pop(ctx);
                       },
                     ),
