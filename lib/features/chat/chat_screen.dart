@@ -24,6 +24,21 @@ class _ChatScreenState extends State<ChatScreen> {
   final _scroll = ScrollController();
   final _focus = FocusNode();
   int _lastCount = -1;
+  String _savedDraft = '';
+
+  @override
+  void initState() {
+    super.initState();
+    final app = context.getInheritedWidgetOfExactType<AppScope>()!.notifier!;
+    _savedDraft = app.draftText;
+    _ctrl.text = _savedDraft;
+    _ctrl.addListener(() {
+      if (_ctrl.text != _savedDraft) {
+        _savedDraft = _ctrl.text;
+        app.saveDraftText(_savedDraft);
+      }
+    });
+  }
 
   @override
   void dispose() {
