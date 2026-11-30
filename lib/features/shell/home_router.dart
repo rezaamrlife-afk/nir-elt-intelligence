@@ -5,6 +5,7 @@ import '../../core/ext.dart';
 import '../chat/chat_screen.dart';
 import '../history/history_screen.dart';
 import '../modes/modes_screen.dart';
+import '../niron/niron_screen.dart';
 import '../profile/profile_screen.dart';
 import '../settings/settings_screen.dart';
 
@@ -19,6 +20,7 @@ class HomeRouter extends StatelessWidget {
       Section.chat => const ChatScreen(),
       Section.history => const HistoryScreen(),
       Section.modes => const ModesScreen(),
+      Section.niron => const NironScreen(),
       Section.profile => const ProfileScreen(),
       Section.settings => const SettingsScreen(),
     };
