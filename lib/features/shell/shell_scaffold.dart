@@ -86,7 +86,7 @@ class Sidebar extends StatelessWidget {
                 const SizedBox(width: 10),
                 Expanded(
                   child: Text(
-                    'NIR Academy AI',
+                    'NIR Intelligence',
                     style: Theme.of(context)
                         .textTheme
                         .titleMedium
