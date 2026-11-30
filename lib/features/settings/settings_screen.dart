@@ -248,6 +248,110 @@ class SettingsScreen extends StatelessWidget {
   }
 }
 
+class _AccountAccessPreview extends StatefulWidget {
+  const _AccountAccessPreview();
+
+  @override
+  State<_AccountAccessPreview> createState() => _AccountAccessPreviewState();
+}
+
+class _AccountAccessPreviewState extends State<_AccountAccessPreview> {
+  bool _create = false;
+  bool _forgot = false;
+  bool _showPassword = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final cs = context.cs;
+    final title = context.t('authTitle');
+    return AlertDialog(
+      title: Text(title),
+      content: SingleChildScrollView(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            SegmentedButton<String>(
+              showSelectedIcon: false,
+              segments: [
+                ButtonSegment(value: 'signin', label: Text(context.t('authSignIn'))),
+                ButtonSegment(value: 'create', label: Text(context.t('authCreate'))),
+              ],
+              selected: {_create ? 'create' : 'signin'},
+              onSelectionChanged: (s) => setState(() {
+                _create = s.first == 'create';
+                _forgot = false;
+              }),
+            ),
+            if (_create) ...[
+              const SizedBox(height: 14),
+              TextField(decoration: InputDecoration(labelText: context.t('authName'))),
+            ],
+            const SizedBox(height: 12),
+            TextField(
+              keyboardType: TextInputType.emailAddress,
+              decoration: InputDecoration(labelText: context.t('authEmail')),
+            ),
+            if (!_forgot) ...[
+              const SizedBox(height: 12),
+              TextField(
+                obscureText: !_showPassword,
+                decoration: InputDecoration(
+                  labelText: context.t('authPassword'),
+                  suffixIcon: IconButton(
+                    onPressed: () => setState(() => _showPassword = !_showPassword),
+                    icon: Icon(_showPassword ? Icons.visibility_off : Icons.visibility),
+                  ),
+                ),
+              ),
+            ],
+            if (_create) ...[
+              const SizedBox(height: 12),
+              TextField(
+                obscureText: true,
+                decoration: InputDecoration(labelText: context.t('authConfirm')),
+              ),
+            ],
+            if (!_create && !_forgot)
+              Align(
+                alignment: AlignmentDirectional.centerEnd,
+                child: TextButton(
+                  onPressed: () => setState(() => _forgot = true),
+                  child: Text(context.t('authForgot')),
+                ),
+              ),
+            if (_forgot)
+              Align(
+                alignment: AlignmentDirectional.centerStart,
+                child: TextButton(
+                  onPressed: () => setState(() => _forgot = false),
+                  child: Text(context.t('authBack')),
+                ),
+              ),
+            const SizedBox(height: 8),
+            Text(
+              context.t('authNote'),
+              style: TextStyle(color: cs.onSurfaceVariant, fontSize: 12, height: 1.4),
+            ),
+            const SizedBox(height: 12),
+            OutlinedButton.icon(
+              onPressed: null,
+              icon: const Icon(Icons.link_off_rounded),
+              label: Text(context.t('authDisabled')),
+            ),
+          ],
+        ),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.pop(context),
+          child: Text(context.t('cancel')),
+        ),
+      ],
+    );
+  }
+}
+
 /// Rounded surface that keeps ink splashes visible.
 class _Group extends StatelessWidget {
   const _Group({required this.children});
