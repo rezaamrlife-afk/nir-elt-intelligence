@@ -127,6 +127,21 @@ class NironLocalStore {
     item['dueAt'] = dueAt.toIso8601String();
     item['lastReviewedAt'] = reviewedAt.toIso8601String();
     await _save(items);
+
+    // Keep vocabulary-review evidence in the same local learning timeline
+    // used by the dashboard; the original NIRON app remains untouched.
+    final practice = await _readList(_practiceLogKey);
+    practice.insert(0, {
+      'id': reviewedAt.microsecondsSinceEpoch.toString(),
+      'kind': 'vocabulary-review',
+      'itemId': id,
+      'category': 'Vocabulary review',
+      'correct': grade > 0,
+      'grade': grade,
+      'answer': const ['Again', 'Hard', 'Good', 'Easy'][grade],
+      'createdAt': reviewedAt.toIso8601String(),
+    });
+    await _writeList(_practiceLogKey, practice.take(1000).toList());
   }
 
   Future<void> remove(String id) async {
