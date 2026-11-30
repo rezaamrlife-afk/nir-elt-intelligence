@@ -1149,9 +1149,22 @@ class _NironScreenState extends State<NironScreen> {
               Card(child: ExpansionTile(
                 title: Text(note['title']?.toString() ?? 'Grammar note'),
                 subtitle: Text(note['createdAt']?.toString().split('T').first ?? ''),
-                children: [if (note['analysis'] is Map) Padding(
-                  padding: const EdgeInsets.all(12),
-                  child: _renderMap(context, Map<String, dynamic>.from(note['analysis'] as Map), title: 'Saved analysis'))],
+                children: [
+                  if (note['analysis'] is Map) Padding(
+                    padding: const EdgeInsets.all(12),
+                    child: _renderMap(context, Map<String, dynamic>.from(note['analysis'] as Map), title: 'Saved analysis')),
+                  Align(
+                    alignment: AlignmentDirectional.centerEnd,
+                    child: IconButton(
+                      tooltip: 'Remove saved grammar note',
+                      onPressed: () async {
+                        await _localStore.removeGrammarNote(note['id'].toString());
+                        if (mounted) setState(() {});
+                      },
+                      icon: const Icon(Icons.delete_outline),
+                    ),
+                  ),
+                ],
               )),
         ]);
       },
@@ -1230,7 +1243,7 @@ class _NironScreenState extends State<NironScreen> {
                     final correct = _clozeMode == 'choose'
                         ? _normalisePractice(given) == _normalisePractice(term)
                         : _normalisePractice(given) == _normalisePractice(surface);
-                    await _localStore.recordPractice(kind: 'cloze', itemId: selected!['id'].toString(),
+                    await _localStore.recordPractice(kind: 'cloze', itemId: chosenItem['id'].toString(),
                       category: chosenItem['cefr']?.toString() ?? 'Vocabulary', correct: correct, answer: given);
                     if (mounted) setState(() => _clozeCorrect = correct);
                   }, child: const Text('Check answer'))
