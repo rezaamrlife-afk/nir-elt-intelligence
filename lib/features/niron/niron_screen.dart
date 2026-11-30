@@ -41,6 +41,7 @@ class _NironScreenState extends State<NironScreen> {
   List<Map<String, dynamic>> _words = [];
   int _wordIndex = 0;
   bool _revealed = true;
+  final Set<String> _revealedReviewIds = <String>{};
   Map<String, dynamic>? _dictionaryEntry;
   List<String> _suggestions = [];
 
@@ -665,41 +666,55 @@ class _NironScreenState extends State<NironScreen> {
                             Text(item['cefr']?.toString() ?? 'B1'),
                           ],
                         ),
-                        if ((item['meaning'] ?? '').toString().isNotEmpty) ...[
-                          const SizedBox(height: 6),
-                          Text(item['meaning'].toString()),
-                        ],
-                        if ((item['example'] ?? '').toString().isNotEmpty) ...[
-                          const SizedBox(height: 6),
-                          Text(item['example'].toString(), style: const TextStyle(fontStyle: FontStyle.italic)),
-                        ],
-                        const SizedBox(height: 10),
-                        Wrap(
-                          spacing: 8,
-                          children: [
-                            OutlinedButton(
-                              onPressed: () async {
-                                await _localStore.review(item['id'].toString(), knewAnswer: false);
-                                if (mounted) setState(() {});
-                              },
-                              child: const Text('Again'),
-                            ),
-                            FilledButton(
-                              onPressed: () async {
-                                await _localStore.review(item['id'].toString(), knewAnswer: true);
-                                if (mounted) setState(() {});
-                              },
-                              child: const Text('I knew it'),
-                            ),
-                            IconButton(
-                              tooltip: 'Remove from this Learning Lab',
-                              onPressed: () async {
-                                await _localStore.remove(item['id'].toString());
-                                if (mounted) setState(() {});
-                              },
-                              icon: const Icon(Icons.delete_outline),
-                            ),
+                        if (_revealedReviewIds.contains(item['id'].toString())) ...[
+                          if ((item['meaning'] ?? '').toString().isNotEmpty) ...[
+                            const SizedBox(height: 6),
+                            Text(item['meaning'].toString()),
                           ],
+                          if ((item['example'] ?? '').toString().isNotEmpty) ...[
+                            const SizedBox(height: 6),
+                            Text(item['example'].toString(), style: const TextStyle(fontStyle: FontStyle.italic)),
+                          ],
+                          const SizedBox(height: 10),
+                          const Text('How well did you recall it?', style: TextStyle(fontWeight: FontWeight.w700)),
+                          const SizedBox(height: 6),
+                          Wrap(
+                            spacing: 8,
+                            runSpacing: 8,
+                            children: [
+                              for (final grade in [
+                                (0, 'Again'),
+                                (1, 'Hard'),
+                                (2, 'Good'),
+                                (3, 'Easy'),
+                              ])
+                                OutlinedButton(
+                                  onPressed: () async {
+                                    await _localStore.reviewWithGrade(item['id'].toString(), grade: grade.$1);
+                                    if (!mounted) return;
+                                    setState(() => _revealedReviewIds.remove(item['id'].toString()));
+                                  },
+                                  child: Text(grade.$2),
+                                ),
+                            ],
+                          ),
+                        ] else ...[
+                          const SizedBox(height: 10),
+                          FilledButton.tonal(
+                            onPressed: () => setState(() => _revealedReviewIds.add(item['id'].toString())),
+                            child: const Text('Reveal meaning & example'),
+                          ),
+                        ],
+                        Align(
+                          alignment: AlignmentDirectional.centerEnd,
+                          child: IconButton(
+                            tooltip: 'Remove from this Learning Lab',
+                            onPressed: () async {
+                              await _localStore.remove(item['id'].toString());
+                              if (mounted) setState(() => _revealedReviewIds.remove(item['id'].toString()));
+                            },
+                            icon: const Icon(Icons.delete_outline),
+                          ),
                         ),
                       ],
                     ),
