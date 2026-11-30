@@ -8,6 +8,7 @@ import '../data/models.dart';
 import '../data/modes.dart';
 import '../data/samples.dart';
 import '../services/ai_service.dart';
+import '../services/groq_ai_service.dart';
 import 'web_sync.dart' as web;
 
 enum Section { chat, history, modes, niron, profile, settings }
@@ -26,7 +27,7 @@ class AppState extends ChangeNotifier {
   final SharedPreferences _p;
 
   /// Swap this for a real implementation later (see ai_service.dart).
-  AiService ai = PrototypeAiService();
+  AiService ai = GroqAiService();
 
   ThemeMode themeMode = ThemeMode.light;
   Locale locale = const Locale('en');
