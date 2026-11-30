@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 
 import '../../core/ext.dart';
-import '../../core/l10n.dart';
 import '../../core/widgets.dart';
 import '../../data/models.dart';
 import '../../data/modes.dart';
