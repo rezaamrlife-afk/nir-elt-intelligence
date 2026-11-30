@@ -50,7 +50,10 @@ jobs:
           rm -f test/widget_test.dart
       - run: flutter pub get
       - name: Write deployment build identifier
-        run: printf '{"build":"%s-%s"}\n' "$GITHUB_RUN_ID" "$GITHUB_RUN_ATTEMPT" > web/build-info.json
+        run: |
+          BUILD_ID="$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT"
+          printf '{"build":"%s"}\n' "$BUILD_ID" > web/build-info.json
+          sed -i "s/__BUILD_ID__/$BUILD_ID/" web/index.html
       - run: flutter build web --release --web-content-hash --base-href "/${{ github.event.repository.name }}/"
       - uses: actions/upload-artifact@v4
         with:
