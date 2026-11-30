@@ -6,12 +6,16 @@ class AiRequest {
     required this.prompt,
     required this.options,
     required this.history,
+    this.preferences = const {},
   });
 
   final String modeId; // general, niron, nirvo, ...
   final String prompt; // what the learner typed
   final String options; // e.g. "Focus: Grammar · Level: B1"
   final List<Message> history;
+
+  /// Role, profile fields and AI/accessibility preferences (for a future backend).
+  final Map<String, String> preferences;
 }
 
 class AiReply {
