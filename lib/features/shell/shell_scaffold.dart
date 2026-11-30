@@ -71,6 +71,7 @@ class Sidebar extends StatelessWidget {
       (Section.chat, Icons.chat_bubble_outline_rounded, 'nav_chat'),
       (Section.history, Icons.history_rounded, 'nav_history'),
       (Section.modes, Icons.apps_rounded, 'nav_modes'),
+      (Section.niron, Icons.spellcheck_rounded, 'NIRON'),
       (Section.profile, Icons.person_outline_rounded, 'nav_profile'),
       (Section.settings, Icons.settings_outlined, 'nav_settings'),
     ];
