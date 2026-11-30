@@ -10,11 +10,51 @@
   <meta name="apple-mobile-web-app-title" content="NIR Intelligence">
   <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
   <link rel="icon" type="image/png" sizes="32x32" href="icons/favicon-32.png?v=2">
-<link rel="shortcut icon" href="icons/favicon-32.png?v=2">
+  <link rel="shortcut icon" href="icons/favicon-32.png?v=2">
   <link rel="manifest" href="manifest.json">
   <title>NIR Intelligence</title>
 </head>
 <body>
+  <script>
+    // Check Flutter's generated version metadata and offer a safe reload after deployment.
+    (function () {
+      let currentVersion = null;
+      let updatePrompted = false;
+
+      async function readVersion() {
+        const url = new URL('version.json', document.baseURI);
+        url.searchParams.set('check', Date.now().toString());
+        const response = await fetch(url, { cache: 'no-store' });
+        if (!response.ok) throw new Error('Version check failed');
+        return await response.json();
+      }
+
+      async function checkForUpdate() {
+        if (document.visibilityState !== 'visible' || updatePrompted) return;
+        try {
+          const latestVersion = await readVersion();
+          if (currentVersion === null) {
+            currentVersion = JSON.stringify(latestVersion);
+            return;
+          }
+          if (JSON.stringify(latestVersion) !== currentVersion) {
+            updatePrompted = true;
+            if (window.confirm('A new version of NIR Intelligence is available. Reload now to update?')) {
+              window.location.reload();
+            }
+          }
+        } catch (_) {
+          // Keep the app usable if the version endpoint is temporarily unavailable.
+        }
+      }
+
+      readVersion()
+        .then((version) => { currentVersion = JSON.stringify(version); })
+        .catch(() => {});
+      window.setInterval(checkForUpdate, 60000);
+      window.addEventListener('focus', checkForUpdate);
+    })();
+  </script>
   <script src="flutter_bootstrap.js" async></script>
 </body>
 </html>
