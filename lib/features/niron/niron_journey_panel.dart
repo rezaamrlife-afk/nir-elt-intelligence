@@ -6,11 +6,13 @@ class NironJourneyPanel extends StatelessWidget {
     required this.onOpenCore,
     required this.onOpenVocabulary,
     required this.onOpenGrammar,
+    required this.onOpenModule,
   });
 
   final VoidCallback onOpenCore;
   final VoidCallback onOpenVocabulary;
   final VoidCallback onOpenGrammar;
+  final ValueChanged<String> onOpenModule;
 
   static const _chapters = <({String title, String text, List<String> points})>[
     (
@@ -99,6 +101,67 @@ class NironJourneyPanel extends StatelessWidget {
                 const SizedBox(height: 8),
                 const Text(
                   'A short guide to NIRON’s intelligence model, analysis workflow, and learning modules.',
+                ),
+              ],
+            ),
+          ),
+        ),
+        const SizedBox(height: 14),
+        Card(
+          child: Padding(
+            padding: const EdgeInsets.all(18),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text('NIRON Workspace', style: Theme.of(context).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w800)),
+                const SizedBox(height: 5),
+                const Text('All NIRON learning tools, together inside NIR Intelligence. Choose a module to begin.'),
+                const SizedBox(height: 14),
+                Wrap(
+                  spacing: 10,
+                  runSpacing: 10,
+                  children: [
+                    ('Core Intelligence', 'Analyse vocabulary and grammar', Icons.psychology_outlined, 'core'),
+                    ('Vocabulary Hub', 'Build CEFR-aligned vocabulary', Icons.menu_book_outlined, 'vocabulary'),
+                    ('Dictionary', 'Look up and analyse words', Icons.import_contacts_outlined, 'dictionary'),
+                    ('Dictionary+', 'Explore extended word tools', Icons.library_books_outlined, 'dictionaryPlus'),
+                    ('Learning Lab', 'Review and practise saved words', Icons.science_outlined, 'learningLab'),
+                    ('Grammar Lab', 'Practise grammar adaptively', Icons.rule_outlined, 'grammarLab'),
+                    ('Context Practice', 'Use vocabulary in context', Icons.edit_note_outlined, 'contextPractice'),
+                    ('Word Network', 'Explore word connections', Icons.hub_outlined, 'vocabularyNetwork'),
+                    ('Adaptive Coach', 'Get your next learning step', Icons.auto_awesome_outlined, 'adaptiveCoach'),
+                    ('History', 'Revisit previous analyses', Icons.history, 'history'),
+                    ('Saved Outputs', 'Open saved learning results', Icons.bookmarks_outlined, 'savedOutputs'),
+                    ('Progress', 'View learning progress', Icons.insights_outlined, 'dashboard'),
+                    ('Backup & Restore', 'Export or restore your data', Icons.backup_outlined, 'backup'),
+                  ].map((item) => SizedBox(
+                    width: 220,
+                    child: Card(
+                      margin: EdgeInsets.zero,
+                      child: InkWell(
+                        borderRadius: BorderRadius.circular(12),
+                        onTap: () => onOpenModule(item.$4),
+                        child: Padding(
+                          padding: const EdgeInsets.all(13),
+                          child: Row(
+                            children: [
+                              Icon(item.$3, color: colors.primary, size: 23),
+                              const SizedBox(width: 11),
+                              Expanded(child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(item.$1, style: const TextStyle(fontWeight: FontWeight.w700)),
+                                  const SizedBox(height: 3),
+                                  Text(item.$2, style: Theme.of(context).textTheme.bodySmall),
+                                ],
+                              )),
+                              const Icon(Icons.chevron_right, size: 18),
+                            ],
+                          ),
+                        ),
+                      ),
+                    ),
+                  )).toList(),
                 ),
               ],
             ),
