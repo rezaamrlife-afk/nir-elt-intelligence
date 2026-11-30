@@ -757,7 +757,7 @@ class _NironScreenState extends State<NironScreen> {
   Widget _contextPracticePanel(BuildContext context) {
     final words = _practiceSentence.text.trim().isEmpty
         ? <String>[]
-        : _practiceSentence.text.trim().split(RegExp(r'\\s+')).where((w) => w.isNotEmpty).toList();
+        : _practiceSentence.text.trim().split(RegExp(r'\s+')).where((w) => w.isNotEmpty).toList();
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -787,7 +787,7 @@ class _NironScreenState extends State<NironScreen> {
             FilledButton.icon(
               onPressed: words.isEmpty ? null : () => setState(() {
                 final hasPunctuation = RegExp(r'[.!?]').hasMatch(_practiceSentence.text.trim());
-                final hasConnector = RegExp(r'\\b(because|although|however|therefore|while|whereas)\\b', caseSensitive: false).hasMatch(_practiceSentence.text);
+                final hasConnector = RegExp(r'\b(because|although|however|therefore|while|whereas)\b', caseSensitive: false).hasMatch(_practiceSentence.text);
                 _practiceFeedback = 'Word count: ${words.length}. '
                     '${hasPunctuation ? 'Sentence punctuation detected.' : 'Consider adding clear sentence punctuation.'} '
                     '${hasConnector ? 'A linking expression is used.' : 'Try adding a linking expression to show the relationship between ideas.'}';
