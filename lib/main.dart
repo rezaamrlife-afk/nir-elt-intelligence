@@ -31,6 +31,16 @@ class NirApp extends StatelessWidget {
         GlobalWidgetsLocalizations.delegate,
         GlobalCupertinoLocalizations.delegate,
       ],
+      builder: (context, child) {
+        final mq = MediaQuery.of(context);
+        return MediaQuery(
+          data: mq.copyWith(
+            textScaler: app.textScale == 1.0 ? mq.textScaler : TextScaler.linear(app.textScale),
+            boldText: app.boldText || mq.boldText,
+          ),
+          child: child!,
+        );
+      },
       home: const HomeRouter(),
     );
   }
