@@ -1167,14 +1167,14 @@ class _NironScreenState extends State<NironScreen> {
           final term = (item['term'] ?? '').toString().trim();
           final example = (item['example'] ?? '').toString();
           if (term.isEmpty || example.isEmpty) return false;
-          return RegExp('\\b' + RegExp.escape(term) + '(?:s|es|ed|d|ing)?\\\\b', caseSensitive: false).hasMatch(example);
+          return RegExp('\\b' + RegExp.escape(term) + '(?:s|es|ed|d|ing)?\\b', caseSensitive: false).hasMatch(example);
         }).toList();
         Map<String, dynamic>? selected;
         for (final item in usable) { if (item['id'].toString() == _clozeItemId) selected = item; }
         selected ??= usable.isNotEmpty ? usable.first : null;
         final term = selected?['term']?.toString() ?? '';
         final example = selected?['example']?.toString() ?? '';
-        final match = term.isEmpty ? null : RegExp('\\b' + RegExp.escape(term) + '(?:s|es|ed|d|ing)?\\\\b', caseSensitive: false).firstMatch(example);
+        final match = term.isEmpty ? null : RegExp('\\b' + RegExp.escape(term) + '(?:s|es|ed|d|ing)?\\b', caseSensitive: false).firstMatch(example);
         final surface = match?.group(0) ?? term;
         final options = <String>{if (term.isNotEmpty) term, ...items.where((item) => item['id'] != selected?['id']).take(3).map((item) => item['term'].toString())}.toList();
         final masked = match == null ? example : example.substring(0, match.start) + '_____' + example.substring(match.end);
