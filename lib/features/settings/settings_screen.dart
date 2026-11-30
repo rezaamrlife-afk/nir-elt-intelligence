@@ -182,10 +182,14 @@ class SettingsScreen extends StatelessWidget {
             SectionLabel(context.t('sAccount')),
             _Group(children: [
               ListTile(
-                enabled: false,
-                leading: const Icon(Icons.sync_rounded),
-                title: Text(context.t('accSignIn')),
-                subtitle: Text(context.t('accSoon')),
+                leading: const Icon(Icons.lock_outline_rounded),
+                title: Text(context.t('authTitle')),
+                subtitle: Text(context.t('authNote')),
+                trailing: const Icon(Icons.chevron_right_rounded),
+                onTap: () => showDialog<void>(
+                  context: context,
+                  builder: (dialogContext) => const _AccountAccessPreview(),
+                ),
               ),
               ListTile(
                 leading: Icon(Icons.person_remove_outlined, color: context.cs.error),
