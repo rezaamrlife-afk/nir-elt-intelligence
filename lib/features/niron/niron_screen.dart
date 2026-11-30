@@ -4,6 +4,7 @@ import '../../core/app_state.dart';
 import '../../core/ext.dart';
 import '../shell/shell_scaffold.dart';
 import '../../services/niron_api_service.dart';
+import '../../services/niron_local_store.dart';
 
 enum _NironTab { core, vocabulary, dictionary, learningLab }
 
@@ -16,6 +17,7 @@ class NironScreen extends StatefulWidget {
 
 class _NironScreenState extends State<NironScreen> {
   final _api = NironApiService();
+  final _localStore = NironLocalStore();
   final _topic = TextEditingController();
   final _vocabValue = TextEditingController();
   final _dictionaryWord = TextEditingController();
@@ -434,6 +436,18 @@ class _NironScreenState extends State<NironScreen> {
               ),
             if (isActive && !_revealed)
               OutlinedButton(onPressed: () => setState(() => _revealed = true), child: const Text('Reveal answer')),
+            const SizedBox(height: 8),
+            OutlinedButton.icon(
+              onPressed: () async {
+                await _localStore.addVocabulary(word, cefr: _cefr);
+                if (!mounted) return;
+                ScaffoldMessenger.of(context).showSnackBar(
+                  const SnackBar(content: Text('Saved to your NIR Intelligence Learning Lab.')),
+                );
+              },
+              icon: const Icon(Icons.bookmark_add_outlined),
+              label: const Text('Add to Learning Lab'),
+            ),
             const SizedBox(height: 10),
             Row(
               children: [
@@ -528,28 +542,134 @@ class _NironScreenState extends State<NironScreen> {
   }
 
   Widget _learningLabPanel(BuildContext context) {
-    return Card(
-      child: Padding(
-        padding: const EdgeInsets.all(20),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
+    return FutureBuilder<List<Map<String, dynamic>>>(
+      future: _localStore.getItems(),
+      builder: (context, snapshot) {
+        final items = snapshot.data ?? [];
+        final now = DateTime.now();
+        final dueItems = items.where((item) {
+          final due = DateTime.tryParse((item['dueAt'] ?? '').toString());
+          return due == null || !due.isAfter(now);
+        }).toList();
+        final mastered = items.where((item) => ((item['stage'] as num?)?.toInt() ?? 0) >= 4).length;
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            const Icon(Icons.science_outlined, size: 34),
-            const SizedBox(height: 12),
-            const Text('Learning Lab integration', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700)),
-            const SizedBox(height: 8),
-            const Text(
-              'The original NIRON Learning Lab includes spaced repetition, review logs, grammar practice, vocabulary networks, learner progress and cloud sync. Its data layer is being audited before this app is allowed to read or write any learner records.',
+            Card(
+              child: Padding(
+                padding: const EdgeInsets.all(16),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const Text('Learning Lab', style: TextStyle(fontSize: 19, fontWeight: FontWeight.w800)),
+                    const SizedBox(height: 6),
+                    const Text('Your independent NIR Intelligence vocabulary memory and spaced-repetition workspace.'),
+                    const SizedBox(height: 14),
+                    Wrap(
+                      spacing: 10,
+                      runSpacing: 8,
+                      children: [
+                        Chip(label: Text('Saved: ${items.length}')),
+                        Chip(label: Text('Due now: ${dueItems.length}')),
+                        Chip(label: Text('Mastered: $mastered')),
+                      ],
+                    ),
+                    const SizedBox(height: 8),
+                    const Text(
+                      'This Learning Lab stores data only in NIR Intelligence on this device. It does not read or modify original NIRON accounts, browser storage, or Supabase.',
+                      style: TextStyle(fontSize: 12),
+                    ),
+                  ],
+                ),
+              ),
             ),
             const SizedBox(height: 12),
-            const Text(
-              'This section is intentionally not connected yet. No NIRON account, Supabase row, saved output, or local Learning Lab data is changed from NIR Intelligence.',
-            ),
-            const SizedBox(height: 12),
-            const Chip(avatar: Icon(Icons.lock_outline, size: 16), label: Text('Data-safe integration pending')),
+            if (snapshot.connectionState == ConnectionState.waiting)
+              const Center(child: CircularProgressIndicator())
+            else if (items.isEmpty)
+              const Card(
+                child: Padding(
+                  padding: EdgeInsets.all(20),
+                  child: Text('Your Learning Lab is empty. Generate vocabulary in Vocabulary Hub and tap “Add to Learning Lab”.'),
+                ),
+              )
+            else ...[
+              Text('Review queue · ${dueItems.length} due', style: const TextStyle(fontWeight: FontWeight.w700)),
+              const SizedBox(height: 8),
+              for (final item in dueItems)
+                Card(
+                  child: Padding(
+                    padding: const EdgeInsets.all(14),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        Row(
+                          children: [
+                            Expanded(child: Text(item['term']?.toString() ?? '', style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800))),
+                            Text(item['cefr']?.toString() ?? 'B1'),
+                          ],
+                        ),
+                        if ((item['meaning'] ?? '').toString().isNotEmpty) ...[
+                          const SizedBox(height: 6),
+                          Text(item['meaning'].toString()),
+                        ],
+                        if ((item['example'] ?? '').toString().isNotEmpty) ...[
+                          const SizedBox(height: 6),
+                          Text(item['example'].toString(), style: const TextStyle(fontStyle: FontStyle.italic)),
+                        ],
+                        const SizedBox(height: 10),
+                        Wrap(
+                          spacing: 8,
+                          children: [
+                            OutlinedButton(
+                              onPressed: () async {
+                                await _localStore.review(item['id'].toString(), knewAnswer: false);
+                                if (mounted) setState(() {});
+                              },
+                              child: const Text('Again'),
+                            ),
+                            FilledButton(
+                              onPressed: () async {
+                                await _localStore.review(item['id'].toString(), knewAnswer: true);
+                                if (mounted) setState(() {});
+                              },
+                              child: const Text('I knew it'),
+                            ),
+                            IconButton(
+                              tooltip: 'Remove from this Learning Lab',
+                              onPressed: () async {
+                                await _localStore.remove(item['id'].toString());
+                                if (mounted) setState(() {});
+                              },
+                              icon: const Icon(Icons.delete_outline),
+                            ),
+                          ],
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              if (dueItems.isEmpty)
+                const Card(child: Padding(padding: EdgeInsets.all(16), child: Text('You are up to date. Come back when your next review is due.'))),
+              const SizedBox(height: 8),
+              const Text('All saved vocabulary', style: TextStyle(fontWeight: FontWeight.w700)),
+              for (final item in items.where((entry) => !dueItems.contains(entry)))
+                ListTile(
+                  title: Text(item['term']?.toString() ?? ''),
+                  subtitle: Text('Stage ${item['stage'] ?? 0} · Reviews ${item['reviews'] ?? 0}'),
+                  trailing: IconButton(
+                    tooltip: 'Remove',
+                    icon: const Icon(Icons.delete_outline),
+                    onPressed: () async {
+                      await _localStore.remove(item['id'].toString());
+                      if (mounted) setState(() {});
+                    },
+                  ),
+                ),
+            ],
           ],
-        ),
-      ),
+        );
+      },
     );
   }
 
