@@ -29,6 +29,9 @@ class _NironScreenState extends State<NironScreen> {
   final _backupImport = TextEditingController();
   String _backupExport = '';
   String? _practiceFeedback;
+  String? _contextAiFeedback;
+  String? _grammarExplanation;
+  String? _coachAiAdvice;
   bool? _productionSelfRating;
   int _grammarIndex = 0;
   String _grammarLevel = 'All';
@@ -1185,6 +1188,71 @@ class _NironScreenState extends State<NironScreen> {
       .replaceAll(RegExp(r'\s+'), ' ')
       .trim();
 
+  Future<void> _explainGrammarWithAi(Map<String, dynamic> question) async {
+    final language = _motherLanguage == 'fa' ? 'Persian (Farsi)' :
+        _motherLanguage == 'tr' ? 'Turkish' : 'English';
+    await _run(() async {
+      final explanation = await _api.chat(
+        systemPrompt: 'You are NIRON Grammar Intelligence. Explain English grammar accurately for a learner at CEFR $_cefr and IELTS target $_ielts. Respond in $language. Keep the explanation pedagogical and concise. Include the rule, why the answer works, one additional natural example, and one common error. Do not invent learner performance.',
+        userPrompt: 'Grammar category: ${question['category']}\nLevel: ${question['level']}\nSource sentence: ${question['source']}\nTarget transformation: ${question['a']} ____ ${question['b']}\nAccepted answer: ${(question['answers'] as List).join(' / ')}\nRule in current bank: ${question['rule']}',
+      );
+      await _localStore.addHistory(
+        type: 'AI Grammar Explanation',
+        title: question['category']?.toString() ?? 'Grammar',
+        data: {'explanation': explanation, 'level': question['level'], 'language': language},
+      );
+      if (mounted) setState(() => _grammarExplanation = explanation);
+    });
+  }
+
+  Future<void> _reviewSentenceWithAi() async {
+    final sentence = _practiceSentence.text.trim();
+    if (sentence.isEmpty) return;
+    await _run(() async {
+      final feedback = await _api.chat(
+        systemPrompt: 'You are NIRON Writing and Grammar Intelligence. Assess the learner text at CEFR $_cefr and IELTS target $_ielts. Respond in English. Be evidence-based and do not assign a numeric CEFR or IELTS score. Identify actual grammar and vocabulary issues, explain corrections, provide a minimally corrected version, and give one targeted practice task. If no error exists, say so.',
+        userPrompt: 'Analyse this learner-produced English text:\n\n$sentence',
+      );
+      await _localStore.addHistory(
+        type: 'AI Context Feedback',
+        title: sentence.length > 42 ? '${sentence.substring(0, 42)}…' : sentence,
+        data: {'feedback': feedback, 'cefrTarget': _cefr, 'ieltsTarget': _ielts, 'original': sentence},
+      );
+      if (mounted) setState(() => _contextAiFeedback = feedback);
+    });
+  }
+
+  Future<void> _generateAiCoachAdvice() async {
+    await _run(() async {
+      final summary = await _localStore.getSummary();
+      final logs = await _localStore.getPracticeLog();
+      final grouped = <String, List<Map<String, dynamic>>>{};
+      for (final row in logs) {
+        final category = (row['category'] ?? row['kind'] ?? 'Other').toString();
+        grouped.putIfAbsent(category, () => []).add(row);
+      }
+      final evidence = grouped.entries.map((entry) {
+        final correct = entry.value.where((row) => row['correct'] == true).length;
+        return {
+          'category': entry.key,
+          'attempts': entry.value.length,
+          'correct': correct,
+          'accuracyPercent': (correct * 100 / entry.value.length).round(),
+        };
+      }).toList();
+      final advice = await _api.chat(
+        systemPrompt: 'You are NIRON Adaptive Learning Coach. Use only the learner evidence provided. Respond in English. Distinguish scored practice from self-ratings, avoid claiming a CEFR/IELTS diagnosis, and give a prioritized plan with one immediate task, one review recommendation, and a reason grounded in the data. If evidence is insufficient, explicitly say what to practise to collect evidence.',
+        userPrompt: 'Learner target: CEFR $_cefr; IELTS $_ielts. Vocabulary summary: ${jsonEncode(summary)}. Practice evidence by category: ${jsonEncode(evidence)}. Recommend the next learning steps without inventing data.',
+      );
+      await _localStore.addHistory(
+        type: 'AI Adaptive Coach',
+        title: 'Learning recommendation · ${DateTime.now().toIso8601String().split('T').first}',
+        data: {'advice': advice, 'summary': summary, 'evidence': evidence},
+      );
+      if (mounted) setState(() => _coachAiAdvice = advice);
+    });
+  }
+
   Future<void> _nextGrammar() async {
     final logs = await _localStore.getPracticeLog(kind: 'grammar');
     final categories = _grammarBank.map((q) => q['category'] as String).toSet();
@@ -1277,6 +1345,17 @@ class _NironScreenState extends State<NironScreen> {
             ],
           ))),
           const SizedBox(height: 10),
+          OutlinedButton.icon(
+            onPressed: _busy ? null : () => _explainGrammarWithAi(q),
+            icon: const Icon(Icons.translate_outlined),
+            label: Text(_motherLanguage == 'fa' ? 'توضیح هوشمند گرامر به فارسی' :
+              _motherLanguage == 'tr' ? 'Dilbilgisi açıklamasını Türkçe göster' : 'Explain this grammar with AI'),
+          ),
+          if (_grammarExplanation != null)
+            Card(child: Padding(
+              padding: const EdgeInsets.all(14),
+              child: SelectableText(_grammarExplanation!),
+            )),
           const Text('Saved grammar analyses', style: TextStyle(fontWeight: FontWeight.w800)),
           if (snapshot.connectionState == ConnectionState.waiting)
             const Center(child: CircularProgressIndicator())
@@ -1413,6 +1492,18 @@ class _NironScreenState extends State<NironScreen> {
                 const SizedBox(height: 12),
                 Text(_practiceFeedback!),
                 const SizedBox(height: 12),
+                FilledButton.tonalIcon(
+                  onPressed: _busy ? null : _reviewSentenceWithAi,
+                  icon: const Icon(Icons.auto_awesome),
+                  label: const Text('Get AI grammar & vocabulary feedback'),
+                ),
+                if (_contextAiFeedback != null) ...[
+                  const SizedBox(height: 10),
+                  Card(child: Padding(
+                    padding: const EdgeInsets.all(14),
+                    child: SelectableText(_contextAiFeedback!),
+                  )),
+                ],
                 const Text('Self-assess your sentence', style: TextStyle(fontWeight: FontWeight.w700)),
                 const Text('This is a learner self-rating, not an AI grammar score.'),
                 const SizedBox(height: 8),
@@ -1633,6 +1724,19 @@ class _NironScreenState extends State<NironScreen> {
               const Text('Your next step', style: TextStyle(fontWeight: FontWeight.w800)),
               const SizedBox(height: 6),
               Text(advice),
+              const SizedBox(height: 12),
+              FilledButton.icon(
+                onPressed: _busy ? null : _generateAiCoachAdvice,
+                icon: const Icon(Icons.auto_awesome),
+                label: const Text('Generate evidence-based AI learning plan'),
+              ),
+              if (_coachAiAdvice != null) ...[
+                const SizedBox(height: 10),
+                Card(child: Padding(
+                  padding: const EdgeInsets.all(14),
+                  child: SelectableText(_coachAiAdvice!),
+                )),
+              ],
               const SizedBox(height: 12),
               OutlinedButton.icon(
                 onPressed: () => setState(() => _tab = due > 0 || total > 0 ? _NironTab.learningLab : _NironTab.vocabulary),
