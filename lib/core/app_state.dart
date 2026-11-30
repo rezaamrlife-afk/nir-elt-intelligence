@@ -10,7 +10,7 @@ import '../data/samples.dart';
 import '../services/ai_service.dart';
 import 'web_sync.dart' as web;
 
-enum Section { chat, history, modes, profile, settings }
+enum Section { chat, history, modes, niron, profile, settings }
 
 class AppScope extends InheritedNotifier<AppState> {
   const AppScope({super.key, required AppState notifier, required super.child})
@@ -178,13 +178,19 @@ class AppState extends ChangeNotifier {
     notifyListeners();
     _saveChats();
 
-    final reply = await ai.send(AiRequest(
-      modeId: chat.modeId,
-      prompt: t,
-      options: meta,
-      history: List<Message>.of(chat.messages),
-      preferences: {...pf, ...prefs, 'role': role},
-    ));
+    AiReply? reply;
+    Object? sendError;
+    try {
+      reply = await ai.send(AiRequest(
+        modeId: chat.modeId,
+        prompt: t,
+        options: meta,
+        history: List<Message>.of(chat.messages),
+        preferences: {...pf, ...prefs, 'role': role, 'uiLanguage': locale.languageCode},
+      ));
+    } catch (error) {
+      sendError = error;
+    }
 
     if (_resyncPending) {
       _resyncPending = false;
@@ -197,8 +203,10 @@ class AppState extends ChangeNotifier {
     if (live != null) {
       live.messages.add(Message(
         id: _id(),
-        kind: reply.prototype ? MsgKind.prototype : MsgKind.assistant,
-        text: reply.text,
+        kind: reply == null
+            ? MsgKind.assistant
+            : (reply.prototype ? MsgKind.prototype : MsgKind.assistant),
+        text: reply?.text ?? 'AI connection error: $sendError',
         meta: meta,
       ));
       live.updated = DateTime.now();

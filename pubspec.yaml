@@ -12,6 +12,7 @@ dependencies:
   flutter_localizations:
     sdk: flutter
   shared_preferences: ^2.2.3
+  http: ^1.2.2
 
 dev_dependencies:
   flutter_test:
