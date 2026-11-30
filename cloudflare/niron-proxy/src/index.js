@@ -22,7 +22,7 @@ function cors(origin) {
 }
 
 export default {
-  async fetch(request) {
+  async fetch(request, env) {
     const origin = request.headers.get("Origin") || "";
     if (!ALLOWED_ORIGINS.has(origin)) {
       return new Response("Forbidden origin", { status: 403 });
@@ -63,7 +63,7 @@ export default {
     }
 
     if (isChat) {
-      if (!env.GROQ_API_KEY) {
+      if (!env?.GROQ_API_KEY) {
         return Response.json({ error: "GROQ_API_KEY is not configured on the Worker." }, {
           status: 503, headers: cors(origin),
         });
