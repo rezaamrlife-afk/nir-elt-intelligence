@@ -3,8 +3,6 @@
 build/
 .flutter-plugins
 .flutter-plugins-dependencies
-android/
-web/
 ios/
 pubspec.lock
 *.iml
