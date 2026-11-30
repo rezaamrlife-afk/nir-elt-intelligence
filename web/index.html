@@ -22,7 +22,7 @@
       let updatePrompted = false;
 
       async function readVersion() {
-        const url = new URL('version.json', document.baseURI);
+        const url = new URL('build-info.json', document.baseURI);
         url.searchParams.set('check', Date.now().toString());
         const response = await fetch(url, { cache: 'no-store' });
         if (!response.ok) throw new Error('Version check failed');
