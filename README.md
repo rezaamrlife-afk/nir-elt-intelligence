@@ -1,4 +1,4 @@
-# NIR Academy AI
+# NIR Intelligence
 
 One unified Flutter app for all NIR Academy ELT tools, with a ChatGPT-style experience.
 **Prototype v0.1.0**: real navigation, theming, localization, RTL and local storage;
@@ -11,7 +11,7 @@ NIR Academy app, repository, Supabase project or credential.
 
 1. Create a new empty GitHub repository (e.g. `nir-academy-ai`) and push this folder to `main`.
 2. In the repo: **Settings → Pages → Source: GitHub Actions**.
-3. The **Build NIR Academy AI** workflow runs automatically (or run it from the Actions tab).
+3. The **Build NIR Intelligence** workflow runs automatically (or run it from the Actions tab).
 4. When it finishes:
    - **APK**: open the run → Artifacts → `nir-academy-ai-debug-apk` → install `app-debug.apk` on Android
      (allow "install unknown apps").
