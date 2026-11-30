@@ -70,6 +70,17 @@ void main() {
     expect(item['reviews'], 2);
   });
 
+
+  test('records grammar and cloze practice evidence independently', () async {
+    final store = NironLocalStore();
+    await store.recordPractice(kind: 'grammar', itemId: 'p1', category: 'Passive voice', correct: true, answer: 'is spoken');
+    await store.recordPractice(kind: 'cloze', itemId: 'w1', category: 'B2', correct: false, answer: 'wrong');
+
+    expect(await store.getPracticeLog(kind: 'grammar'), hasLength(1));
+    expect((await store.getPracticeLog(kind: 'grammar')).single['correct'], isTrue);
+    expect((await store.getPracticeLog(kind: 'cloze')).single['correct'], isFalse);
+  });
+
   test('removes only the selected local learning item', () async {
     final store = NironLocalStore();
     await store.addVocabulary({'word': 'adapt'});
