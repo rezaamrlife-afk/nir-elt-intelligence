@@ -20,7 +20,7 @@ class NirApp extends StatelessWidget {
     final app = AppScope.of(context);
     return MaterialApp(
       debugShowCheckedModeBanner: false,
-      title: 'NIR Academy AI',
+      title: 'NIR Intelligence',
       theme: AppTheme.light(),
       darkTheme: AppTheme.dark(),
       themeMode: app.themeMode,
