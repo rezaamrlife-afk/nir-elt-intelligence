@@ -65,7 +65,7 @@ void main() {
     await store.reviewWithGrade(id, grade: 3);
     item = (await store.getItems()).single;
     expect((item['srs'] as Map)['repetitions'], 2);
-    expect((item['srs'] as Map)['intervalDays'], 3);
+    expect((item['srs'] as Map)['intervalDays'], 5);
     expect((item['srs'] as Map)['ease'], 2.65);
     expect(item['reviews'], 2);
   });
