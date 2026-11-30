@@ -1347,7 +1347,7 @@ class _NironScreenState extends State<NironScreen> {
                 onPressed: _practiceSentence.text.trim().isEmpty ? null : () => setState(() {
                   final wordList = _practiceSentence.text.trim().split(RegExp(r'\s+')).where((w) => w.isNotEmpty).toList();
                   final punctuation = RegExp(r'[.!?]').hasMatch(_practiceSentence.text.trim());
-                  final connector = RegExp(r'\\b(because|although|however|therefore|while|whereas)\\b', caseSensitive: false).hasMatch(_practiceSentence.text);
+                  final connector = RegExp(r'\b(because|although|however|therefore|while|whereas)\b', caseSensitive: false).hasMatch(_practiceSentence.text);
                   _practiceFeedback = 'Word count: ' + wordList.length.toString() + '. ' +
                     (punctuation ? 'Sentence punctuation detected. ' : 'Consider adding clear sentence punctuation. ') +
                     (connector ? 'A linking expression is used.' : 'Try adding a linking expression to show the relationship between ideas.');
