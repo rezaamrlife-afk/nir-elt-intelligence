@@ -44,7 +44,30 @@ void main() {
     items = await store.getItems();
     expect(items.single['stage'], 0);
     expect(items.single['reviews'], 2);
-    expect(DateTime.parse(items.single['dueAt'] as String).isBefore(DateTime.now().add(const Duration(seconds: 2))), isTrue);
+    expect(
+      DateTime.parse(items.single['dueAt'] as String).isAfter(DateTime.now().add(const Duration(minutes: 9))),
+      isTrue,
+    );
+  });
+
+
+  test('four-grade SRS schedules Good and Easy with NIRON intervals', () async {
+    final store = NironLocalStore();
+    await store.addVocabulary({'word': 'sustainable'});
+    var item = (await store.getItems()).single;
+    final id = item['id'].toString();
+
+    await store.reviewWithGrade(id, grade: 2);
+    item = (await store.getItems()).single;
+    expect((item['srs'] as Map)['repetitions'], 1);
+    expect((item['srs'] as Map)['intervalDays'], 1);
+
+    await store.reviewWithGrade(id, grade: 3);
+    item = (await store.getItems()).single;
+    expect((item['srs'] as Map)['repetitions'], 2);
+    expect((item['srs'] as Map)['intervalDays'], 3);
+    expect((item['srs'] as Map)['ease'], 2.65);
+    expect(item['reviews'], 2);
   });
 
   test('removes only the selected local learning item', () async {
