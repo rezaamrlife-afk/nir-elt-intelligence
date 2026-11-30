@@ -70,6 +70,25 @@ class NironApiService {
     });
   }
 
+  /// Uses the existing Worker-side Groq route for focused learning feedback.
+  /// No API key is exposed in the Flutter client and no new provider is added.
+  Future<String> chat({
+    required String systemPrompt,
+    required String userPrompt,
+  }) async {
+    final result = await _post('/api/chat', {
+      'messages': [
+        {'role': 'system', 'content': systemPrompt},
+        {'role': 'user', 'content': userPrompt},
+      ],
+    });
+    final reply = result['reply']?.toString().trim() ?? '';
+    if (reply.isEmpty) {
+      throw const NironApiException('The AI model returned an empty response.');
+    }
+    return reply;
+  }
+
   Future<Map<String, dynamic>> _post(String path, Map<String, dynamic> body) async {
     if (baseUrl.isEmpty) {
       throw const NironApiException(
