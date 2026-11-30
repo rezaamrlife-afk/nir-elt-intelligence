@@ -1,11 +1,13 @@
 import 'package:flutter/material.dart';
 
+import 'niron_journey_panel.dart';
+
 import '../../core/ext.dart';
 import '../shell/shell_scaffold.dart';
 import '../../services/niron_api_service.dart';
 import '../../services/niron_local_store.dart';
 
-enum _NironTab { core, vocabulary, dictionary, dictionaryPlus, learningLab, grammarLab, contextPractice, vocabularyNetwork, adaptiveCoach, history, savedOutputs, dashboard, backup }
+enum _NironTab { journey, core, vocabulary, dictionary, dictionaryPlus, learningLab, grammarLab, contextPractice, vocabularyNetwork, adaptiveCoach, history, savedOutputs, dashboard, backup }
 
 class NironScreen extends StatefulWidget {
   const NironScreen({super.key});
@@ -172,6 +174,11 @@ class _NironScreenState extends State<NironScreen> {
               if (_busy) const LinearProgressIndicator(),
               const SizedBox(height: 10),
               switch (_tab) {
+                _NironTab.journey => NironJourneyPanel(
+                    onOpenCore: () => setState(() => _tab = _NironTab.core),
+                    onOpenVocabulary: () => setState(() => _tab = _NironTab.vocabulary),
+                    onOpenGrammar: () => setState(() => _tab = _NironTab.grammarLab),
+                  ),
                 _NironTab.core => _corePanel(context),
                 _NironTab.vocabulary => _vocabularyPanel(context),
                 _NironTab.dictionary => _dictionaryPanel(context),
@@ -231,6 +238,7 @@ class _NironScreenState extends State<NironScreen> {
 
   Widget _tabs(BuildContext context) {
     final tabs = [
+      (_NironTab.journey, 'Journey', Icons.route_outlined),
       (_NironTab.core, 'Core', Icons.psychology_outlined),
       (_NironTab.vocabulary, 'Vocabulary', Icons.menu_book_outlined),
       (_NironTab.dictionary, 'Dictionary', Icons.import_contacts_outlined),
