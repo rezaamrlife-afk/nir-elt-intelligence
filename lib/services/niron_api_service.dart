@@ -1,5 +1,6 @@
 import 'dart:convert';
 
+import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
 
 /// Native Flutter client for the existing NIRON server-side API.
@@ -8,10 +9,10 @@ class NironApiService {
   NironApiService({http.Client? client}) : _client = client ?? http.Client();
 
   final http.Client _client;
-  static const String baseUrl = String.fromEnvironment(
-    'NIRON_API_BASE_URL',
-    defaultValue: 'https://niron-nir-academy-ai.vercel.app',
-  );
+  static const String _configuredBaseUrl = String.fromEnvironment('NIRON_API_BASE_URL');
+  static String get baseUrl => _configuredBaseUrl.isNotEmpty
+      ? _configuredBaseUrl
+      : (kIsWeb ? '' : 'https://niron-nir-academy-ai.vercel.app');
 
   Future<Map<String, dynamic>> analyze({
     required String topic,
@@ -70,6 +71,11 @@ class NironApiService {
   }
 
   Future<Map<String, dynamic>> _post(String path, Map<String, dynamic> body) async {
+    if (baseUrl.isEmpty) {
+      throw const NironApiException(
+        'NIRON Web connection is not configured yet. Deploy the Cloudflare Worker and set NIRON_API_BASE_URL in GitHub Actions Variables.',
+      );
+    }
     final uri = Uri.parse('${baseUrl.replaceFirst(RegExp(r'/+$'), '')}$path');
     http.Response response;
     try {
