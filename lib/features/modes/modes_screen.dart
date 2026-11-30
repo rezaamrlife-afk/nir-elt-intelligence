@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../../core/app_state.dart';
 import '../../core/ext.dart';
 import '../../core/l10n.dart';
 import '../../core/widgets.dart';
@@ -40,7 +41,13 @@ class ModesScreen extends StatelessWidget {
               ),
               child: InkWell(
                 borderRadius: BorderRadius.circular(18),
-                onTap: () => app.newChat(mode: m.id),
+                onTap: () {
+                  if (m.id == 'niron') {
+                    app.setSection(Section.niron);
+                  } else {
+                    app.newChat(mode: m.id);
+                  }
+                },
                 child: Padding(
                   padding: const EdgeInsets.all(16),
                   child: Column(
