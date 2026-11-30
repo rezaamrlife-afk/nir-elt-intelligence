@@ -74,9 +74,11 @@ class NironLocalStore {
         ? Map<String, dynamic>.from(item['srs'] as Map)
         : <String, dynamic>{};
     final ease = (srs['ease'] as num?)?.toDouble() ?? 2.5;
-    final repetitions = (srs['repetitions'] as num?)?.toInt() ??
-        (item['reviews'] as num?)?.toInt() ?? 0;
-    final previousInterval = (srs['intervalDays'] as num?)?.toDouble() ?? 0;
+    final legacyStage = ((item['stage'] as num?)?.toInt() ?? 0).clamp(0, 5);
+    const legacyIntervals = [0, 3, 7, 14, 30, 60];
+    final repetitions = (srs['repetitions'] as num?)?.toInt() ?? legacyStage;
+    final previousInterval = (srs['intervalDays'] as num?)?.toDouble() ??
+        legacyIntervals[legacyStage].toDouble();
     final lapses = (srs['lapses'] as num?)?.toInt() ?? 0;
 
     double intervalDays;
