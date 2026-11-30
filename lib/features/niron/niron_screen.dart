@@ -6,7 +6,7 @@ import '../shell/shell_scaffold.dart';
 import '../../services/niron_api_service.dart';
 import '../../services/niron_local_store.dart';
 
-enum _NironTab { core, vocabulary, dictionary, learningLab }
+enum _NironTab { core, vocabulary, dictionary, learningLab, grammarLab, contextPractice, vocabularyNetwork, adaptiveCoach }
 
 class NironScreen extends StatefulWidget {
   const NironScreen({super.key});
@@ -21,6 +21,8 @@ class _NironScreenState extends State<NironScreen> {
   final _topic = TextEditingController();
   final _vocabValue = TextEditingController();
   final _dictionaryWord = TextEditingController();
+  final _practiceSentence = TextEditingController();
+  String? _practiceFeedback;
 
   _NironTab _tab = _NironTab.core;
   String _cefr = 'B1';
@@ -52,6 +54,7 @@ class _NironScreenState extends State<NironScreen> {
     _topic.dispose();
     _vocabValue.dispose();
     _dictionaryWord.dispose();
+    _practiceSentence.dispose();
     super.dispose();
   }
 
@@ -159,6 +162,10 @@ class _NironScreenState extends State<NironScreen> {
                 _NironTab.vocabulary => _vocabularyPanel(context),
                 _NironTab.dictionary => _dictionaryPanel(context),
                 _NironTab.learningLab => _learningLabPanel(context),
+                _NironTab.grammarLab => _grammarLabPanel(context),
+                _NironTab.contextPractice => _contextPracticePanel(context),
+                _NironTab.vocabularyNetwork => _vocabularyNetworkPanel(context),
+                _NironTab.adaptiveCoach => _adaptiveCoachPanel(context),
               },
             ],
           ),
@@ -209,6 +216,10 @@ class _NironScreenState extends State<NironScreen> {
       (_NironTab.vocabulary, 'Vocabulary', Icons.menu_book_outlined),
       (_NironTab.dictionary, 'Dictionary', Icons.import_contacts_outlined),
       (_NironTab.learningLab, 'Learning Lab', Icons.science_outlined),
+      (_NironTab.grammarLab, 'Grammar Lab', Icons.rule_outlined),
+      (_NironTab.contextPractice, 'Context Practice', Icons.edit_note_outlined),
+      (_NironTab.vocabularyNetwork, 'Word Network', Icons.hub_outlined),
+      (_NironTab.adaptiveCoach, 'Adaptive Coach', Icons.auto_awesome_outlined),
     ];
     return SingleChildScrollView(
       scrollDirection: Axis.horizontal,
@@ -321,6 +332,19 @@ class _NironScreenState extends State<NironScreen> {
         if (_coreOutput != null) ...[
           const SizedBox(height: 16),
           _renderMap(context, _coreOutput!, title: 'NIRON analysis'),
+          if (_coreType == 'grammar')
+            OutlinedButton.icon(
+              onPressed: () async {
+                await _localStore.saveGrammarNote(title: _topic.text, analysis: _coreOutput!);
+                if (mounted) {
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    const SnackBar(content: Text('Grammar analysis saved in NIR Intelligence.')),
+                  );
+                }
+              },
+              icon: const Icon(Icons.bookmark_add_outlined),
+              label: const Text('Save to Grammar Lab'),
+            ),
         ],
       ],
     );
@@ -669,6 +693,208 @@ class _NironScreenState extends State<NironScreen> {
             ],
           ],
         );
+      },
+    );
+  }
+
+  Widget _grammarLabPanel(BuildContext context) {
+    return FutureBuilder<List<Map<String, dynamic>>>(
+      future: _localStore.getGrammarNotes(),
+      builder: (context, snapshot) {
+        final notes = snapshot.data ?? [];
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            const Card(
+              child: Padding(
+                padding: EdgeInsets.all(16),
+                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Text('Grammar Lab', style: TextStyle(fontSize: 19, fontWeight: FontWeight.w800)),
+                  SizedBox(height: 6),
+                  Text('Build your personal grammar reference from NIRON Core analyses.'),
+                  SizedBox(height: 6),
+                  Text('Choose Grammar in Core, analyse a structure, then save the result here.', style: TextStyle(fontSize: 12)),
+                ]),
+              ),
+            ),
+            if (snapshot.connectionState == ConnectionState.waiting)
+              const Center(child: CircularProgressIndicator())
+            else if (notes.isEmpty)
+              const Card(child: Padding(padding: EdgeInsets.all(18), child: Text('No saved grammar analyses yet.'))),
+            for (final note in notes)
+              Card(
+                child: ExpansionTile(
+                  title: Text(note['title']?.toString() ?? 'Grammar note', style: const TextStyle(fontWeight: FontWeight.w700)),
+                  subtitle: Text(note['createdAt']?.toString().split('T').first ?? ''),
+                  children: [
+                    Padding(
+                      padding: const EdgeInsets.all(14),
+                      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                        if (note['analysis'] is Map)
+                          _renderMap(context, Map<String, dynamic>.from(note['analysis'] as Map), title: 'Saved analysis'),
+                        Align(
+                          alignment: AlignmentDirectional.centerEnd,
+                          child: IconButton(
+                            tooltip: 'Remove saved grammar note',
+                            onPressed: () async {
+                              await _localStore.removeGrammarNote(note['id'].toString());
+                              if (mounted) setState(() {});
+                            },
+                            icon: const Icon(Icons.delete_outline),
+                          ),
+                        ),
+                      ]),
+                    ),
+                  ],
+                ),
+              ),
+          ],
+        );
+      },
+    );
+  }
+
+  Widget _contextPracticePanel(BuildContext context) {
+    final words = _practiceSentence.text.trim().isEmpty
+        ? <String>[]
+        : _practiceSentence.text.trim().split(RegExp(r'\\s+')).where((w) => w.isNotEmpty).toList();
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        const Card(child: Padding(
+          padding: EdgeInsets.all(16),
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text('Context Practice', style: TextStyle(fontSize: 19, fontWeight: FontWeight.w800)),
+            SizedBox(height: 6),
+            Text('Practise using vocabulary in meaningful sentences. This self-check runs locally and does not send your writing to an API.'),
+          ]),
+        )),
+        Card(child: Padding(
+          padding: const EdgeInsets.all(16),
+          child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            TextField(
+              controller: _practiceSentence,
+              minLines: 3,
+              maxLines: 7,
+              decoration: const InputDecoration(
+                labelText: 'Write a sentence or short paragraph',
+                hintText: 'Use one or more words from your Learning Lab…',
+                border: OutlineInputBorder(),
+              ),
+              onChanged: (_) => setState(() => _practiceFeedback = null),
+            ),
+            const SizedBox(height: 10),
+            FilledButton.icon(
+              onPressed: words.isEmpty ? null : () => setState(() {
+                final hasPunctuation = RegExp(r'[.!?]').hasMatch(_practiceSentence.text.trim());
+                final hasConnector = RegExp(r'\\b(because|although|however|therefore|while|whereas)\\b', caseSensitive: false).hasMatch(_practiceSentence.text);
+                _practiceFeedback = 'Word count: ${words.length}. '
+                    '${hasPunctuation ? 'Sentence punctuation detected.' : 'Consider adding clear sentence punctuation.'} '
+                    '${hasConnector ? 'A linking expression is used.' : 'Try adding a linking expression to show the relationship between ideas.'}';
+              }),
+              icon: const Icon(Icons.fact_check_outlined),
+              label: const Text('Check my practice'),
+            ),
+            if (_practiceFeedback != null) ...[
+              const SizedBox(height: 12),
+              Text(_practiceFeedback!, style: const TextStyle(fontWeight: FontWeight.w600)),
+            ],
+          ]),
+        )),
+      ],
+    );
+  }
+
+  Widget _vocabularyNetworkPanel(BuildContext context) {
+    return FutureBuilder<List<Map<String, dynamic>>>(
+      future: _localStore.getItems(),
+      builder: (context, snapshot) {
+        final items = snapshot.data ?? [];
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            const Card(child: Padding(
+              padding: EdgeInsets.all(16),
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Text('Vocabulary Network', style: TextStyle(fontSize: 19, fontWeight: FontWeight.w800)),
+                SizedBox(height: 6),
+                Text('Explore your saved words and their recorded collocations. Connections are built only from your NIR Intelligence Learning Lab data.'),
+              ]),
+            )),
+            if (items.isEmpty)
+              const Card(child: Padding(padding: EdgeInsets.all(16), child: Text('Save vocabulary first to start building your personal word network.'))),
+            for (final item in items)
+              Card(
+                child: Padding(
+                  padding: const EdgeInsets.all(14),
+                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    Row(children: [
+                      Expanded(child: Text(item['term']?.toString() ?? '', style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w800))),
+                      Text(item['cefr']?.toString() ?? ''),
+                    ]),
+                    if ((item['meaning'] ?? '').toString().isNotEmpty) ...[
+                      const SizedBox(height: 4),
+                      Text(item['meaning'].toString()),
+                    ],
+                    if ((item['collocations'] ?? '').toString().trim().isNotEmpty) ...[
+                      const SizedBox(height: 8),
+                      const Text('Connections', style: TextStyle(fontWeight: FontWeight.w700)),
+                      Text(item['collocations'].toString()),
+                    ],
+                  ]),
+                ),
+              ),
+          ],
+        );
+      },
+    );
+  }
+
+  Widget _adaptiveCoachPanel(BuildContext context) {
+    return FutureBuilder<Map<String, int>>(
+      future: _localStore.getSummary(),
+      builder: (context, snapshot) {
+        final summary = snapshot.data ?? {'total': 0, 'due': 0, 'mastered': 0};
+        final total = summary['total'] ?? 0;
+        final due = summary['due'] ?? 0;
+        final mastered = summary['mastered'] ?? 0;
+        final advice = total == 0
+            ? 'Start by generating vocabulary and saving useful words to your Learning Lab.'
+            : due > 0
+                ? 'You have $due words ready for review. Complete the due queue before adding many new words.'
+                : mastered < total
+                    ? 'Your review queue is clear. Practise using saved words in Context Practice, then review them when due.'
+                    : 'Excellent progress. Your saved vocabulary is largely mastered; keep using it in new contexts.';
+        return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          const Card(child: Padding(
+            padding: EdgeInsets.all(16),
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text('Adaptive Coach', style: TextStyle(fontSize: 19, fontWeight: FontWeight.w800)),
+              SizedBox(height: 6),
+              Text('A lightweight coach that adapts its next-step recommendation to your local review progress.'),
+            ]),
+          )),
+          Card(child: Padding(
+            padding: const EdgeInsets.all(16),
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Wrap(spacing: 8, runSpacing: 8, children: [
+                Chip(label: Text('Saved $total')),
+                Chip(label: Text('Due $due')),
+                Chip(label: Text('Mastered $mastered')),
+              ]),
+              const SizedBox(height: 12),
+              const Text('Your next step', style: TextStyle(fontWeight: FontWeight.w800)),
+              const SizedBox(height: 6),
+              Text(advice),
+              const SizedBox(height: 12),
+              OutlinedButton.icon(
+                onPressed: () => setState(() => _tab = due > 0 || total > 0 ? _NironTab.learningLab : _NironTab.vocabulary),
+                icon: const Icon(Icons.arrow_forward),
+                label: Text(total == 0 ? 'Open Vocabulary Hub' : 'Open Learning Lab'),
+              ),
+            ]),
+          )),
+        ]);
       },
     );
   }
