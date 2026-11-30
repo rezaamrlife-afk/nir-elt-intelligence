@@ -58,13 +58,14 @@ class NironLocalStore {
     if (index < 0) return;
     final item = items[index];
     final stage = (item['stage'] as num?)?.toInt() ?? 0;
-    final nextStage = knewAnswer ? (stage + 1).clamp(0, 5) : 0;
+    final nextStage = knewAnswer ? (stage + 1).clamp(0, 5).toInt() : 0;
     const intervals = [1, 3, 7, 14, 30, 60];
-    final due = DateTime.now().add(Duration(days: intervals[nextStage]));
+    final reviewedAt = DateTime.now();
+    final due = knewAnswer ? reviewedAt.add(Duration(days: intervals[nextStage])) : reviewedAt;
     item['stage'] = nextStage;
     item['reviews'] = ((item['reviews'] as num?)?.toInt() ?? 0) + 1;
     item['dueAt'] = due.toIso8601String();
-    item['lastReviewedAt'] = DateTime.now().toIso8601String();
+    item['lastReviewedAt'] = reviewedAt.toIso8601String();
     await _save(items);
   }
 
