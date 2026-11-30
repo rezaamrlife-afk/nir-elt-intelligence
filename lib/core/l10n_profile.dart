@@ -77,7 +77,7 @@ class L2 {
       'accSoon': 'Available with the Supabase integration',
       'accDelete': 'Delete profile and local data',
       'accDeleteQ': 'Delete your profile and all chats on this device?',
-      'offlineBanner': 'You're offline. Your work is saved on this device.',
+      'offlineBanner': 'You\'re offline. Your work is saved on this device.',
       'updReady': 'A new version is ready.',
       'updFinish': 'Save your changes, then update.',
       'updBtn': 'Update',
