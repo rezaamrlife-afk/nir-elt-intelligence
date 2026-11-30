@@ -29,6 +29,7 @@ class _NironScreenState extends State<NironScreen> {
   final _backupImport = TextEditingController();
   String _backupExport = '';
   String? _practiceFeedback;
+  bool? _productionSelfRating;
   int _grammarIndex = 0;
   String _grammarLevel = 'All';
   bool _grammarHint = false;
@@ -967,6 +968,7 @@ class _NironScreenState extends State<NironScreen> {
         _localStore.getHistory(),
         _localStore.getSavedOutputs(),
         _localStore.getDictionaryEntries(),
+        _localStore.getPracticeLog(),
       ]),
       builder: (context, snapshot) {
         if (!snapshot.hasData) return const Center(child: CircularProgressIndicator());
@@ -975,25 +977,92 @@ class _NironScreenState extends State<NironScreen> {
         final history = snapshot.data![2] as List;
         final saved = snapshot.data![3] as List;
         final dictionary = snapshot.data![4] as List;
-        Widget metric(String label, int value, IconData icon) => Card(
+        final practice = (snapshot.data![5] as List).whereType<Map<String, dynamic>>().toList();
+        final correct = practice.where((entry) => entry['correct'] == true).length;
+        final accuracy = practice.isEmpty ? null : (correct * 100 / practice.length).round();
+        final now = DateTime.now();
+        final lastSevenDays = practice.where((entry) {
+          final date = DateTime.tryParse((entry['createdAt'] ?? '').toString());
+          return date != null && !date.isBefore(now.subtract(const Duration(days: 7)));
+        }).length;
+        final activeDays = practice.map((entry) {
+          final date = DateTime.tryParse((entry['createdAt'] ?? '').toString());
+          return date == null ? null : DateTime(date.year, date.month, date.day);
+        }).whereType<DateTime>().toSet();
+        var streak = 0;
+        var day = DateTime(now.year, now.month, now.day);
+        if (!activeDays.contains(day)) day = day.subtract(const Duration(days: 1));
+        while (activeDays.contains(day)) {
+          streak++;
+          day = day.subtract(const Duration(days: 1));
+        }
+        final byCategory = <String, List<Map<String, dynamic>>>{};
+        for (final entry in practice) {
+          final category = (entry['category'] ?? entry['kind'] ?? 'Other').toString();
+          byCategory.putIfAbsent(category, () => []).add(entry);
+        }
+        final evidence = byCategory.entries.where((entry) => entry.value.length >= 2).map((entry) {
+          final wins = entry.value.where((item) => item['correct'] == true).length;
+          return (category: entry.key, attempts: entry.value.length, accuracy: wins / entry.value.length);
+        }).toList()
+          ..sort((a, b) => a.accuracy.compareTo(b.accuracy));
+        Widget metric(String label, String value, IconData icon) => Card(
           child: Padding(padding: const EdgeInsets.all(14), child: Row(children: [
             Icon(icon), const SizedBox(width: 12),
             Expanded(child: Text(label)),
-            Text('$value', style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w800)),
+            Text(value, style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w800)),
           ])),
         );
         return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
           const Text('Progress Dashboard', style: TextStyle(fontSize: 19, fontWeight: FontWeight.w800)),
           const SizedBox(height: 8),
-          metric('Vocabulary saved', vocab['total'] ?? 0, Icons.menu_book_outlined),
-          metric('Reviews due', vocab['due'] ?? 0, Icons.schedule),
-          metric('Mastered vocabulary', vocab['mastered'] ?? 0, Icons.verified_outlined),
-          metric('Grammar notes', grammar.length, Icons.rule_outlined),
-          metric('Dictionary+ entries', dictionary.length, Icons.library_books_outlined),
-          metric('Saved outputs', saved.length, Icons.bookmarks_outlined),
-          metric('History records', history.length, Icons.history),
+          metric('Vocabulary saved', (vocab['total'] ?? 0).toString(), Icons.menu_book_outlined),
+          metric('Reviews due', (vocab['due'] ?? 0).toString(), Icons.schedule),
+          metric('Mastered vocabulary', (vocab['mastered'] ?? 0).toString(), Icons.verified_outlined),
+          metric('Practice attempts', practice.length.toString(), Icons.fact_check_outlined),
+          metric('Practice accuracy', accuracy == null ? 'Not enough data' : '$accuracy%', Icons.track_changes_outlined),
+          metric('Practice sessions · last 7 days', lastSevenDays.toString(), Icons.calendar_today_outlined),
+          metric('Current activity streak', '$streak days', Icons.local_fire_department_outlined),
+          metric('Grammar notes', grammar.length.toString(), Icons.rule_outlined),
+          metric('Dictionary+ entries', dictionary.length.toString(), Icons.library_books_outlined),
+          metric('Saved outputs', saved.length.toString(), Icons.bookmarks_outlined),
+          metric('History records', history.length.toString(), Icons.history),
+          const SizedBox(height: 12),
+          const Text('Evidence-based learning diagnosis', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800)),
+          const SizedBox(height: 6),
+          if (practice.isEmpty)
+            const Card(child: Padding(
+              padding: EdgeInsets.all(14),
+              child: Text('No practice evidence yet. Complete Grammar Lab, Context Practice, or rate a sentence in Production to build your personal diagnosis.'),
+            ))
+          else
+            Card(child: Padding(
+              padding: const EdgeInsets.all(14),
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Text('\u0024{practice.length} recorded responses', style: const TextStyle(fontWeight: FontWeight.w700)),
+                const SizedBox(height: 4),
+                const Text('Accuracy combines scored grammar and cloze answers with your own production self-ratings. It is not an external proficiency estimate.'),
+                const SizedBox(height: 10),
+                for (final entry in byCategory.entries) ...[
+                  Row(children: [
+                    Expanded(child: Text(entry.key)),
+                    Text('\u0024{entry.value.where((item) => item['correct'] == true).length}/\u0024{entry.value.length}'),
+                  ]),
+                  const SizedBox(height: 4),
+                  LinearProgressIndicator(
+                    value: entry.value.where((item) => item['correct'] == true).length / entry.value.length,
+                  ),
+                  const SizedBox(height: 10),
+                ],
+                if (evidence.isNotEmpty)
+                  Text('Area needing attention: \u0024{evidence.first.category} (\u0024{(evidence.first.accuracy * 100).round()}% across \u0024{evidence.first.attempts} attempts).',
+                    style: const TextStyle(fontWeight: FontWeight.w700)),
+                if (evidence.isEmpty)
+                  const Text('Complete at least two responses in one category to identify a reliable area for attention.'),
+              ]),
+            )),
           const SizedBox(height: 8),
-          const Text('Counts are based only on data stored locally by NIR Intelligence on this device.', style: TextStyle(fontSize: 12)),
+          const Text('All figures are based only on NIR Intelligence data stored locally on this device. Original NIRON account data and cloud progress are not connected here.', style: TextStyle(fontSize: 12)),
         ]);
       },
     );
@@ -1271,7 +1340,7 @@ class _NironScreenState extends State<NironScreen> {
             crossAxisAlignment: CrossAxisAlignment.stretch, children: [
               TextField(controller: _practiceSentence, minLines: 3, maxLines: 7,
                 decoration: const InputDecoration(labelText: 'Write a sentence or short paragraph', border: OutlineInputBorder()),
-                onChanged: (_) => setState(() => _practiceFeedback = null)),
+                onChanged: (_) => setState(() { _practiceFeedback = null; _productionSelfRating = null; })),
               const SizedBox(height: 10),
               FilledButton.icon(
                 onPressed: _practiceSentence.text.trim().isEmpty ? null : () => setState(() {
@@ -1283,7 +1352,43 @@ class _NironScreenState extends State<NironScreen> {
                     (connector ? 'A linking expression is used.' : 'Try adding a linking expression to show the relationship between ideas.');
                 }),
                 icon: const Icon(Icons.fact_check_outlined), label: const Text('Check my practice')),
-              if (_practiceFeedback != null) ...[const SizedBox(height: 12), Text(_practiceFeedback!)],
+              if (_practiceFeedback != null) ...[
+                const SizedBox(height: 12),
+                Text(_practiceFeedback!),
+                const SizedBox(height: 12),
+                const Text('Self-assess your sentence', style: TextStyle(fontWeight: FontWeight.w700)),
+                const Text('This is a learner self-rating, not an AI grammar score.'),
+                const SizedBox(height: 8),
+                if (_productionSelfRating == null)
+                  Wrap(spacing: 8, runSpacing: 8, children: [
+                    OutlinedButton.icon(
+                      onPressed: () async {
+                        await _localStore.recordPractice(
+                          kind: 'production', itemId: 'free-production',
+                          category: 'Sentence production', correct: true,
+                          answer: _practiceSentence.text.trim(),
+                        );
+                        if (mounted) setState(() => _productionSelfRating = true);
+                      },
+                      icon: const Icon(Icons.thumb_up_outlined),
+                      label: const Text('Sounds natural'),
+                    ),
+                    OutlinedButton.icon(
+                      onPressed: () async {
+                        await _localStore.recordPractice(
+                          kind: 'production', itemId: 'free-production',
+                          category: 'Sentence production', correct: false,
+                          answer: _practiceSentence.text.trim(),
+                        );
+                        if (mounted) setState(() => _productionSelfRating = false);
+                      },
+                      icon: const Icon(Icons.edit_outlined),
+                      label: const Text('Needs more work'),
+                    ),
+                  ])
+                else
+                  Text(_productionSelfRating! ? 'Self-rating saved: sounds natural.' : 'Self-rating saved: needs more work.'),
+              ],
             ],
           ))),
         ]);
