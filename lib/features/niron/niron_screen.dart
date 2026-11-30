@@ -38,7 +38,7 @@ class _NironScreenState extends State<NironScreen> {
   bool? _clozeCorrect;
   String? _clozeGiven;
 
-  _NironTab _tab = _NironTab.core;
+  _NironTab _tab = _NironTab.journey;
   String _cefr = 'B1';
   String _ielts = '6.5';
   String _coreType = 'vocabulary';
@@ -190,7 +190,7 @@ class _NironScreenState extends State<NironScreen> {
   @override
   Widget build(BuildContext context) {
     return ShellScaffold(
-      title: 'NIRON · Grammar & Vocabulary',
+      title: 'NIR Intelligence · NIRON Workspace',
       body: Center(
         child: ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: 1000),
@@ -209,6 +209,12 @@ class _NironScreenState extends State<NironScreen> {
                     onOpenCore: () => setState(() => _tab = _NironTab.core),
                     onOpenVocabulary: () => setState(() => _tab = _NironTab.vocabulary),
                     onOpenGrammar: () => setState(() => _tab = _NironTab.grammarLab),
+                    onOpenModule: (module) => setState(() {
+                      _tab = _NironTab.values.firstWhere(
+                        (tab) => tab.name == module,
+                        orElse: () => _NironTab.journey,
+                      );
+                    }),
                   ),
                 _NironTab.core => _corePanel(context),
                 _NironTab.vocabulary => _vocabularyPanel(context),
