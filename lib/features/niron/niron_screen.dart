@@ -1279,6 +1279,7 @@ class _NironScreenState extends State<NironScreen> {
       _grammarAnswer.clear();
       _grammarHint = false;
       _grammarResult = null;
+      _grammarExplanation = null;
     });
   }
 
@@ -1476,7 +1477,7 @@ class _NironScreenState extends State<NironScreen> {
             crossAxisAlignment: CrossAxisAlignment.stretch, children: [
               TextField(controller: _practiceSentence, minLines: 3, maxLines: 7,
                 decoration: const InputDecoration(labelText: 'Write a sentence or short paragraph', border: OutlineInputBorder()),
-                onChanged: (_) => setState(() { _practiceFeedback = null; _productionSelfRating = null; })),
+                onChanged: (_) => setState(() { _practiceFeedback = null; _contextAiFeedback = null; _productionSelfRating = null; })),
               const SizedBox(height: 10),
               FilledButton.icon(
                 onPressed: _practiceSentence.text.trim().isEmpty ? null : () => setState(() {
