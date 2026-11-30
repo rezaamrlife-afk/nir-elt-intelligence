@@ -8,19 +8,18 @@ import '../shell/shell_scaffold.dart';
 class SettingsScreen extends StatelessWidget {
   const SettingsScreen({super.key});
 
-  Future<void> _confirmClear(BuildContext context) async {
-    final app = context.app;
+  Future<void> _confirm(BuildContext context, String messageKey, VoidCallback onYes) async {
     final ok = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
-        content: Text(ctx.t('confirmClear')),
+        content: Text(ctx.t(messageKey)),
         actions: [
           TextButton(onPressed: () => Navigator.pop(ctx, false), child: Text(ctx.t('cancel'))),
           TextButton(onPressed: () => Navigator.pop(ctx, true), child: Text(ctx.t('delete'))),
         ],
       ),
     );
-    if (ok == true) app.clearHistory();
+    if (ok == true) onYes();
   }
 
   @override
@@ -28,14 +27,16 @@ class SettingsScreen extends StatelessWidget {
     final app = context.app;
     final nir = context.nir;
     final code = app.locale.languageCode;
+    final rtl = Directionality.of(context) == TextDirection.rtl;
 
     return ShellScaffold(
       title: context.t('nav_settings'),
       body: Centered(
         maxWidth: 640,
         child: ListView(
-          padding: const EdgeInsets.only(bottom: 32),
+          padding: const EdgeInsets.only(bottom: 40),
           children: [
+            // ---- appearance -------------------------------------------
             SectionLabel(context.t('appearance')),
             Padding(
               padding: const EdgeInsets.symmetric(horizontal: 16),
@@ -62,24 +63,138 @@ class SettingsScreen extends StatelessWidget {
                 onSelectionChanged: (s) => app.setTheme(s.first),
               ),
             ),
+
+            // ---- language + direction ---------------------------------
             SectionLabel(context.t('language')),
-            for (final e in L.nativeNames.entries)
+            _Group(children: [
+              for (final e in L.nativeNames.entries)
+                ListTile(
+                  title: Text(e.value),
+                  trailing: code == e.key
+                      ? Icon(Icons.check_rounded, color: context.cs.primary)
+                      : null,
+                  onTap: () => app.setLocale(e.key),
+                ),
               ListTile(
-                title: Text(e.value),
-                trailing: code == e.key ? Icon(Icons.check_rounded, color: context.cs.primary) : null,
-                onTap: () => app.setLocale(e.key),
+                leading: const Icon(Icons.format_textdirection_l_to_r_rounded),
+                title: Text(context.t('sDir')),
+                subtitle: Text(context.t('sDirNote')),
+                trailing: Text(context.t(rtl ? 'dirRtl' : 'dirLtr'),
+                    style: TextStyle(color: nir.secondaryText, fontSize: 13)),
               ),
-            SectionLabel(context.t('data')),
-            ListTile(
-              leading: const Icon(Icons.delete_sweep_outlined),
-              title: Text(context.t('clearHistory')),
-              onTap: () => _confirmClear(context),
-            ),
-            ListTile(
-              leading: const Icon(Icons.restore_rounded),
-              title: Text(context.t('restoreSamples')),
-              onTap: app.restoreSamples,
-            ),
+            ]),
+
+            // ---- notifications ----------------------------------------
+            SectionLabel(context.t('sNotif')),
+            _Group(children: [
+              _Switch(context.t('nPush'), app.pref('nPush', def: true), (v) => app.setPref('nPush', v ? '1' : '0')),
+              _Switch(context.t('nReminders'), app.pref('nReminders'), (v) => app.setPref('nReminders', v ? '1' : '0')),
+              _Switch(context.t('nTips'), app.pref('nTips', def: true), (v) => app.setPref('nTips', v ? '1' : '0')),
+            ]),
+            _Note(context.t('nNote')),
+
+            // ---- AI preferences ---------------------------------------
+            SectionLabel(context.t('aiPrefs')),
+            _Group(children: [
+              _Segments(
+                title: context.t('aiDepth'),
+                value: app.prefs['aiDepth'] ?? 'balanced',
+                options: {
+                  'concise': context.t('dConcise'),
+                  'balanced': context.t('dBalanced'),
+                  'detailed': context.t('dDetailed'),
+                },
+                onChanged: (v) => app.setPref('aiDepth', v),
+              ),
+              _Segments(
+                title: context.t('aiLang'),
+                value: app.prefs['aiLang'] ?? 'en',
+                options: {'en': context.t('lEnglish'), 'ui': context.t('lUi')},
+                onChanged: (v) => app.setPref('aiLang', v),
+              ),
+              _Segments(
+                title: context.t('aiCorr'),
+                value: app.prefs['aiCorr'] ?? 'end',
+                options: {
+                  'instant': context.t('cInstant'),
+                  'end': context.t('cEnd'),
+                  'off': context.t('cOff'),
+                },
+                onChanged: (v) => app.setPref('aiCorr', v),
+              ),
+            ]),
+            _Note(context.t('aiPrefNote')),
+
+            // ---- accessibility ----------------------------------------
+            SectionLabel(context.t('sAccess')),
+            _Group(children: [
+              Padding(
+                padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: Text(context.t('aText'),
+                          style: const TextStyle(fontWeight: FontWeight.w500)),
+                    ),
+                    Text('${(app.textScale * 100).round()}%',
+                        style: TextStyle(color: nir.secondaryText, fontSize: 13)),
+                  ],
+                ),
+              ),
+              Slider(
+                value: app.textScale,
+                min: 0.85,
+                max: 1.4,
+                divisions: 11,
+                onChanged: (v) => app.setPref('textScale', v.toStringAsFixed(2)),
+              ),
+              Padding(
+                padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
+                child: Text(context.t('aSample'),
+                    style: TextStyle(color: nir.secondaryText)),
+              ),
+              _Switch(context.t('aBold'), app.boldText, (v) => app.setPref('bold', v ? '1' : '0')),
+            ]),
+
+            // ---- privacy & security -----------------------------------
+            SectionLabel(context.t('sPriv')),
+            _Group(children: [
+              _Switch(
+                context.t('pvHistory'),
+                app.saveHistory,
+                (v) => app.setPref('saveHistory', v ? '1' : '0'),
+                subtitle: context.t('pvHistoryD'),
+              ),
+              ListTile(
+                leading: const Icon(Icons.delete_sweep_outlined),
+                title: Text(context.t('clearHistory')),
+                onTap: () => _confirm(context, 'confirmClear', app.clearHistory),
+              ),
+              ListTile(
+                leading: const Icon(Icons.restore_rounded),
+                title: Text(context.t('restoreSamples')),
+                onTap: app.restoreSamples,
+              ),
+            ]),
+            _Note(context.t('pvLocal')),
+
+            // ---- account ----------------------------------------------
+            SectionLabel(context.t('sAccount')),
+            _Group(children: [
+              ListTile(
+                enabled: false,
+                leading: const Icon(Icons.sync_rounded),
+                title: Text(context.t('accSignIn')),
+                subtitle: Text(context.t('accSoon')),
+              ),
+              ListTile(
+                leading: Icon(Icons.person_remove_outlined, color: context.cs.error),
+                title: Text(context.t('accDelete'), style: TextStyle(color: context.cs.error)),
+                onTap: () => _confirm(context, 'accDeleteQ', app.resetProfileAndData),
+              ),
+            ]),
+
+            // ---- AI connection ----------------------------------------
             SectionLabel(context.t('aiConnection')),
             Padding(
               padding: const EdgeInsets.symmetric(horizontal: 16),
@@ -114,6 +229,8 @@ class SettingsScreen extends StatelessWidget {
                 ),
               ),
             ),
+
+            // ---- about --------------------------------------------------
             SectionLabel(context.t('about')),
             ListTile(
               title: const Text('NIR Intelligence'),
@@ -122,6 +239,107 @@ class SettingsScreen extends StatelessWidget {
             ),
           ],
         ),
+      ),
+    );
+  }
+}
+
+/// Rounded surface that keeps ink splashes visible.
+class _Group extends StatelessWidget {
+  const _Group({required this.children});
+  final List<Widget> children;
+
+  @override
+  Widget build(BuildContext context) {
+    final nir = context.nir;
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 16),
+      child: Material(
+        color: nir.surface.withAlpha(110),
+        clipBehavior: Clip.antiAlias,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(16),
+          side: BorderSide(color: nir.border),
+        ),
+        child: Column(
+          children: [
+            for (var i = 0; i < children.length; i++) ...[
+              if (i > 0) Divider(height: 1, color: nir.border),
+              children[i],
+            ],
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _Note extends StatelessWidget {
+  const _Note(this.text);
+  final String text;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+        padding: const EdgeInsets.fromLTRB(20, 8, 20, 0),
+        child: Text(text,
+            style: TextStyle(fontSize: 12, height: 1.4, color: context.nir.secondaryText)),
+      );
+}
+
+class _Switch extends StatelessWidget {
+  const _Switch(this.title, this.value, this.onChanged, {this.subtitle});
+  final String title;
+  final String? subtitle;
+  final bool value;
+  final ValueChanged<bool> onChanged;
+
+  @override
+  Widget build(BuildContext context) => SwitchListTile(
+        title: Text(title),
+        subtitle: subtitle == null ? null : Text(subtitle!),
+        value: value,
+        onChanged: onChanged,
+      );
+}
+
+class _Segments extends StatelessWidget {
+  const _Segments({
+    required this.title,
+    required this.value,
+    required this.options,
+    required this.onChanged,
+  });
+
+  final String title;
+  final String value;
+  final Map<String, String> options;
+  final ValueChanged<String> onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 12, 16, 14),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(title, style: const TextStyle(fontWeight: FontWeight.w500)),
+          const SizedBox(height: 8),
+          SizedBox(
+            width: double.infinity,
+            child: SegmentedButton<String>(
+              showSelectedIcon: false,
+              segments: [
+                for (final e in options.entries)
+                  ButtonSegment(
+                    value: e.key,
+                    label: Text(e.value, maxLines: 1, overflow: TextOverflow.ellipsis),
+                  ),
+              ],
+              selected: {value},
+              onSelectionChanged: (s) => onChanged(s.first),
+            ),
+          ),
+        ],
       ),
     );
   }
