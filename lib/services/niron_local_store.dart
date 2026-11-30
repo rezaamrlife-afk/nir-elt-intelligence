@@ -274,6 +274,34 @@ class NironLocalStore {
     await _writeList(_dictionaryKey, items);
   }
 
+
+  static const String _practiceLogKey = 'nir_intelligence_niron_practice_log_v1';
+
+  Future<void> recordPractice({
+    required String kind,
+    required String itemId,
+    required String category,
+    required bool correct,
+    String answer = '',
+  }) async {
+    final logs = await _readList(_practiceLogKey);
+    logs.insert(0, {
+      'id': DateTime.now().microsecondsSinceEpoch.toString(),
+      'kind': kind,
+      'itemId': itemId,
+      'category': category,
+      'correct': correct,
+      'answer': answer,
+      'createdAt': DateTime.now().toIso8601String(),
+    });
+    await _writeList(_practiceLogKey, logs.take(1000).toList());
+  }
+
+  Future<List<Map<String, dynamic>>> getPracticeLog({String? kind}) async {
+    final logs = await _readList(_practiceLogKey);
+    return kind == null ? logs : logs.where((e) => e['kind'] == kind).toList();
+  }
+
   /// Exports only NIR Intelligence-owned local collections.
   Future<String> exportBackup() async {
     final payload = {
@@ -287,6 +315,7 @@ class NironLocalStore {
         'history': await getHistory(),
         'savedOutputs': await getSavedOutputs(),
         'dictionaryPlus': await getDictionaryEntries(),
+        'practiceLog': await getPracticeLog(),
       },
     };
     return const JsonEncoder.withIndent('  ').convert(payload);
@@ -309,6 +338,7 @@ class NironLocalStore {
       'history': _historyKey,
       'savedOutputs': _savedKey,
       'dictionaryPlus': _dictionaryKey,
+      'practiceLog': _practiceLogKey,
     };
     var imported = 0;
     for (final entry in targets.entries) {
