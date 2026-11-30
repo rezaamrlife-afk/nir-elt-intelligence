@@ -26,7 +26,7 @@ class AppState extends ChangeNotifier {
   /// Swap this for a real implementation later (see ai_service.dart).
   AiService ai = PrototypeAiService();
 
-  ThemeMode themeMode = ThemeMode.dark;
+  ThemeMode themeMode = ThemeMode.light;
   Locale locale = const Locale('en');
   Section section = Section.chat;
 
@@ -51,7 +51,7 @@ class AppState extends ChangeNotifier {
 
   void _restore() {
     final tm = _p.getString('theme');
-    themeMode = ThemeMode.values.firstWhere((e) => e.name == tm, orElse: () => ThemeMode.dark);
+    themeMode = ThemeMode.values.firstWhere((e) => e.name == tm, orElse: () => ThemeMode.light);
     locale = Locale(_p.getString('lang') ?? 'en');
     profileName = _p.getString('p_name') ?? '';
     profileLevel = _p.getString('p_level') ?? 'B1';
