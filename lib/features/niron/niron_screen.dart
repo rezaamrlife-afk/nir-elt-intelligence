@@ -23,10 +23,20 @@ class _NironScreenState extends State<NironScreen> {
   final _vocabValue = TextEditingController();
   final _dictionaryWord = TextEditingController();
   final _practiceSentence = TextEditingController();
+  final _grammarAnswer = TextEditingController();
+  final _clozeAnswer = TextEditingController();
   final _dictionaryPlusSearch = TextEditingController();
   final _backupImport = TextEditingController();
   String _backupExport = '';
   String? _practiceFeedback;
+  int _grammarIndex = 0;
+  String _grammarLevel = 'All';
+  bool _grammarHint = false;
+  Map<String, dynamic>? _grammarResult;
+  String _clozeMode = 'choose';
+  String? _clozeItemId;
+  bool? _clozeCorrect;
+  String? _clozeGiven;
 
   _NironTab _tab = _NironTab.core;
   String _cefr = 'B1';
@@ -47,6 +57,18 @@ class _NironScreenState extends State<NironScreen> {
 
   static const _levels = ['A1', 'A2', 'B1', 'B2', 'C1', 'C2'];
   static const _bands = ['5', '5.5', '6', '6.5', '7', '7.5', '8', '8.5', '9'];
+  static const List<Map<String, dynamic>> _grammarBank = [
+    {'id':'p1','category':'Passive voice','level':'B1','source':'People speak English in more than 60 countries.','a':'English','b':'in more than 60 countries.','answers':['is spoken','is spoken by people'],'rule':'Present simple passive = am/is/are + past participle.','hint':'Use the present form of “be” + the past participle of speak.'},
+    {'id':'p2','category':'Passive voice','level':'B2','source':'The council will announce the results tomorrow.','a':'The results','b':'by the council tomorrow.','answers':['will be announced'],'rule':'Future passive = will + be + past participle.','hint':'The event is in the future; include “will be”.'},
+    {'id':'c1','category':'Conditionals','level':'B1','source':'Hurry up or you will miss the train.','a':'If you','b':'up, you will miss the train.','answers':["don't hurry",'do not hurry'],'rule':'First conditional: if + present simple, will + infinitive.','hint':'The condition means “if you do NOT …”.'},
+    {'id':'c2','category':'Conditionals','level':'B2','source':"I didn't study, so I failed the exam.",'a':'If I','b':", I wouldn't have failed the exam.",'answers':['had studied'],'rule':'Third conditional: if + past perfect, would have + past participle.','hint':'This is an unreal past condition; use the past perfect.'},
+    {'id':'r1','category':'Reported speech','level':'B1','source':'“I am tired,” she said.','a':'She said that she','b':'tired.','answers':['was'],'rule':'Backshift: after a past reporting verb, present forms usually move one step back.','hint':'Move “am” one step back in reported speech.'},
+    {'id':'rc1','category':'Relative clauses','level':'B1','source':'The man is my uncle. He lives next door.','a':'The man','b':'next door is my uncle.','answers':['who lives','that lives'],'rule':'Use who/that + verb for a defining relative clause about a person.','hint':'Replace “He” with a relative pronoun for a person.'},
+    {'id':'i1','category':'Inversion & emphasis','level':'C1','source':'I had never seen such a beautiful sunset.','a':'Never','b':'such a beautiful sunset.','answers':['had i seen'],'rule':'A negative adverbial at the beginning triggers subject–auxiliary inversion.','hint':'“Had” moves before the subject after “Never”.'},
+    {'id':'n1','category':'Nominalisation','level':'C1','source':'The government decided to reduce taxes, which surprised many economists.','a':"The government's",'b':'surprised many economists.','answers':['decision to reduce taxes'],'rule':'Nominalisation turns a verb into a noun phrase: decided → decision.','hint':'Use the noun form of “decided”, followed by the infinitive.'},
+    {'id':'m1','category':'Modals & wishes','level':'B2','source':"I'm sorry I didn't call you.",'a':'I wish','b':'you.','answers':['i had called',"i'd called"],'rule':'Wishes about past regrets use wish + past perfect.','hint':'Use “had” + the past participle of “call”.'},
+    {'id':'a1','category':'Academic style','level':'C1','source':'People believe that the manuscript is over 500 years old.','a':'The manuscript','b':'over 500 years old.','answers':['is believed to be'],'rule':'Impersonal passive with reporting verbs: subject + is believed + to-infinitive.','hint':'Start with the passive reporting phrase “is believed…”.'},
+  ];
 
   String? get _motherLanguage {
     final code = context.app.locale.languageCode;
@@ -60,6 +82,8 @@ class _NironScreenState extends State<NironScreen> {
     _vocabValue.dispose();
     _dictionaryWord.dispose();
     _practiceSentence.dispose();
+    _grammarAnswer.dispose();
+    _clozeAnswer.dispose();
     _dictionaryPlusSearch.dispose();
     _backupImport.dispose();
     super.dispose();
@@ -1016,111 +1040,227 @@ class _NironScreenState extends State<NironScreen> {
     ]);
   }
 
+  String _normalisePractice(String value) => value
+      .toLowerCase()
+      .replaceAll(RegExp(r"[‘’]"), "'")
+      .replaceAll(RegExp(r"[^a-z0-9' ]+"), ' ')
+      .replaceAll(RegExp(r'\\s+'), ' ')
+      .trim();
+
+  Future<void> _nextGrammar() async {
+    final logs = await _localStore.getPracticeLog(kind: 'grammar');
+    final categories = _grammarBank.map((q) => q['category'] as String).toSet();
+    final scores = <String, List<int>>{};
+    for (final category in categories) {
+      final rows = logs.where((e) => e['category'] == category).toList();
+      scores[category] = [rows.where((e) => e['correct'] == true).length, rows.length];
+    }
+    final candidates = _grammarBank.where((q) =>
+      _grammarLevel == 'All' || q['level'] == _grammarLevel ||
+      (_grammarLevel == 'C1–C2' && (q['level'] == 'C1' || q['level'] == 'C2'))).toList();
+    candidates.sort((x, y) {
+      final sx = scores[x['category'] as String]!;
+      final sy = scores[y['category'] as String]!;
+      final ax = sx[1] == 0 ? -1.0 : sx[0] / sx[1];
+      final ay = sy[1] == 0 ? -1.0 : sy[0] / sy[1];
+      return ax.compareTo(ay);
+    });
+    final currentId = _grammarBank[_grammarIndex]['id'];
+    final next = candidates.firstWhere((q) => q['id'] != currentId, orElse: () => candidates.first);
+    if (!mounted) return;
+    setState(() {
+      _grammarIndex = _grammarBank.indexOf(next);
+      _grammarAnswer.clear();
+      _grammarHint = false;
+      _grammarResult = null;
+    });
+  }
+
+  Future<void> _checkGrammar() async {
+    final q = _grammarBank[_grammarIndex];
+    final given = _normalisePractice(_grammarAnswer.text);
+    if (given.isEmpty) return;
+    final answers = (q['answers'] as List).cast<String>();
+    final correct = answers.any((answer) => _normalisePractice(answer) == given);
+    await _localStore.recordPractice(kind: 'grammar', itemId: q['id'] as String,
+      category: q['category'] as String, correct: correct, answer: _grammarAnswer.text.trim());
+    if (!mounted) return;
+    setState(() => _grammarResult = {'correct': correct, 'rule': q['rule']});
+  }
+
   Widget _grammarLabPanel(BuildContext context) {
+    final q = _grammarBank[_grammarIndex];
     return FutureBuilder<List<Map<String, dynamic>>>(
       future: _localStore.getGrammarNotes(),
       builder: (context, snapshot) {
         final notes = snapshot.data ?? [];
-        return Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            const Card(
-              child: Padding(
-                padding: EdgeInsets.all(16),
-                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  Text('Grammar Lab', style: TextStyle(fontSize: 19, fontWeight: FontWeight.w800)),
-                  SizedBox(height: 6),
-                  Text('Build your personal grammar reference from NIRON Core analyses.'),
-                  SizedBox(height: 6),
-                  Text('Choose Grammar in Core, analyse a structure, then save the result here.', style: TextStyle(fontSize: 12)),
-                ]),
-              ),
-            ),
-            if (snapshot.connectionState == ConnectionState.waiting)
-              const Center(child: CircularProgressIndicator())
-            else if (notes.isEmpty)
-              const Card(child: Padding(padding: EdgeInsets.all(18), child: Text('No saved grammar analyses yet.'))),
-            for (final note in notes)
-              Card(
-                child: ExpansionTile(
-                  title: Text(note['title']?.toString() ?? 'Grammar note', style: const TextStyle(fontWeight: FontWeight.w700)),
-                  subtitle: Text(note['createdAt']?.toString().split('T').first ?? ''),
-                  children: [
-                    Padding(
-                      padding: const EdgeInsets.all(14),
-                      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-                        if (note['analysis'] is Map)
-                          _renderMap(context, Map<String, dynamic>.from(note['analysis'] as Map), title: 'Saved analysis'),
-                        Align(
-                          alignment: AlignmentDirectional.centerEnd,
-                          child: IconButton(
-                            tooltip: 'Remove saved grammar note',
-                            onPressed: () async {
-                              await _localStore.removeGrammarNote(note['id'].toString());
-                              if (mounted) setState(() {});
-                            },
-                            icon: const Icon(Icons.delete_outline),
-                          ),
-                        ),
-                      ]),
-                    ),
-                  ],
+        return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          const Card(child: Padding(padding: EdgeInsets.all(16), child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text('Adaptive Grammar Practice', style: TextStyle(fontSize: 19, fontWeight: FontWeight.w800)),
+              SizedBox(height: 6),
+              Text('Rewrite the sentence without changing its meaning. Practice covers key academic structures and prioritises categories with lower accuracy.'),
+            ],
+          ))),
+          Card(child: Padding(padding: const EdgeInsets.all(16), child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+              Wrap(spacing: 8, runSpacing: 8, children: [
+                DropdownButton<String>(
+                  value: _grammarLevel,
+                  items: ['All', 'B1', 'B2', 'C1–C2'].map((v) => DropdownMenuItem(value: v, child: Text(v))).toList(),
+                  onChanged: (v) async { if (v == null) return; setState(() => _grammarLevel = v); await _nextGrammar(); },
                 ),
-              ),
-          ],
-        );
+                Chip(label: Text(q['category'] as String)),
+                Chip(label: Text(q['level'] as String)),
+              ]),
+              const SizedBox(height: 8),
+              Text(q['source'] as String, style: const TextStyle(fontWeight: FontWeight.w600)),
+              const SizedBox(height: 12),
+              Text((q['a'] as String) + ' … ' + (q['b'] as String), style: const TextStyle(fontSize: 16)),
+              if (_grammarResult == null) ...[
+                TextField(controller: _grammarAnswer, decoration: const InputDecoration(
+                  labelText: 'Complete the missing words', border: OutlineInputBorder()),
+                  onSubmitted: (_) => _checkGrammar()),
+                const SizedBox(height: 10),
+                Wrap(spacing: 8, children: [
+                  FilledButton(onPressed: _busy ? null : _checkGrammar, child: const Text('Check')),
+                  OutlinedButton(onPressed: () => setState(() => _grammarHint = !_grammarHint), child: const Text('Hint')),
+                ]),
+                if (_grammarHint) Padding(padding: const EdgeInsets.only(top: 10), child: Text(q['hint'] as String)),
+              ] else ...[
+                const SizedBox(height: 12),
+                Text(_grammarResult!['correct'] == true ? 'Correct — well done.' : 'Not quite. Review the structure and revisit it later.',
+                  style: TextStyle(fontWeight: FontWeight.w800, color: _grammarResult!['correct'] == true ? Colors.green : Theme.of(context).colorScheme.error)),
+                if (_grammarResult!['correct'] != true) Text('Accepted answer: ' + (q['answers'] as List).join(' / ')),
+                Text(q['rule'] as String),
+                const SizedBox(height: 12),
+                FilledButton.icon(onPressed: _nextGrammar, icon: const Icon(Icons.skip_next), label: const Text('Next adaptive item')),
+              ],
+            ],
+          ))),
+          const SizedBox(height: 10),
+          const Text('Saved grammar analyses', style: TextStyle(fontWeight: FontWeight.w800)),
+          if (snapshot.connectionState == ConnectionState.waiting)
+            const Center(child: CircularProgressIndicator())
+          else if (notes.isEmpty)
+            const Card(child: Padding(padding: EdgeInsets.all(16), child: Text('No saved analyses yet. You can still practise above.')))
+          else
+            for (final note in notes)
+              Card(child: ExpansionTile(
+                title: Text(note['title']?.toString() ?? 'Grammar note'),
+                subtitle: Text(note['createdAt']?.toString().split('T').first ?? ''),
+                children: [if (note['analysis'] is Map) Padding(
+                  padding: const EdgeInsets.all(12),
+                  child: _renderMap(context, Map<String, dynamic>.from(note['analysis'] as Map), title: 'Saved analysis'))],
+              )),
+        ]);
       },
     );
   }
 
   Widget _contextPracticePanel(BuildContext context) {
-    final words = _practiceSentence.text.trim().isEmpty
-        ? <String>[]
-        : _practiceSentence.text.trim().split(RegExp(r'\s+')).where((w) => w.isNotEmpty).toList();
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        const Card(child: Padding(
-          padding: EdgeInsets.all(16),
-          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Text('Context Practice', style: TextStyle(fontSize: 19, fontWeight: FontWeight.w800)),
-            SizedBox(height: 6),
-            Text('Practise using vocabulary in meaningful sentences. This self-check runs locally and does not send your writing to an API.'),
-          ]),
-        )),
-        Card(child: Padding(
-          padding: const EdgeInsets.all(16),
-          child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-            TextField(
-              controller: _practiceSentence,
-              minLines: 3,
-              maxLines: 7,
-              decoration: const InputDecoration(
-                labelText: 'Write a sentence or short paragraph',
-                hintText: 'Use one or more words from your Learning Lab…',
-                border: OutlineInputBorder(),
-              ),
-              onChanged: (_) => setState(() => _practiceFeedback = null),
-            ),
-            const SizedBox(height: 10),
-            FilledButton.icon(
-              onPressed: words.isEmpty ? null : () => setState(() {
-                final hasPunctuation = RegExp(r'[.!?]').hasMatch(_practiceSentence.text.trim());
-                final hasConnector = RegExp(r'\b(because|although|however|therefore|while|whereas)\b', caseSensitive: false).hasMatch(_practiceSentence.text);
-                _practiceFeedback = 'Word count: ${words.length}. '
-                    '${hasPunctuation ? 'Sentence punctuation detected.' : 'Consider adding clear sentence punctuation.'} '
-                    '${hasConnector ? 'A linking expression is used.' : 'Try adding a linking expression to show the relationship between ideas.'}';
-              }),
-              icon: const Icon(Icons.fact_check_outlined),
-              label: const Text('Check my practice'),
-            ),
-            if (_practiceFeedback != null) ...[
-              const SizedBox(height: 12),
-              Text(_practiceFeedback!, style: const TextStyle(fontWeight: FontWeight.w600)),
+    return FutureBuilder<List<Map<String, dynamic>>>(
+      future: _localStore.getItems(),
+      builder: (context, snapshot) {
+        final items = snapshot.data ?? [];
+        final usable = items.where((item) {
+          final term = (item['term'] ?? '').toString().trim();
+          final example = (item['example'] ?? '').toString();
+          if (term.isEmpty || example.isEmpty) return false;
+          return RegExp('\\\\b' + RegExp.escape(term) + '(?:s|es|ed|d|ing)?\\\\b', caseSensitive: false).hasMatch(example);
+        }).toList();
+        Map<String, dynamic>? selected;
+        for (final item in usable) { if (item['id'].toString() == _clozeItemId) selected = item; }
+        selected ??= usable.isNotEmpty ? usable.first : null;
+        final term = selected?['term']?.toString() ?? '';
+        final example = selected?['example']?.toString() ?? '';
+        final match = term.isEmpty ? null : RegExp('\\\\b' + RegExp.escape(term) + '(?:s|es|ed|d|ing)?\\\\b', caseSensitive: false).firstMatch(example);
+        final surface = match?.group(0) ?? term;
+        final options = <String>{if (term.isNotEmpty) term, ...items.where((item) => item['id'] != selected?['id']).take(3).map((item) => item['term'].toString())}.toList();
+        final masked = match == null ? example : example.substring(0, match.start) + '_____' + example.substring(match.end);
+        return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          const Card(child: Padding(padding: EdgeInsets.all(16), child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text('Context Practice · Cloze', style: TextStyle(fontSize: 19, fontWeight: FontWeight.w800)),
+              SizedBox(height: 6),
+              Text('Complete an example sentence using a word from your Learning Lab. Choose an answer or type the missing form.'),
             ],
-          ]),
-        )),
-      ],
+          ))),
+          if (usable.isEmpty)
+            const Card(child: Padding(padding: EdgeInsets.all(16), child: Text('Save vocabulary with example sentences containing the target word to unlock Cloze practice.')))
+          else
+            Card(child: Padding(padding: const EdgeInsets.all(16), child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                DropdownButtonFormField<String>(
+                  value: selected!['id'].toString(),
+                  decoration: const InputDecoration(labelText: 'Vocabulary item'),
+                  items: usable.map((item) => DropdownMenuItem(value: item['id'].toString(), child: Text(item['term'].toString()))).toList(),
+                  onChanged: (id) => setState(() { _clozeItemId = id; _clozeAnswer.clear(); _clozeCorrect = null; _clozeGiven = null; }),
+                ),
+                const SizedBox(height: 10),
+                SegmentedButton<String>(
+                  segments: const [ButtonSegment(value: 'choose', label: Text('Choose')), ButtonSegment(value: 'type', label: Text('Type'))],
+                  selected: {_clozeMode},
+                  onSelectionChanged: (value) => setState(() { _clozeMode = value.first; _clozeCorrect = null; _clozeGiven = null; _clozeAnswer.clear(); }),
+                ),
+                const SizedBox(height: 14),
+                Text(_clozeCorrect == null ? masked : example, style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w600)),
+                const SizedBox(height: 12),
+                if (_clozeCorrect == null && _clozeMode == 'choose')
+                  Wrap(spacing: 8, runSpacing: 8, children: options.map((option) => OutlinedButton(
+                    onPressed: () => setState(() => _clozeGiven = option),
+                    style: OutlinedButton.styleFrom(backgroundColor: _clozeGiven == option ? Theme.of(context).colorScheme.primaryContainer : null),
+                    child: Text(option),
+                  )).toList())
+                else if (_clozeCorrect == null)
+                  TextField(controller: _clozeAnswer, decoration: const InputDecoration(labelText: 'Missing word or form', border: OutlineInputBorder()))
+                else ...[
+                  Text(_clozeCorrect! ? 'Correct.' : 'Not quite. Correct form: ' + surface,
+                    style: TextStyle(fontWeight: FontWeight.w800, color: _clozeCorrect! ? Colors.green : Theme.of(context).colorScheme.error)),
+                  Text(selected['meaning']?.toString() ?? ''),
+                  Text('Example: ' + example),
+                  if ((selected['translation'] ?? '').toString().isNotEmpty) Text(selected['translation'].toString()),
+                ],
+                const SizedBox(height: 12),
+                if (_clozeCorrect == null)
+                  FilledButton(onPressed: () async {
+                    final given = _clozeMode == 'choose' ? (_clozeGiven ?? '') : _clozeAnswer.text.trim();
+                    if (given.isEmpty) return;
+                    final correct = _normalisePractice(given) == _normalisePractice(surface) ||
+                        _normalisePractice(given) == _normalisePractice(term);
+                    await _localStore.recordPractice(kind: 'cloze', itemId: selected!['id'].toString(),
+                      category: selected['cefr']?.toString() ?? 'Vocabulary', correct: correct, answer: given);
+                    if (mounted) setState(() => _clozeCorrect = correct);
+                  }, child: const Text('Check answer'))
+                else
+                  FilledButton.icon(onPressed: () => setState(() {
+                    _clozeItemId = null; _clozeAnswer.clear(); _clozeCorrect = null; _clozeGiven = null;
+                  }), icon: const Icon(Icons.skip_next), label: const Text('Next sentence')),
+              ],
+            ))),
+          const SizedBox(height: 14),
+          const Text('Sentence production self-check', style: TextStyle(fontWeight: FontWeight.w800)),
+          Card(child: Padding(padding: const EdgeInsets.all(16), child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+              TextField(controller: _practiceSentence, minLines: 3, maxLines: 7,
+                decoration: const InputDecoration(labelText: 'Write a sentence or short paragraph', border: OutlineInputBorder()),
+                onChanged: (_) => setState(() => _practiceFeedback = null)),
+              const SizedBox(height: 10),
+              FilledButton.icon(
+                onPressed: _practiceSentence.text.trim().isEmpty ? null : () => setState(() {
+                  final wordList = _practiceSentence.text.trim().split(RegExp(r'\\s+')).where((w) => w.isNotEmpty).toList();
+                  final punctuation = RegExp(r'[.!?]').hasMatch(_practiceSentence.text.trim());
+                  final connector = RegExp(r'\\b(because|although|however|therefore|while|whereas)\\b', caseSensitive: false).hasMatch(_practiceSentence.text);
+                  _practiceFeedback = 'Word count: ' + wordList.length.toString() + '. ' +
+                    (punctuation ? 'Sentence punctuation detected. ' : 'Consider adding clear sentence punctuation. ') +
+                    (connector ? 'A linking expression is used.' : 'Try adding a linking expression to show the relationship between ideas.');
+                }),
+                icon: const Icon(Icons.fact_check_outlined), label: const Text('Check my practice')),
+              if (_practiceFeedback != null) ...[const SizedBox(height: 12), Text(_practiceFeedback!)],
+            ],
+          ))),
+        ]);
+      },
     );
   }
 
