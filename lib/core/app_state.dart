@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:flutter/material.dart';
@@ -7,6 +8,7 @@ import '../data/models.dart';
 import '../data/modes.dart';
 import '../data/samples.dart';
 import '../services/ai_service.dart';
+import 'web_sync.dart' as web;
 
 enum Section { chat, history, modes, profile, settings }
 
@@ -59,31 +61,25 @@ class AppState extends ChangeNotifier {
   }
 
   void _restore() {
-    final tm = _p.getString('theme');
-    themeMode = ThemeMode.values.firstWhere((e) => e.name == tm, orElse: () => ThemeMode.light);
-    locale = Locale(_p.getString('lang') ?? 'en');
-    profileName = _p.getString('p_name') ?? '';
-    profileLevel = _p.getString('p_level') ?? 'B1';
-    profileGoal = _p.getString('p_goal') ?? '';
-    role = _p.getString('role') ?? 'general';
-    pf = _readMap('pf');
-    prefs = _readMap('prefs');
+    _applyStoredSettings();
 
-    final raw = _p.getString('chats');
-    if (raw == null) {
-      chats = seedChats();
-      _saveChats();
+    final stored = _readChats();
+    if (stored != null) {
+      chats = stored;
     } else {
-      try {
-        chats = (jsonDecode(raw) as List)
-            .map((e) => Chat.fromJson(Map<String, dynamic>.from(e as Map)))
-            .toList();
-      } catch (_) {
-        chats = seedChats();
-      }
+      chats = seedChats();
+      if (_p.getString('chats') == null) _saveChats(); // never overwrite unreadable data
     }
     _sort();
-    draft = Chat(id: _id(), modeId: 'general');
+
+    // Restore the session after a reload / app update.
+    draftText = _p.getString('draft_text') ?? '';
+    final navMode = _p.getString('nav_mode') ?? 'general';
+    draft = Chat(id: _id(), modeId: kModes.any((m) => m.id == navMode) ? navMode : 'general');
+    final navChat = _p.getString('nav_chat');
+    if (navChat != null && chats.any((c) => c.id == navChat)) activeId = navChat;
+    final navSection = _p.getString('nav');
+    section = Section.values.firstWhere((s) => s.name == navSection, orElse: () => Section.chat);
   }
 
   String _id() => DateTime.now().microsecondsSinceEpoch.toString();
@@ -121,6 +117,8 @@ class AppState extends ChangeNotifier {
   void setSection(Section s) {
     section = s;
     notifyListeners();
+    _saveNav();
+    _maybeApplyUpdate(requireHidden: false);
   }
 
   void newChat({String? mode}) {
@@ -130,6 +128,8 @@ class AppState extends ChangeNotifier {
     selections.clear();
     section = Section.chat;
     notifyListeners();
+    _saveNav();
+    _maybeApplyUpdate(requireHidden: false);
   }
 
   void openChat(String id) {
@@ -137,6 +137,8 @@ class AppState extends ChangeNotifier {
     selections.clear();
     section = Section.chat;
     notifyListeners();
+    _saveNav();
+    _maybeApplyUpdate(requireHidden: false);
   }
 
   void setMode(String id) {
@@ -145,6 +147,7 @@ class AppState extends ChangeNotifier {
       c.modeId = id;
       selections.clear();
       notifyListeners();
+      _saveNav();
     } else {
       newChat(mode: id);
     }
@@ -170,6 +173,7 @@ class AppState extends ChangeNotifier {
     chats.remove(chat);
     chats.insert(0, chat);
     activeId = chat.id;
+    _saveNav();
     busy = true;
     notifyListeners();
     _saveChats();
@@ -182,16 +186,27 @@ class AppState extends ChangeNotifier {
       preferences: {...pf, ...prefs, 'role': role},
     ));
 
-    chat.messages.add(Message(
-      id: _id(),
-      kind: reply.prototype ? MsgKind.prototype : MsgKind.assistant,
-      text: reply.text,
-      meta: meta,
-    ));
-    chat.updated = DateTime.now();
+    if (_resyncPending) {
+      _resyncPending = false;
+      await _resync(); // merge changes from other tabs before writing
+    }
+    Chat? live;
+    for (final c in chats) {
+      if (c.id == chat.id) live = c;
+    }
+    if (live != null) {
+      live.messages.add(Message(
+        id: _id(),
+        kind: reply.prototype ? MsgKind.prototype : MsgKind.assistant,
+        text: reply.text,
+        meta: meta,
+      ));
+      live.updated = DateTime.now();
+    }
     busy = false;
     notifyListeners();
     _saveChats();
+    _maybeApplyUpdate();
   }
 
   void deleteChat(String id) {
@@ -275,6 +290,160 @@ class AppState extends ChangeNotifier {
     }
     _saveChats();
     notifyListeners();
+  }
+
+  // ---- web sync / updates ---------------------------------------------
+  /// Keys whose changes in another tab are mirrored here (navigation and the
+  /// composer draft are deliberately excluded so tabs never steer each other).
+  static const _syncKeys = {
+    'chats', 'theme', 'lang', 'p_name', 'p_level', 'p_goal', 'role', 'pf', 'prefs',
+  };
+
+  bool online = true;
+  bool updateReady = false;
+  bool updateBlocked = false;
+  String draftText = '';
+  bool _resyncPending = false;
+  Timer? _syncDebounce;
+  final Set<bool Function()> _dirtyProbes = {};
+
+  /// Starts browser event listeners (no-op outside the web).
+  void initWebSync() {
+    web.start(
+      onStorage: _onStorage,
+      onOnline: (v) {
+        final back = v && !online;
+        online = v;
+        notifyListeners();
+        if (back) {
+          _scheduleResync();
+          web.checkForUpdate();
+        }
+      },
+      onUpdateReady: () {
+        updateReady = true;
+        notifyListeners();
+        _maybeApplyUpdate();
+      },
+      onVisibility: (hidden) {
+        if (hidden) {
+          _maybeApplyUpdate();
+        } else {
+          web.checkForUpdate();
+        }
+      },
+    );
+  }
+
+  void _onStorage(String? key) {
+    if (key != null) {
+      final k = key.startsWith('flutter.') ? key.substring(8) : key;
+      if (!_syncKeys.contains(k)) return;
+    }
+    _scheduleResync();
+  }
+
+  void _scheduleResync() {
+    _syncDebounce?.cancel();
+    _syncDebounce = Timer(const Duration(milliseconds: 150), () {
+      if (busy) {
+        _resyncPending = true; // applied right after the in-flight reply
+      } else {
+        _resync();
+      }
+    });
+  }
+
+  Future<void> _resync() async {
+    await _p.reload();
+    _applyStoredSettings();
+    final remote = _readChats();
+    if (remote != null) _mergeRemoteChats(remote);
+    notifyListeners();
+  }
+
+  /// The other tab always writes a full snapshot, so it is authoritative, except
+  /// that a locally newer copy of the same chat is kept (never lose a fresh message).
+  void _mergeRemoteChats(List<Chat> remote) {
+    final local = {for (final c in chats) c.id: c};
+    chats = [
+      for (final r in remote)
+        (local[r.id] != null && local[r.id]!.updated.isAfter(r.updated)) ? local[r.id]! : r,
+    ];
+    _sort();
+    if (activeId != null && !chats.any((c) => c.id == activeId)) activeId = null;
+  }
+
+  /// Forms that hold edits which would not survive a reload (e.g. the Profile screen).
+  void registerDirtyProbe(bool Function() probe) => _dirtyProbes.add(probe);
+  void unregisterDirtyProbe(bool Function() probe) => _dirtyProbes.remove(probe);
+  bool get _formsDirty => _dirtyProbes.any((p) => p());
+
+  /// True while an automatic reload could disturb the user.
+  bool get hasUnsavedWork => busy || _formsDirty || draftText.trim().isNotEmpty;
+
+  void saveDraftText(String text) {
+    draftText = text;
+    if (text.isEmpty) {
+      _p.remove('draft_text');
+    } else {
+      _p.setString('draft_text', text);
+    }
+    if (text.trim().isEmpty) _maybeApplyUpdate();
+  }
+
+  void _saveNav() {
+    _p.setString('nav', section.name);
+    _p.setString('nav_mode', current.modeId);
+    if (activeId != null) {
+      _p.setString('nav_chat', activeId!);
+    } else {
+      _p.remove('nav_chat');
+    }
+  }
+
+  /// Reloads automatically only when safe: no unsaved work, and (by default)
+  /// while the page is in the background so the user never sees it happen.
+  void _maybeApplyUpdate({bool requireHidden = true}) {
+    if (!updateReady || hasUnsavedWork) return;
+    if (requireHidden && !web.pageHidden()) return;
+    web.applyUpdate();
+  }
+
+  /// "Update" button. The composer draft and navigation are persisted, so only
+  /// a reply in flight or unsaved profile edits block it.
+  void applyUpdateNow() {
+    if (busy || _formsDirty) {
+      updateBlocked = true;
+      notifyListeners();
+      return;
+    }
+    updateBlocked = false;
+    web.applyUpdate();
+  }
+
+  void _applyStoredSettings() {
+    final tm = _p.getString('theme');
+    themeMode = ThemeMode.values.firstWhere((e) => e.name == tm, orElse: () => ThemeMode.light);
+    locale = Locale(_p.getString('lang') ?? 'en');
+    profileName = _p.getString('p_name') ?? '';
+    profileLevel = _p.getString('p_level') ?? 'B1';
+    profileGoal = _p.getString('p_goal') ?? '';
+    role = _p.getString('role') ?? 'general';
+    pf = _readMap('pf');
+    prefs = _readMap('prefs');
+  }
+
+  List<Chat>? _readChats() {
+    final raw = _p.getString('chats');
+    if (raw == null) return null;
+    try {
+      return (jsonDecode(raw) as List)
+          .map((e) => Chat.fromJson(Map<String, dynamic>.from(e as Map)))
+          .toList();
+    } catch (_) {
+      return null;
+    }
   }
 
   int get messageCount => chats.fold(0, (n, c) => n + c.messages.length);
