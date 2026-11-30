@@ -8,7 +8,7 @@ import '../data/modes.dart';
 import '../data/samples.dart';
 import '../services/ai_service.dart';
 
-enum Section { chat, history, modes, profile, settings }
+enum Section { chat, history, modes, niron, profile, settings }
 
 class AppScope extends InheritedNotifier<AppState> {
   const AppScope({super.key, required AppState notifier, required super.child})
