@@ -116,7 +116,7 @@ class SettingsScreen extends StatelessWidget {
             ),
             SectionLabel(context.t('about')),
             ListTile(
-              title: const Text('NIR Academy AI'),
+              title: const Text('NIR Intelligence'),
               subtitle: Text('${context.t('version')} 0.1.0 · prototype'),
               leading: const LogoMark(size: 34),
             ),
