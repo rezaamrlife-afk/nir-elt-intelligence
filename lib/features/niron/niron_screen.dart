@@ -36,6 +36,7 @@ class _NironScreenState extends State<NironScreen> {
   Map<String, dynamic>? _grammarResult;
   String _clozeMode = 'choose';
   String? _clozeItemId;
+  String? _networkSelectedId;
   bool? _clozeCorrect;
   String? _clozeGiven;
 
@@ -1401,42 +1402,139 @@ class _NironScreenState extends State<NironScreen> {
       future: _localStore.getItems(),
       builder: (context, snapshot) {
         final items = snapshot.data ?? [];
-        return Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            const Card(child: Padding(
-              padding: EdgeInsets.all(16),
-              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Text('Vocabulary Network', style: TextStyle(fontSize: 19, fontWeight: FontWeight.w800)),
-                SizedBox(height: 6),
-                Text('Explore your saved words and their recorded collocations. Connections are built only from your NIR Intelligence Learning Lab data.'),
+        final byId = <String, Map<String, dynamic>>{
+          for (final item in items) item['id'].toString(): item,
+        };
+        final sharedTerms = <String, Set<String>>{};
+        final familyGroups = <String, Set<String>>{};
+        const stopWords = {
+          'about', 'after', 'also', 'been', 'being', 'from', 'have', 'into',
+          'more', 'over', 'such', 'than', 'that', 'their', 'them', 'then',
+          'there', 'these', 'they', 'this', 'through', 'with', 'would',
+        };
+        for (final item in items) {
+          final id = item['id'].toString();
+          final raw = item['collocations'];
+          final collocations = raw is List
+              ? raw.map((value) => value.toString()).toList()
+              : raw == null ? <String>[] : raw.toString().split(RegExp(r'[,;|]'));
+          final seen = <String>{};
+          for (final phrase in collocations) {
+            for (final token in phrase.toLowerCase().replaceAll(RegExp(r'[^a-z ]'), ' ').split(RegExp(r'\s+'))) {
+              if (token.length < 4 || stopWords.contains(token) || !seen.add(token)) continue;
+              sharedTerms.putIfAbsent(token, () => <String>{}).add(id);
+            }
+          }
+          final word = (item['term'] ?? '').toString().toLowerCase().replaceAll(RegExp(r'[^a-z]'), '');
+          if (word.length >= 6) {
+            familyGroups.putIfAbsent(word.substring(0, 6), () => <String>{}).add(id);
+          }
+        }
+        final activeHubs = sharedTerms.entries.where((entry) => entry.value.length >= 2).toList()
+          ..sort((a, b) => b.value.length.compareTo(a.value.length));
+        final activeFamilies = familyGroups.entries.where((entry) => entry.value.length >= 2).toList();
+        final selected = items.where((item) => item['id'].toString() == _networkSelectedId).firstOrNull;
+        final selectedItem = selected;
+        final selectedId = selectedItem?['id']?.toString();
+        final related = <String, String>{};
+        if (selectedId != null) {
+          for (final hub in activeHubs) {
+            if (hub.value.contains(selectedId)) {
+              for (final id in hub.value) {
+                if (id != selectedId) related[id] = 'Shared collocation: ${hub.key}';
+              }
+            }
+          }
+          for (final family in activeFamilies) {
+            if (family.value.contains(selectedId)) {
+              for (final id in family.value) {
+                if (id != selectedId) related[id] = 'Word family';
+              }
+            }
+          }
+        }
+        return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          const Card(child: Padding(
+            padding: EdgeInsets.all(16),
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text('Intelligent Vocabulary Network', style: TextStyle(fontSize: 19, fontWeight: FontWeight.w800)),
+              SizedBox(height: 6),
+              Text('Words connect through shared collocation terms and word-family patterns. Select a word to inspect its links.'),
+            ]),
+          )),
+          if (snapshot.connectionState == ConnectionState.waiting)
+            const Center(child: CircularProgressIndicator())
+          else if (items.isEmpty)
+            const Card(child: Padding(padding: EdgeInsets.all(16), child: Text('Save vocabulary first to start building your personal word network.')))
+          else ...[
+            Card(child: Padding(
+              padding: const EdgeInsets.all(14),
+              child: Wrap(spacing: 8, runSpacing: 8, children: [
+                Chip(label: Text('${items.length} words')),
+                Chip(label: Text('${activeHubs.length} shared-term hubs')),
+                Chip(label: Text('${activeFamilies.length} word-family links')),
               ]),
             )),
-            if (items.isEmpty)
-              const Card(child: Padding(padding: EdgeInsets.all(16), child: Text('Save vocabulary first to start building your personal word network.'))),
+            if (activeHubs.isNotEmpty)
+              Card(child: Padding(
+                padding: const EdgeInsets.all(14),
+                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  const Text('Shared collocation hubs', style: TextStyle(fontWeight: FontWeight.w800)),
+                  const SizedBox(height: 8),
+                  Wrap(spacing: 8, runSpacing: 8, children: [
+                    for (final hub in activeHubs.take(24))
+                      InputChip(
+                        label: Text('${hub.key} · ${hub.value.length}'),
+                        onPressed: () => setState(() => _networkSelectedId = hub.value.first),
+                      ),
+                  ]),
+                ]),
+              )),
+            if (selectedItem != null)
+              Card(child: Padding(
+                padding: const EdgeInsets.all(14),
+                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Row(children: [
+                    Expanded(child: Text(selectedItem['term']?.toString() ?? '', style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800))),
+                    Text(selectedItem['cefr']?.toString() ?? ''),
+                    IconButton(
+                      tooltip: 'Close selection',
+                      onPressed: () => setState(() => _networkSelectedId = null),
+                      icon: const Icon(Icons.close),
+                    ),
+                  ]),
+                  if ((selectedItem['meaning'] ?? '').toString().isNotEmpty) Text(selectedItem['meaning'].toString()),
+                  const SizedBox(height: 10),
+                  const Text('Connected vocabulary', style: TextStyle(fontWeight: FontWeight.w700)),
+                  if (related.isEmpty)
+                    const Text('No shared links yet. Save more words with related collocations or word-family forms.')
+                  else
+                    for (final entry in related.entries)
+                      ListTile(
+                        dense: true,
+                        contentPadding: EdgeInsets.zero,
+                        leading: const Icon(Icons.hub_outlined),
+                        title: Text(byId[entry.key]?['term']?.toString() ?? 'Vocabulary item'),
+                        subtitle: Text(entry.value),
+                        onTap: () => setState(() => _networkSelectedId = entry.key),
+                      ),
+                ]),
+              )),
+            const Text('Your vocabulary nodes', style: TextStyle(fontWeight: FontWeight.w800)),
+            const SizedBox(height: 6),
             for (final item in items)
               Card(
-                child: Padding(
-                  padding: const EdgeInsets.all(14),
-                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                    Row(children: [
-                      Expanded(child: Text(item['term']?.toString() ?? '', style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w800))),
-                      Text(item['cefr']?.toString() ?? ''),
-                    ]),
-                    if ((item['meaning'] ?? '').toString().isNotEmpty) ...[
-                      const SizedBox(height: 4),
-                      Text(item['meaning'].toString()),
-                    ],
-                    if ((item['collocations'] ?? '').toString().trim().isNotEmpty) ...[
-                      const SizedBox(height: 8),
-                      const Text('Connections', style: TextStyle(fontWeight: FontWeight.w700)),
-                      Text(item['collocations'].toString()),
-                    ],
-                  ]),
+                child: ListTile(
+                  selected: item['id'].toString() == _networkSelectedId,
+                  leading: CircleAvatar(child: Text(item['cefr']?.toString() ?? '·')),
+                  title: Text(item['term']?.toString() ?? ''),
+                  subtitle: Text((item['meaning'] ?? '').toString(), maxLines: 2, overflow: TextOverflow.ellipsis),
+                  trailing: const Icon(Icons.chevron_right),
+                  onTap: () => setState(() => _networkSelectedId = item['id'].toString()),
                 ),
               ),
           ],
-        );
+        ]);
       },
     );
   }
