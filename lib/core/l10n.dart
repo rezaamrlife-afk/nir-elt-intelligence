@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import 'l10n_profile.dart';
+
 /// Lightweight localization: English, Persian, Turkish, Arabic, Chinese.
 /// RTL (Persian/Arabic) is handled by Flutter's Directionality via the locale.
 class L {
@@ -21,7 +23,7 @@ class L {
 
   static String t(BuildContext c, String key) {
     final code = Localizations.localeOf(c).languageCode;
-    return _s[code]?[key] ?? _s['en']![key] ?? key;
+    return _s[code]?[key] ?? L2.s[code]?[key] ?? _s['en']![key] ?? L2.s['en']![key] ?? key;
   }
 
   static String mode(BuildContext c, String id) {
