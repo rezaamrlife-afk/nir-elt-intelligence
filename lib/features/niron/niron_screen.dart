@@ -6,7 +6,7 @@ import '../shell/shell_scaffold.dart';
 import '../../services/niron_api_service.dart';
 import '../../services/niron_local_store.dart';
 
-enum _NironTab { core, vocabulary, dictionary, learningLab, grammarLab, contextPractice, vocabularyNetwork, adaptiveCoach }
+enum _NironTab { core, vocabulary, dictionary, dictionaryPlus, learningLab, grammarLab, contextPractice, vocabularyNetwork, adaptiveCoach, history, savedOutputs, dashboard, backup }
 
 class NironScreen extends StatefulWidget {
   const NironScreen({super.key});
@@ -22,6 +22,9 @@ class _NironScreenState extends State<NironScreen> {
   final _vocabValue = TextEditingController();
   final _dictionaryWord = TextEditingController();
   final _practiceSentence = TextEditingController();
+  final _dictionaryPlusSearch = TextEditingController();
+  final _backupImport = TextEditingController();
+  String _backupExport = '';
   String? _practiceFeedback;
 
   _NironTab _tab = _NironTab.core;
@@ -55,6 +58,8 @@ class _NironScreenState extends State<NironScreen> {
     _vocabValue.dispose();
     _dictionaryWord.dispose();
     _practiceSentence.dispose();
+    _dictionaryPlusSearch.dispose();
+    _backupImport.dispose();
     super.dispose();
   }
 
@@ -89,7 +94,10 @@ class _NironScreenState extends State<NironScreen> {
         motherLanguage: _motherLanguage,
       );
       if (!mounted) return;
-      setState(() => _coreOutput = Map<String, dynamic>.from(result['output'] as Map));
+      final output = Map<String, dynamic>.from(result['output'] as Map);
+      await _localStore.addHistory(type: 'Core ${_coreType}', title: _topic.text.trim(), data: output);
+      if (!mounted) return;
+      setState(() => _coreOutput = output);
     });
   }
 
@@ -106,6 +114,12 @@ class _NironScreenState extends State<NironScreen> {
         count: _count,
         ieltsTarget: _ielts,
         motherLanguage: _motherLanguage,
+      );
+      if (!mounted) return;
+      await _localStore.addHistory(
+        type: 'Vocabulary',
+        title: _vocabValue.text.trim(),
+        data: {'words': result, 'cefr': _cefr, 'mode': _vocabMode},
       );
       if (!mounted) return;
       setState(() {
@@ -131,11 +145,12 @@ class _NironScreenState extends State<NironScreen> {
         validated: validated,
       );
       if (!mounted) return;
+      final entry = result['entry'] is Map ? Map<String, dynamic>.from(result['entry'] as Map) : null;
+      await _localStore.addHistory(type: 'Dictionary', title: value, data: result);
+      if (!mounted) return;
       setState(() {
         _suggestions = (result['suggestions'] as List? ?? []).map((e) => e.toString()).toList();
-        _dictionaryEntry = result['entry'] is Map
-            ? Map<String, dynamic>.from(result['entry'] as Map)
-            : null;
+        _dictionaryEntry = entry;
       });
     });
   }
@@ -161,11 +176,16 @@ class _NironScreenState extends State<NironScreen> {
                 _NironTab.core => _corePanel(context),
                 _NironTab.vocabulary => _vocabularyPanel(context),
                 _NironTab.dictionary => _dictionaryPanel(context),
+                _NironTab.dictionaryPlus => _dictionaryPlusPanel(context),
                 _NironTab.learningLab => _learningLabPanel(context),
                 _NironTab.grammarLab => _grammarLabPanel(context),
                 _NironTab.contextPractice => _contextPracticePanel(context),
                 _NironTab.vocabularyNetwork => _vocabularyNetworkPanel(context),
                 _NironTab.adaptiveCoach => _adaptiveCoachPanel(context),
+                _NironTab.history => _historyPanel(context),
+                _NironTab.savedOutputs => _savedOutputsPanel(context),
+                _NironTab.dashboard => _dashboardPanel(context),
+                _NironTab.backup => _backupPanel(context),
               },
             ],
           ),
@@ -215,11 +235,16 @@ class _NironScreenState extends State<NironScreen> {
       (_NironTab.core, 'Core', Icons.psychology_outlined),
       (_NironTab.vocabulary, 'Vocabulary', Icons.menu_book_outlined),
       (_NironTab.dictionary, 'Dictionary', Icons.import_contacts_outlined),
+      (_NironTab.dictionaryPlus, 'Dictionary+', Icons.library_books_outlined),
       (_NironTab.learningLab, 'Learning Lab', Icons.science_outlined),
       (_NironTab.grammarLab, 'Grammar Lab', Icons.rule_outlined),
       (_NironTab.contextPractice, 'Context Practice', Icons.edit_note_outlined),
       (_NironTab.vocabularyNetwork, 'Word Network', Icons.hub_outlined),
       (_NironTab.adaptiveCoach, 'Adaptive Coach', Icons.auto_awesome_outlined),
+      (_NironTab.history, 'History', Icons.history),
+      (_NironTab.savedOutputs, 'Saved Outputs', Icons.bookmarks_outlined),
+      (_NironTab.dashboard, 'Progress', Icons.insights_outlined),
+      (_NironTab.backup, 'Backup', Icons.backup_outlined),
     ];
     return SingleChildScrollView(
       scrollDirection: Axis.horizontal,
@@ -695,6 +720,278 @@ class _NironScreenState extends State<NironScreen> {
         );
       },
     );
+  }
+
+  Widget _dictionaryPlusPanel(BuildContext context) {
+    return FutureBuilder<List<Map<String, dynamic>>>(
+      future: _localStore.getDictionaryEntries(),
+      builder: (context, snapshot) {
+        final entries = snapshot.data ?? [];
+        final query = _dictionaryPlusSearch.text.trim().toLowerCase();
+        final filtered = entries.where((item) {
+          final word = (item['headword'] ?? '').toString().toLowerCase();
+          final note = (item['note'] ?? '').toString().toLowerCase();
+          return query.isEmpty || word.contains(query) || note.contains(query);
+        }).toList();
+        return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          const Card(child: Padding(
+            padding: EdgeInsets.all(16),
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text('Dictionary+', style: TextStyle(fontSize: 19, fontWeight: FontWeight.w800)),
+              SizedBox(height: 6),
+              Text('Your personal dictionary collection. Look up a word in Learner’s Dictionary, then save its entry and your own note here.'),
+            ]),
+          )),
+          TextField(
+            controller: _dictionaryPlusSearch,
+            decoration: const InputDecoration(prefixIcon: Icon(Icons.search), labelText: 'Search saved words', border: OutlineInputBorder()),
+            onChanged: (_) => setState(() {}),
+          ),
+          const SizedBox(height: 10),
+          if (_dictionaryEntry != null)
+            Card(child: Padding(
+              padding: const EdgeInsets.all(14),
+              child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                Text('Current lookup: ${_dictionaryEntry!['headword'] ?? _dictionaryWord.text}', style: const TextStyle(fontWeight: FontWeight.w700)),
+                const SizedBox(height: 8),
+                OutlinedButton.icon(
+                  onPressed: () async {
+                    await _localStore.saveDictionaryEntry(_dictionaryEntry!);
+                    if (mounted) setState(() {});
+                  },
+                  icon: const Icon(Icons.bookmark_add_outlined),
+                  label: const Text('Save current dictionary entry'),
+                ),
+              ]),
+            )),
+          if (filtered.isEmpty)
+            const Card(child: Padding(padding: EdgeInsets.all(16), child: Text('No matching saved entries. Look up a word and save it from Learner’s Dictionary.'))),
+          for (final item in filtered)
+            Card(child: ExpansionTile(
+              title: Text(item['headword']?.toString() ?? ''),
+              subtitle: Text(item['savedAt']?.toString().split('T').first ?? ''),
+              children: [
+                Padding(padding: const EdgeInsets.all(14), child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    if (item['entry'] is Map)
+                      _renderMap(context, Map<String, dynamic>.from(item['entry'] as Map), title: 'Entry'),
+                    TextFormField(
+                      initialValue: item['note']?.toString() ?? '',
+                      minLines: 1,
+                      maxLines: 4,
+                      decoration: const InputDecoration(labelText: 'My learner note', border: OutlineInputBorder()),
+                      onFieldSubmitted: (note) async {
+                        await _localStore.saveDictionaryEntry(
+                          Map<String, dynamic>.from(item['entry'] as Map),
+                          note: note,
+                        );
+                        if (mounted) setState(() {});
+                      },
+                    ),
+                    Align(alignment: AlignmentDirectional.centerEnd, child: IconButton(
+                      tooltip: 'Remove from Dictionary+',
+                      onPressed: () async {
+                        await _localStore.removeDictionaryEntry(item['id'].toString());
+                        if (mounted) setState(() {});
+                      },
+                      icon: const Icon(Icons.delete_outline),
+                    )),
+                  ],
+                )),
+              ],
+            )),
+        ]);
+      },
+    );
+  }
+
+  Widget _historyPanel(BuildContext context) {
+    return FutureBuilder<List<Map<String, dynamic>>>(
+      future: _localStore.getHistory(),
+      builder: (context, snapshot) {
+        final items = snapshot.data ?? [];
+        return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          Row(children: [
+            const Expanded(child: Text('Recent activity', style: TextStyle(fontSize: 19, fontWeight: FontWeight.w800))),
+            TextButton(
+              onPressed: items.isEmpty ? null : () async {
+                await _localStore.clearHistory();
+                if (mounted) setState(() {});
+              },
+              child: const Text('Clear history'),
+            ),
+          ]),
+          if (items.isEmpty)
+            const Card(child: Padding(padding: EdgeInsets.all(16), child: Text('Your NIR Intelligence activity will appear here.'))),
+          for (final item in items)
+            Card(child: ListTile(
+              leading: const Icon(Icons.history),
+              title: Text(item['title']?.toString() ?? ''),
+              subtitle: Text('${item['type'] ?? 'Activity'} · ${item['createdAt']?.toString().split('T').first ?? ''}'),
+              trailing: const Icon(Icons.chevron_right),
+              onTap: () {
+                final data = item['data'];
+                if (data is Map) {
+                  showDialog<void>(
+                    context: context,
+                    builder: (dialogContext) => AlertDialog(
+                      title: Text(item['title']?.toString() ?? 'History item'),
+                      content: SizedBox(width: 520, child: SingleChildScrollView(
+                        child: _renderMap(context, Map<String, dynamic>.from(data), title: item['type']?.toString() ?? 'Saved result'),
+                      )),
+                      actions: [TextButton(onPressed: () => Navigator.pop(dialogContext), child: const Text('Close'))],
+                    ),
+                  );
+                }
+              },
+            )),
+        ]);
+      },
+    );
+  }
+
+  Widget _savedOutputsPanel(BuildContext context) {
+    return FutureBuilder<List<Map<String, dynamic>>>(
+      future: _localStore.getSavedOutputs(),
+      builder: (context, snapshot) {
+        final items = snapshot.data ?? [];
+        return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          const Text('Saved Outputs', style: TextStyle(fontSize: 19, fontWeight: FontWeight.w800)),
+          const SizedBox(height: 8),
+          if (_coreOutput != null)
+            OutlinedButton.icon(
+              onPressed: () async {
+                await _localStore.saveOutput(type: 'Core', title: _topic.text.trim(), data: _coreOutput!);
+                if (mounted) setState(() {});
+              },
+              icon: const Icon(Icons.bookmark_add_outlined),
+              label: const Text('Save current Core analysis'),
+            ),
+          if (_dictionaryEntry != null)
+            OutlinedButton.icon(
+              onPressed: () async {
+                await _localStore.saveOutput(type: 'Dictionary', title: _dictionaryEntry!['headword']?.toString() ?? _dictionaryWord.text, data: _dictionaryEntry!);
+                if (mounted) setState(() {});
+              },
+              icon: const Icon(Icons.bookmark_add_outlined),
+              label: const Text('Save current dictionary entry'),
+            ),
+          if (items.isEmpty)
+            const Card(child: Padding(padding: EdgeInsets.all(16), child: Text('No saved outputs yet. Save a Core analysis or dictionary entry here.'))),
+          for (final item in items)
+            Card(child: ExpansionTile(
+              title: Text(item['title']?.toString() ?? ''),
+              subtitle: Text('${item['type'] ?? ''} · ${item['createdAt']?.toString().split('T').first ?? ''}'),
+              children: [
+                if (item['data'] is Map)
+                  Padding(padding: const EdgeInsets.all(12), child: _renderMap(context, Map<String, dynamic>.from(item['data'] as Map), title: 'Saved output')),
+                Align(alignment: AlignmentDirectional.centerEnd, child: IconButton(
+                  tooltip: 'Remove saved output',
+                  onPressed: () async {
+                    await _localStore.removeSavedOutput(item['id'].toString());
+                    if (mounted) setState(() {});
+                  },
+                  icon: const Icon(Icons.delete_outline),
+                )),
+              ],
+            )),
+        ]);
+      },
+    );
+  }
+
+  Widget _dashboardPanel(BuildContext context) {
+    return FutureBuilder<List<dynamic>>(
+      future: Future.wait([
+        _localStore.getSummary(),
+        _localStore.getGrammarNotes(),
+        _localStore.getHistory(),
+        _localStore.getSavedOutputs(),
+        _localStore.getDictionaryEntries(),
+      ]),
+      builder: (context, snapshot) {
+        if (!snapshot.hasData) return const Center(child: CircularProgressIndicator());
+        final vocab = snapshot.data![0] as Map<String, int>;
+        final grammar = snapshot.data![1] as List;
+        final history = snapshot.data![2] as List;
+        final saved = snapshot.data![3] as List;
+        final dictionary = snapshot.data![4] as List;
+        Widget metric(String label, int value, IconData icon) => Card(
+          child: Padding(padding: const EdgeInsets.all(14), child: Row(children: [
+            Icon(icon), const SizedBox(width: 12),
+            Expanded(child: Text(label)),
+            Text('$value', style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w800)),
+          ])),
+        );
+        return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          const Text('Progress Dashboard', style: TextStyle(fontSize: 19, fontWeight: FontWeight.w800)),
+          const SizedBox(height: 8),
+          metric('Vocabulary saved', vocab['total'] ?? 0, Icons.menu_book_outlined),
+          metric('Reviews due', vocab['due'] ?? 0, Icons.schedule),
+          metric('Mastered vocabulary', vocab['mastered'] ?? 0, Icons.verified_outlined),
+          metric('Grammar notes', grammar.length, Icons.rule_outlined),
+          metric('Dictionary+ entries', dictionary.length, Icons.library_books_outlined),
+          metric('Saved outputs', saved.length, Icons.bookmarks_outlined),
+          metric('History records', history.length, Icons.history),
+          const SizedBox(height: 8),
+          const Text('Counts are based only on data stored locally by NIR Intelligence on this device.', style: TextStyle(fontSize: 12)),
+        ]);
+      },
+    );
+  }
+
+  Widget _backupPanel(BuildContext context) {
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      const Card(child: Padding(
+        padding: EdgeInsets.all(16),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Text('Backup & Recovery', style: TextStyle(fontSize: 19, fontWeight: FontWeight.w800)),
+          SizedBox(height: 6),
+          Text('Export or restore only NIR Intelligence local data. This does not connect to, import from, or modify original NIRON.'),
+        ]),
+      )),
+      FilledButton.icon(
+        onPressed: () async {
+          final data = await _localStore.exportBackup();
+          if (mounted) setState(() => _backupExport = data);
+        },
+        icon: const Icon(Icons.download_outlined),
+        label: const Text('Generate backup JSON'),
+      ),
+      if (_backupExport.isNotEmpty) ...[
+        const SizedBox(height: 8),
+        const Text('Copy this JSON and keep it somewhere safe:'),
+        SelectableText(_backupExport, style: const TextStyle(fontSize: 11)),
+      ],
+      const SizedBox(height: 16),
+      TextField(
+        controller: _backupImport,
+        minLines: 4,
+        maxLines: 8,
+        decoration: const InputDecoration(
+          labelText: 'Paste a NIR Intelligence backup JSON',
+          border: OutlineInputBorder(),
+        ),
+      ),
+      const SizedBox(height: 8),
+      OutlinedButton.icon(
+        onPressed: () async {
+          try {
+            final count = await _localStore.importBackup(_backupImport.text);
+            if (!mounted) return;
+            setState(() {});
+            ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Restored $count new records. Existing local data was kept.')));
+          } on FormatException catch (error) {
+            setState(() => _error = error.message);
+          } catch (_) {
+            setState(() => _error = 'Backup could not be restored.');
+          }
+        },
+        icon: const Icon(Icons.restore),
+        label: const Text('Restore backup'),
+      ),
+    ]);
   }
 
   Widget _grammarLabPanel(BuildContext context) {
