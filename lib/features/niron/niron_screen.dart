@@ -1040,14 +1040,14 @@ class _NironScreenState extends State<NironScreen> {
             Card(child: Padding(
               padding: const EdgeInsets.all(14),
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Text('\u0024{practice.length} recorded responses', style: const TextStyle(fontWeight: FontWeight.w700)),
+                Text('${practice.length} recorded responses', style: const TextStyle(fontWeight: FontWeight.w700)),
                 const SizedBox(height: 4),
                 const Text('Accuracy combines scored grammar and cloze answers with your own production self-ratings. It is not an external proficiency estimate.'),
                 const SizedBox(height: 10),
                 for (final entry in byCategory.entries) ...[
                   Row(children: [
                     Expanded(child: Text(entry.key)),
-                    Text('\u0024{entry.value.where((item) => item['correct'] == true).length}/\u0024{entry.value.length}'),
+                    Text('${entry.value.where((item) => item['correct'] == true).length}/${entry.value.length}'),
                   ]),
                   const SizedBox(height: 4),
                   LinearProgressIndicator(
@@ -1056,7 +1056,7 @@ class _NironScreenState extends State<NironScreen> {
                   const SizedBox(height: 10),
                 ],
                 if (evidence.isNotEmpty)
-                  Text('Area needing attention: \u0024{evidence.first.category} (\u0024{(evidence.first.accuracy * 100).round()}% across \u0024{evidence.first.attempts} attempts).',
+                  Text('Area needing attention: ${evidence.first.category} (${(evidence.first.accuracy * 100).round()}% across ${evidence.first.attempts} attempts).',
                     style: const TextStyle(fontWeight: FontWeight.w700)),
                 if (evidence.isEmpty)
                   const Text('Complete at least two responses in one category to identify a reliable area for attention.'),
