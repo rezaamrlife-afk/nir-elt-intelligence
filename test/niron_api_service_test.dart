@@ -41,8 +41,8 @@ void main() {
     ));
     final service = NironApiService(client: client);
 
-    expect(
-      () => service.chat(systemPrompt: 'System', userPrompt: 'Question'),
+    await expectLater(
+      service.chat(systemPrompt: 'System', userPrompt: 'Question'),
       throwsA(isA<NironApiException>()),
     );
     service.dispose();
