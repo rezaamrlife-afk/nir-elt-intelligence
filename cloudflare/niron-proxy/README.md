@@ -1,31 +1,43 @@
-# NIRON API bridge for NIR Intelligence (Web)
+# Existing NIRON API bridge for NIR Intelligence
 
-This Worker belongs to **NIR Intelligence only**. It forwards three existing public NIRON API routes and does not access NIRON authentication, Supabase, Learning Lab, saved outputs, or learner data.
+This Worker is the existing bridge used by the production NIR Intelligence app:
 
-## Deploy
+`https://niron-api-bridge.reza-amrlife.workers.dev`
+
+**Update this Worker; do not create a second Worker.** Its deployed source must match `src/index.js` in this folder.
+
+## Deploy the update
 
 1. Sign in to Cloudflare and open **Workers & Pages**.
-2. Create a Worker named `nir-intelligence-niron-proxy`.
-3. Replace its starter code with `src/index.js` from this folder and deploy.
-   - Alternatively, connect this repository and set the Worker root to `cloudflare/niron-proxy`.
-4. Copy the deployed Worker URL, for example `https://nir-intelligence-niron-proxy.<your-subdomain>.workers.dev`.
-5. In GitHub, open **Settings → Secrets and variables → Actions → Variables** for this repository.
-6. Add repository variable:
-   - Name: `NIRON_API_BASE_URL`
-   - Value: the Worker URL, without a trailing slash.
-7. Re-run the **Build NIR Intelligence** workflow on `main` after the integration PR is reviewed and merged.
+2. Open the existing Worker named **niron-api-bridge**.
+3. Replace its script with the complete contents of [`src/index.js`](./src/index.js), then save and deploy.
+   - Or, from this folder, run `npx wrangler deploy`. The `wrangler.toml` in this folder targets the existing Worker name.
+4. In the Worker’s **Settings → Variables and Secrets**, verify that a secret named `GROQ_API_KEY` exists. It is used only by the new `POST /api/chat` route. Set it to the same existing Groq API key used by the original NIRON server; do not paste it into source code, GitHub, or the Flutter app.
+5. Confirm the deployment is active.
 
 ## Routes
 
-- `POST /api/grok`
-- `POST /api/vocab`
-- `POST /api/dictionary`
+- `POST /api/grok` — forwards to the existing NIRON Vercel API.
+- `POST /api/vocab` — forwards to the existing NIRON Vercel API.
+- `POST /api/dictionary` — forwards to the existing NIRON Vercel API.
+- `POST /api/chat` — uses the Worker-side `GROQ_API_KEY` secret for NIR Intelligence chat.
 
-The Worker handles browser preflight requests and forwards POST requests to the existing NIRON Vercel API. The Groq key remains only in the existing NIRON server environment.
+The first three routes continue to use the original NIRON server environment and its existing Groq key. The chat route requires the Worker secret because it calls Groq directly. No provider key is included in the web app.
 
-## Safety notes
+## Production connection
 
-- No files, settings, APIs, database tables, or user data in the original NIRON repository are changed.
-- This bridge does not integrate NIRON login, Learning Lab, SRS, history, saved outputs, or cloud sync.
-- The Worker accepts requests only from the NIR Intelligence GitHub Pages origin and limits request bodies to 24 KB. CORS origin checks are not authentication; public clients can spoof an Origin header. Before broad public launch, configure a Cloudflare rate-limiting rule for this Worker and monitor usage.
-- Keep the original NIRON project independent. Do not add NIRON Supabase credentials or Groq keys to this repository or the Flutter app.
+The NIR Intelligence Vercel Production environment variable must be:
+
+- Name: `NIRON_API_BASE_URL`
+- Value: `https://niron-api-bridge.reza-amrlife.workers.dev`
+
+This production variable has been added to the Vercel project and the production app has been redeployed.
+
+## Allowed origins and safety
+
+The Worker source explicitly allows the production Vercel origin `https://nir-elt-intelligence.vercel.app` as well as the NIR Intelligence GitHub Pages origin. Deploying the source update is required before the live Worker will accept the Vercel origin and the `/api/chat` route.
+
+- The original `niron-nir-academy-ai` repository, its database, authentication, and user data are not changed.
+- This bridge does not migrate NIRON login, Supabase data, Learning Lab, saved outputs, or cloud sync.
+- CORS origin checks are not authentication. Configure Cloudflare rate limiting and monitor usage before a broad public launch.
+- Keep all API keys in server-side secret storage only.
