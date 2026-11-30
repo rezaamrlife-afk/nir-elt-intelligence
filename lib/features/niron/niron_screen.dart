@@ -132,7 +132,7 @@ class _NironScreenState extends State<NironScreen> {
       final output = Map<String, dynamic>.from(result['output'] as Map);
       await _localStore.addHistory(type: 'Core ${_coreType}', title: _topic.text.trim(), data: output);
       if (!mounted) return;
-      setState(() => _coreOutput = output);
+      setState(() { _coreOutput = output; _coreResultSection = 'diagnosis'; });
     });
   }
 
