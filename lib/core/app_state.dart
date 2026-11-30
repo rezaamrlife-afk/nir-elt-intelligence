@@ -7,6 +7,7 @@ import '../data/models.dart';
 import '../data/modes.dart';
 import '../data/samples.dart';
 import '../services/ai_service.dart';
+import '../services/groq_ai_service.dart';
 
 enum Section { chat, history, modes, niron, profile, settings }
 
@@ -24,7 +25,7 @@ class AppState extends ChangeNotifier {
   final SharedPreferences _p;
 
   /// Swap this for a real implementation later (see ai_service.dart).
-  AiService ai = PrototypeAiService();
+  AiService ai = GroqAiService();
 
   ThemeMode themeMode = ThemeMode.light;
   Locale locale = const Locale('en');
@@ -174,24 +175,34 @@ class AppState extends ChangeNotifier {
     notifyListeners();
     _saveChats();
 
-    final reply = await ai.send(AiRequest(
-      modeId: chat.modeId,
-      prompt: t,
-      options: meta,
-      history: List<Message>.of(chat.messages),
-      preferences: {...pf, ...prefs, 'role': role},
-    ));
+    try {
+      final reply = await ai.send(AiRequest(
+        modeId: chat.modeId,
+        prompt: t,
+        options: meta,
+        history: List<Message>.of(chat.messages),
+        preferences: {...pf, ...prefs, 'role': role, 'uiLanguage': locale.languageCode},
+      ));
 
-    chat.messages.add(Message(
-      id: _id(),
-      kind: reply.prototype ? MsgKind.prototype : MsgKind.assistant,
-      text: reply.text,
-      meta: meta,
-    ));
-    chat.updated = DateTime.now();
-    busy = false;
-    notifyListeners();
-    _saveChats();
+      chat.messages.add(Message(
+        id: _id(),
+        kind: reply.prototype ? MsgKind.prototype : MsgKind.assistant,
+        text: reply.text,
+        meta: meta,
+      ));
+    } catch (error) {
+      chat.messages.add(Message(
+        id: _id(),
+        kind: MsgKind.assistant,
+        text: 'AI connection error: $error',
+        meta: meta,
+      ));
+    } finally {
+      chat.updated = DateTime.now();
+      busy = false;
+      notifyListeners();
+      _saveChats();
+    }
   }
 
   void deleteChat(String id) {
