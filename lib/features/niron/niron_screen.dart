@@ -1208,6 +1208,10 @@ class _NironScreenState extends State<NironScreen> {
   Future<void> _reviewSentenceWithAi() async {
     final sentence = _practiceSentence.text.trim();
     if (sentence.isEmpty) return;
+    if (sentence.length > 10000) {
+      setState(() => _error = 'Please keep AI feedback text under 10,000 characters.');
+      return;
+    }
     await _run(() async {
       final feedback = await _api.chat(
         systemPrompt: 'You are NIRON Writing and Grammar Intelligence. Assess the learner text at CEFR $_cefr and IELTS target $_ielts. Respond in English. Be evidence-based and do not assign a numeric CEFR or IELTS score. Identify actual grammar and vocabulary issues, explain corrections, provide a minimally corrected version, and give one targeted practice task. If no error exists, say so.',
@@ -1238,6 +1242,7 @@ class _NironScreenState extends State<NironScreen> {
           'attempts': entry.value.length,
           'correct': correct,
           'accuracyPercent': (correct * 100 / entry.value.length).round(),
+          'evidenceTypes': entry.value.map((row) => (row['kind'] ?? 'practice').toString()).toSet().toList(),
         };
       }).toList();
       final advice = await _api.chat(
