@@ -3,12 +3,14 @@ import 'package:flutter_localizations/flutter_localizations.dart';
 
 import 'core/app_state.dart';
 import 'core/l10n.dart';
+import 'core/sync_banner.dart';
 import 'core/theme.dart';
 import 'features/shell/home_router.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   final state = await AppState.load();
+  state.initWebSync();
   runApp(AppScope(notifier: state, child: const NirApp()));
 }
 
@@ -38,7 +40,9 @@ class NirApp extends StatelessWidget {
             textScaler: app.textScale == 1.0 ? mq.textScaler : TextScaler.linear(app.textScale),
             boldText: app.boldText || mq.boldText,
           ),
-          child: child!,
+          child: Column(
+            children: [const SyncBanner(), Expanded(child: child!)],
+          ),
         );
       },
       home: const HomeRouter(),

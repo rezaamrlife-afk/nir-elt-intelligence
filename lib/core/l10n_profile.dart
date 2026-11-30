@@ -77,6 +77,10 @@ class L2 {
       'accSoon': 'Available with the Supabase integration',
       'accDelete': 'Delete profile and local data',
       'accDeleteQ': 'Delete your profile and all chats on this device?',
+      'offlineBanner': 'You\'re offline. Your work is saved on this device.',
+      'updReady': 'A new version is ready.',
+      'updFinish': 'Save your changes, then update.',
+      'updBtn': 'Update',
     },
     'fa': {
       'role': 'نقش',
@@ -153,6 +157,10 @@ class L2 {
       'accSoon': 'با اتصال Supabase در دسترس خواهد بود',
       'accDelete': 'حذف پروفایل و داده‌های محلی',
       'accDeleteQ': 'پروفایل و همه گفتگوهای این دستگاه حذف شود؟',
+      'offlineBanner': 'شما آفلاین هستید. کارهای شما روی همین دستگاه ذخیره می‌شود.',
+      'updReady': 'نسخه جدید آماده است.',
+      'updFinish': 'ابتدا تغییرات خود را ذخیره کنید، سپس به‌روزرسانی کنید.',
+      'updBtn': 'به‌روزرسانی',
     },
     'tr': {
       'role': 'Rol',
@@ -229,6 +237,10 @@ class L2 {
       'accSoon': 'Supabase entegrasyonuyla kullanılabilir olacak',
       'accDelete': 'Profili ve yerel verileri sil',
       'accDeleteQ': 'Bu cihazdaki profil ve tüm sohbetler silinsin mi?',
+      'offlineBanner': 'Çevrimdışısın. Çalışmaların bu cihazda saklanıyor.',
+      'updReady': 'Yeni sürüm hazır.',
+      'updFinish': 'Değişikliklerini kaydet, sonra güncelle.',
+      'updBtn': 'Güncelle',
     },
     'ar': {
       'role': 'الدور',
@@ -305,6 +317,10 @@ class L2 {
       'accSoon': 'سيتوفر مع تكامل Supabase',
       'accDelete': 'حذف الملف الشخصي والبيانات المحلية',
       'accDeleteQ': 'هل تريد حذف الملف الشخصي وجميع المحادثات على هذا الجهاز؟',
+      'offlineBanner': 'أنت غير متصل. يتم حفظ عملك على هذا الجهاز.',
+      'updReady': 'إصدار جديد جاهز.',
+      'updFinish': 'احفظ تغييراتك ثم حدّث.',
+      'updBtn': 'تحديث',
     },
     'zh': {
       'role': '角色',
@@ -381,6 +397,10 @@ class L2 {
       'accSoon': '将随 Supabase 集成提供',
       'accDelete': '删除个人资料和本地数据',
       'accDeleteQ': '删除此设备上的个人资料和所有对话？',
+      'offlineBanner': '你已离线。你的内容已保存在此设备上。',
+      'updReady': '新版本已就绪。',
+      'updFinish': '请先保存更改，再更新。',
+      'updBtn': '更新',
     },
   };
 }

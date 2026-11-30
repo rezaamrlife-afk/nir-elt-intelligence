@@ -1,6 +1,15 @@
 const UPSTREAM = "https://niron-nir-academy-ai.vercel.app";
-const ALLOWED_ORIGIN = "https://rezaamrlife-afk.github.io";
+const ALLOWED_ORIGINS = new Set([
+  "https://rezaamrlife-afk.github.io",
+  "https://nir-elt-intelligence-bwahbf9sx-rezaamrlife-afks-projects.vercel.app",
+  "https://nir-elt-intelligence-git-featu-2b797f-rezaamrlife-afks-projects.vercel.app",
+  "https://nir-elt-intelligence.vercel.app",
+]);
 const ALLOWED_PATHS = new Set(["/api/grok", "/api/vocab", "/api/dictionary"]);
+const CHAT_PATH = "/api/chat";
+const GROQ_MODEL = "openai/gpt-oss-120b";
+const MAX_CHAT_MESSAGES = 15;
+const MAX_CHAT_CHARS = 20000;
 const MAX_BODY_BYTES = 24 * 1024;
 
 function cors(origin) {
@@ -14,14 +23,15 @@ function cors(origin) {
 }
 
 export default {
-  async fetch(request) {
+  async fetch(request, env) {
     const origin = request.headers.get("Origin") || "";
-    if (origin !== ALLOWED_ORIGIN) {
+    if (!ALLOWED_ORIGINS.has(origin)) {
       return new Response("Forbidden origin", { status: 403 });
     }
 
     const url = new URL(request.url);
-    if (!ALLOWED_PATHS.has(url.pathname)) {
+    const isChat = url.pathname === CHAT_PATH;
+    if (!isChat && !ALLOWED_PATHS.has(url.pathname)) {
       return new Response("Not found", { status: 404, headers: cors(origin) });
     }
 
@@ -51,6 +61,64 @@ export default {
     const body = await request.arrayBuffer();
     if (body.byteLength > MAX_BODY_BYTES) {
       return new Response("Request body too large", { status: 413, headers: cors(origin) });
+    }
+
+    if (isChat) {
+      if (!env?.GROQ_API_KEY) {
+        return Response.json({ error: "GROQ_API_KEY is not configured on the Worker." }, {
+          status: 503, headers: cors(origin),
+        });
+      }
+      let payload;
+      try {
+        payload = JSON.parse(new TextDecoder().decode(body));
+      } catch {
+        return Response.json({ error: "Invalid JSON body." }, { status: 400, headers: cors(origin) });
+      }
+      const messages = payload?.messages;
+      if (!Array.isArray(messages) || messages.length < 2 || messages.length > MAX_CHAT_MESSAGES) {
+        return Response.json({ error: "Invalid chat messages." }, { status: 400, headers: cors(origin) });
+      }
+      let chars = 0;
+      for (const message of messages) {
+        if (!message || !["system", "user", "assistant"].includes(message.role) ||
+            typeof message.content !== "string" || !message.content.trim()) {
+          return Response.json({ error: "Invalid chat message format." }, { status: 400, headers: cors(origin) });
+        }
+        chars += message.content.length;
+      }
+      if (chars > MAX_CHAT_CHARS) {
+        return Response.json({ error: "Chat context is too large." }, { status: 413, headers: cors(origin) });
+      }
+
+      const groq = await fetch("https://api.groq.com/openai/v1/chat/completions", {
+        method: "POST",
+        headers: {
+          "Authorization": `Bearer ${env.GROQ_API_KEY}`,
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({
+          model: GROQ_MODEL,
+          messages,
+          temperature: 0.4,
+          max_completion_tokens: 1800,
+        }),
+      });
+      const groqData = await groq.json().catch(() => ({}));
+      if (!groq.ok) {
+        return Response.json({
+          error: groqData?.error?.message || `Groq request failed (HTTP ${groq.status}).`,
+        }, { status: groq.status, headers: cors(origin) });
+      }
+      const reply = groqData?.choices?.[0]?.message?.content;
+      if (typeof reply !== "string" || !reply.trim()) {
+        return Response.json({ error: "The AI model returned an empty response." }, {
+          status: 502, headers: cors(origin),
+        });
+      }
+      return Response.json({ reply, model: GROQ_MODEL }, {
+        headers: { ...cors(origin), "Cache-Control": "no-store" },
+      });
     }
 
     const upstream = await fetch(UPSTREAM + url.pathname, {
