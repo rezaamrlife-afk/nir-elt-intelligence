@@ -49,7 +49,7 @@ jobs:
           flutter create --org academy.nir --project-name nir_academy_ai --platforms android,web .
           rm -f test/widget_test.dart
       - run: flutter pub get
-      - run: flutter build web --release --base-href "/${{ github.event.repository.name }}/"
+      - run: flutter build web --release --web-content-hash --base-href "/${{ github.event.repository.name }}/"
       - uses: actions/upload-artifact@v4
         with:
           name: nir-academy-ai-web
