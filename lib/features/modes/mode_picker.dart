@@ -45,10 +45,15 @@ void showModePicker(BuildContext context) {
                           : null,
                       onTap: () {
                         if (m.id == 'niron') {
-                          app.setSection(Section.niron);
-                        } else {
-                          app.setMode(m.id);
+                          // Close the modal first, then switch the root screen.
+                          // This avoids the selector route overlaying navigation.
+                          Navigator.of(ctx).pop();
+                          WidgetsBinding.instance.addPostFrameCallback((_) {
+                            if (context.mounted) app.setSection(Section.niron);
+                          });
+                          return;
                         }
+                        app.setMode(m.id);
                         Navigator.pop(ctx);
                       },
                     ),
