@@ -46,25 +46,83 @@ class NironLocalStore {
       'collocations': word['collocations'] ?? '',
       'stage': 0,
       'reviews': 0,
+      'srs': {'ease': 2.5, 'intervalDays': 0, 'repetitions': 0, 'lapses': 0},
+      'context': {'correct': 0, 'incorrect': 0},
+      'production': {'attempts': 0, 'correct': 0},
       'dueAt': now.toIso8601String(),
       'createdAt': now.toIso8601String(),
     });
     await _save(items);
   }
 
-  Future<void> review(String id, {required bool knewAnswer}) async {
+  /// Compatibility wrapper for earlier NIR Intelligence builds.
+  Future<void> review(String id, {required bool knewAnswer}) =>
+      reviewWithGrade(id, grade: knewAnswer ? 2 : 0);
+
+  /// NIRON Learning Lab's four-grade SM-2-style scheduling.
+  /// 0 = Again, 1 = Hard, 2 = Good, 3 = Easy.
+  Future<void> reviewWithGrade(String id, {required int grade}) async {
+    if (grade < 0 || grade > 3) {
+      throw ArgumentError.value(grade, 'grade', 'Must be between 0 and 3.');
+    }
     final items = await getItems();
     final index = items.indexWhere((item) => item['id'] == id);
     if (index < 0) return;
+
     final item = items[index];
-    final stage = (item['stage'] as num?)?.toInt() ?? 0;
-    final nextStage = knewAnswer ? (stage + 1).clamp(0, 5).toInt() : 0;
-    const intervals = [1, 3, 7, 14, 30, 60];
+    final srs = item['srs'] is Map
+        ? Map<String, dynamic>.from(item['srs'] as Map)
+        : <String, dynamic>{};
+    final ease = (srs['ease'] as num?)?.toDouble() ?? 2.5;
+    final repetitions = (srs['repetitions'] as num?)?.toInt() ??
+        (item['reviews'] as num?)?.toInt() ?? 0;
+    final previousInterval = (srs['intervalDays'] as num?)?.toDouble() ?? 0;
+    final lapses = (srs['lapses'] as num?)?.toInt() ?? 0;
+
+    double intervalDays;
+    double nextEase = ease;
+    int nextRepetitions;
+    int nextLapses = lapses;
+    if (grade == 0) {
+      intervalDays = 10 / 1440;
+      nextEase = repetitions > 0 ? (ease - 0.2).clamp(1.3, 3.0).toDouble() : ease;
+      nextRepetitions = 0;
+      if (repetitions > 0) nextLapses++;
+    } else {
+      if (repetitions == 0) {
+        intervalDays = grade == 3 ? 3 : 1;
+      } else if (repetitions == 1) {
+        intervalDays = grade == 1 ? 2 : (grade == 2 ? 3 : 5);
+      } else if (grade == 1) {
+        intervalDays = (previousInterval + 1).clamp(1, 3650).toDouble();
+        intervalDays = (previousInterval * 1.2).roundToDouble() > intervalDays
+            ? (previousInterval * 1.2).roundToDouble()
+            : intervalDays;
+      } else if (grade == 2) {
+        intervalDays = (previousInterval * ease).roundToDouble();
+      } else {
+        intervalDays = (previousInterval * ease * 1.3).roundToDouble();
+      }
+      intervalDays = intervalDays.clamp(1, 3650).toDouble();
+      nextEase = (ease + (grade == 1 ? -0.15 : grade == 3 ? 0.15 : 0))
+          .clamp(1.3, 3.0).toDouble();
+      nextRepetitions = repetitions + 1;
+    }
+
     final reviewedAt = DateTime.now();
-    final due = knewAnswer ? reviewedAt.add(Duration(days: intervals[nextStage])) : reviewedAt;
-    item['stage'] = nextStage;
+    final dueAt = reviewedAt.add(Duration(
+      milliseconds: (intervalDays * Duration.millisecondsPerDay).round(),
+    ));
+    srs
+      ..['ease'] = nextEase
+      ..['intervalDays'] = intervalDays
+      ..['repetitions'] = nextRepetitions
+      ..['lapses'] = nextLapses
+      ..['lastReviewedAt'] = reviewedAt.toIso8601String();
+    item['srs'] = srs;
     item['reviews'] = ((item['reviews'] as num?)?.toInt() ?? 0) + 1;
-    item['dueAt'] = due.toIso8601String();
+    item['stage'] = nextRepetitions.clamp(0, 4);
+    item['dueAt'] = dueAt.toIso8601String();
     item['lastReviewedAt'] = reviewedAt.toIso8601String();
     await _save(items);
   }
