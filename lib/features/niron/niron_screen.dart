@@ -1172,11 +1172,12 @@ class _NironScreenState extends State<NironScreen> {
         Map<String, dynamic>? selected;
         for (final item in usable) { if (item['id'].toString() == _clozeItemId) selected = item; }
         selected ??= usable.isNotEmpty ? usable.first : null;
-        final term = selected?['term']?.toString() ?? '';
-        final example = selected?['example']?.toString() ?? '';
+        final chosenItem = selected ?? <String, dynamic>{};
+        final term = chosenItem['term']?.toString() ?? '';
+        final example = chosenItem['example']?.toString() ?? '';
         final match = term.isEmpty ? null : RegExp('\\b' + RegExp.escape(term) + '(?:s|es|ed|d|ing)?\\b', caseSensitive: false).firstMatch(example);
         final surface = match?.group(0) ?? term;
-        final options = <String>{if (term.isNotEmpty) term, ...items.where((item) => item['id'] != selected?['id']).take(3).map((item) => item['term'].toString())}.toList();
+        final options = <String>{if (term.isNotEmpty) term, ...items.where((item) => item['id'] != chosenItem['id']).take(3).map((item) => item['term'].toString())}.toList();
         final masked = match == null ? example : example.substring(0, match.start) + '_____' + example.substring(match.end);
         return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
           const Card(child: Padding(padding: EdgeInsets.all(16), child: Column(
@@ -1192,7 +1193,7 @@ class _NironScreenState extends State<NironScreen> {
             Card(child: Padding(padding: const EdgeInsets.all(16), child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch, children: [
                 DropdownButtonFormField<String>(
-                  value: selected!['id'].toString(),
+                  value: chosenItem['id'].toString(),
                   decoration: const InputDecoration(labelText: 'Vocabulary item'),
                   items: usable.map((item) => DropdownMenuItem(value: item['id'].toString(), child: Text(item['term'].toString()))).toList(),
                   onChanged: (id) => setState(() { _clozeItemId = id; _clozeAnswer.clear(); _clozeCorrect = null; _clozeGiven = null; }),
@@ -1217,9 +1218,9 @@ class _NironScreenState extends State<NironScreen> {
                 else ...[
                   Text(_clozeCorrect! ? 'Correct.' : 'Not quite. Correct form: ' + surface,
                     style: TextStyle(fontWeight: FontWeight.w800, color: _clozeCorrect! ? Colors.green : Theme.of(context).colorScheme.error)),
-                  Text(selected!['meaning']?.toString() ?? ''),
+                  Text(chosenItem['meaning']?.toString() ?? ''),
                   Text('Example: ' + example),
-                  if ((selected!['translation'] ?? '').toString().isNotEmpty) Text(selected['translation'].toString()),
+                  if ((chosenItem['translation'] ?? '').toString().isNotEmpty) Text(chosenItem['translation'].toString()),
                 ],
                 const SizedBox(height: 12),
                 if (_clozeCorrect == null)
@@ -1230,7 +1231,7 @@ class _NironScreenState extends State<NironScreen> {
                         ? _normalisePractice(given) == _normalisePractice(term)
                         : _normalisePractice(given) == _normalisePractice(surface);
                     await _localStore.recordPractice(kind: 'cloze', itemId: selected!['id'].toString(),
-                      category: selected['cefr']?.toString() ?? 'Vocabulary', correct: correct, answer: given);
+                      category: chosenItem['cefr']?.toString() ?? 'Vocabulary', correct: correct, answer: given);
                     if (mounted) setState(() => _clozeCorrect = correct);
                   }, child: const Text('Check answer'))
                 else
