@@ -1044,7 +1044,7 @@ class _NironScreenState extends State<NironScreen> {
       .toLowerCase()
       .replaceAll(RegExp(r"[‘’]"), "'")
       .replaceAll(RegExp(r"[^a-z0-9' ]+"), ' ')
-      .replaceAll(RegExp(r'\\s+'), ' ')
+      .replaceAll(RegExp(r'\s+'), ' ')
       .trim();
 
   Future<void> _nextGrammar() async {
@@ -1249,7 +1249,7 @@ class _NironScreenState extends State<NironScreen> {
               const SizedBox(height: 10),
               FilledButton.icon(
                 onPressed: _practiceSentence.text.trim().isEmpty ? null : () => setState(() {
-                  final wordList = _practiceSentence.text.trim().split(RegExp(r'\\s+')).where((w) => w.isNotEmpty).toList();
+                  final wordList = _practiceSentence.text.trim().split(RegExp(r'\s+')).where((w) => w.isNotEmpty).toList();
                   final punctuation = RegExp(r'[.!?]').hasMatch(_practiceSentence.text.trim());
                   final connector = RegExp(r'\\b(because|although|however|therefore|while|whereas)\\b', caseSensitive: false).hasMatch(_practiceSentence.text);
                   _practiceFeedback = 'Word count: ' + wordList.length.toString() + '. ' +
