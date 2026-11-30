@@ -75,6 +75,48 @@ class NironLocalStore {
     await _save(items);
   }
 
+  static const String _grammarKey = 'nir_intelligence_grammar_notes_v1';
+
+  Future<List<Map<String, dynamic>>> getGrammarNotes() async {
+    final prefs = await SharedPreferences.getInstance();
+    final raw = prefs.getString(_grammarKey);
+    if (raw == null || raw.isEmpty) return [];
+    try {
+      final decoded = jsonDecode(raw);
+      if (decoded is! List) return [];
+      return decoded.whereType<Map>()
+          .map((item) => Map<String, dynamic>.from(item)).toList();
+    } on FormatException {
+      return [];
+    }
+  }
+
+  Future<void> saveGrammarNote({
+    required String title,
+    required Map<String, dynamic> analysis,
+  }) async {
+    final cleanTitle = title.trim();
+    if (cleanTitle.isEmpty) return;
+    final prefs = await SharedPreferences.getInstance();
+    final notes = await getGrammarNotes();
+    final now = DateTime.now();
+    notes.removeWhere((note) => (note['title'] ?? '').toString().toLowerCase() == cleanTitle.toLowerCase());
+    notes.insert(0, {
+      'id': now.microsecondsSinceEpoch.toString(),
+      'title': cleanTitle,
+      'analysis': analysis,
+      'createdAt': now.toIso8601String(),
+    });
+    await prefs.setString(_grammarKey, jsonEncode(notes));
+  }
+
+  Future<void> removeGrammarNote(String id) async {
+    final prefs = await SharedPreferences.getInstance();
+    final notes = await getGrammarNotes();
+    notes.removeWhere((note) => note['id'] == id);
+    await prefs.setString(_grammarKey, jsonEncode(notes));
+  }
+
   Future<Map<String, int>> getSummary() async {
     final items = await getItems();
     final now = DateTime.now();
