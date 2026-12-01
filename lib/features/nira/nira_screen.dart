@@ -400,7 +400,13 @@ Respond as an experienced TESOL educator. Prioritise practical classroom applica
 
   void _openSaved(Map<String, dynamic> item) {
     final toolName = (item['tool'] ?? '').toString();
-    final tool = _NiraTool.values.where((candidate) => candidate.label == toolName).firstOrNull;
+    _NiraTool? tool;
+    for (final candidate in _NiraTool.values) {
+      if (candidate.label == toolName) {
+        tool = candidate;
+        break;
+      }
+    }
     setState(() {
       if (tool != null) _tool = tool;
       _result = (item['output'] ?? item['content'] ?? '').toString();
