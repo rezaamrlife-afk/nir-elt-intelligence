@@ -125,7 +125,7 @@ class NiraService {
     final uid = _userId;
     if (token == null || uid == null) throw const NiraException('Sign in to NIRA first.');
     final uri = Uri.parse('$_supabaseUrl/rest/v1/nira_requests').replace(queryParameters: {
-      'select': 'id,user_id,tool,created_at,duration_ms,success,error_msg',
+      'select': 'tool,created_at,duration_ms,success,error_msg',
       'user_id': 'eq.$uid',
       'order': 'created_at.desc',
       'limit': '50',
