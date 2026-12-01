@@ -1362,16 +1362,40 @@ class _NironScreenState extends State<NironScreen> {
     final term = (item['term'] ?? '').toString().trim();
     if (term.isEmpty) return;
     await _run(() async {
-      final result = await _api.chat(
-        systemPrompt: 'You are NIRON Vocabulary Learning Lab. Create a concise CEFR-aligned micro lesson using only the supplied target word and learner data. Include meaning confirmation, collocations, one natural example, a short gap-fill question, and its answer hidden under a clearly labelled answer line. If mother language is fa or tr, add a brief translation. Never claim a score or modify learner records.',
-        userPrompt: 'Target word: $term\\nCEFR: $_cefr\\nSaved meaning: ${item['meaning'] ?? 'not saved'}\\nSaved example: ${item['example'] ?? 'not saved'}\\nSaved translation: ${item['translation'] ?? 'not saved'}\\nLearner language: ${_motherLanguage ?? 'English only'}. Create a useful micro lesson and one retrieval question.',
-      );
+      String result;
+      var method = 'niron-worker-ai';
+      try {
+        result = await _api.chat(
+          systemPrompt: 'You are NIRON Vocabulary Learning Lab. Create a concise CEFR-aligned micro lesson using only the supplied target word and learner data. Include meaning confirmation, collocations, one natural example, a short gap-fill question, and its answer under a clearly labelled answer line. If mother language is fa or tr, add a brief translation. Never claim a score or modify learner records.',
+          userPrompt: 'Target word: $term\\nCEFR: $_cefr\\nSaved meaning: ${item['meaning'] ?? 'not saved'}\\nSaved example: ${item['example'] ?? 'not saved'}\\nSaved translation: ${item['translation'] ?? 'not saved'}\\nLearner language: ${_motherLanguage ?? 'English only'}. Create a useful micro lesson and one retrieval question.',
+        );
+      } on NironApiException {
+        final meaning = (item['meaning'] ?? '').toString().trim();
+        final example = (item['example'] ?? '').toString().trim();
+        final translation = (item['translation'] ?? '').toString().trim();
+        result = [
+          'Vocabulary micro-lesson · Local fallback',
+          'Target word: $term',
+          'CEFR target: $_cefr',
+          if (meaning.isNotEmpty) 'Meaning: $meaning',
+          if (translation.isNotEmpty) 'Translation: $translation',
+          if (example.isNotEmpty) 'Example: $example',
+          'Retrieval practice: Write one original sentence using "$term" accurately.',
+          'Check your sentence: Does it express the intended meaning and use the word naturally?',
+          'AI practice is temporarily unavailable. Your saved vocabulary and review data are unchanged.',
+        ].join('\\n\\n');
+        method = 'local-learning-lab-fallback';
+      }
       await _localStore.addHistory(
         type: 'NIRON Learning Lab AI Practice',
         title: term,
-        data: {'practice': result, 'word': term, 'cefrTarget': _cefr, 'method': 'niron-worker-ai'},
+        data: {'practice': result, 'word': term, 'cefrTarget': _cefr, 'method': method},
       );
-      if (mounted) setState(() => _error = 'AI practice for "$term" was saved in History.');
+      if (mounted) {
+        setState(() => _error = method == 'niron-worker-ai'
+            ? 'AI practice for "$term" was saved in History.'
+            : 'AI is temporarily unavailable. A local practice activity for "$term" was saved in History.');
+      }
     });
   }
 
