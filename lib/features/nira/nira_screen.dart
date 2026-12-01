@@ -49,6 +49,7 @@ class _NiraScreenState extends State<NiraScreen> {
   String _assistantMode = 'Teacher Mode';
   String _assistantSubmode = '';
   String _assistantDetail = '';
+  String _assistantExpert = 'None';
   final List<Map<String, String>> _assistantHistory = [];
   String _framework = 'PPP';
   String _teacherExperience = '0–2 years';
@@ -520,6 +521,26 @@ Respond as an experienced TESOL educator. Prioritise practical classroom applica
     }
   }
 
+  static const Map<String, String> _assistantExpertPrompts = {
+    'SLA Expert': 'Specialist in Second Language Acquisition. Use relevant frameworks such as input, interaction, output, noticing and sociocultural theory carefully. Distinguish established findings from contested claims. Treat L1 transfer and developmental explanations as hypotheses; one error is never enough to infer a cause or stage.',
+    'ELT Methodology Expert': 'Specialist in ELT approaches and methods: CLT, TBLT, PPP, ESA, ARC, CLIL and post-method pedagogy. Distinguish approach, method, framework and technique. Explain contextual fit and trade-offs; do not claim one method is universally superior.',
+    'CEFR Expert': 'Specialist in the CEFR and Companion Volume. Evaluate observable communicative demands, support, text complexity and learner performance. Give level estimates as ranges with confidence. The CEFR does not assign official levels to isolated grammar structures or words; never invent descriptor wording or codes.',
+    'Assessment Expert': 'Specialist in language testing and assessment. Apply validity, reliability, fairness, practicality, authenticity and washback carefully. Validity concerns score interpretation and use. Do not invent reliability statistics, cut scores, band mappings or exam specifications; state evidence limitations.',
+    'Linguistics Expert': 'Specialist in applied and descriptive linguistics: phonetics, phonology, morphology, syntax, semantics, pragmatics, discourse and corpus linguistics. Distinguish form, meaning and use; classify errors precisely and treat causes as hypotheses. Name the accent when using IPA.',
+  };
+
+  void _setAssistantAction(String text) {
+    setState(() => _assistantText.text = text);
+  }
+
+  Widget _assistantAction(String label, VoidCallback onPressed, IconData icon) {
+    return OutlinedButton.icon(
+      onPressed: _busy ? null : onPressed,
+      icon: Icon(icon, size: 16),
+      label: Text(label),
+    );
+  }
+
   String _assistantSystemPrompt() {
     final modeGuidance = switch (_assistantMode) {
       'Student Mode' => 'You are NIRA, a dedicated English language learning assistant specialising in IELTS, TOEFL, PTE and general English A1–C2. Give accurate exam-aligned guidance, structured practice and constructive feedback.',
@@ -529,7 +550,8 @@ Respond as an experienced TESOL educator. Prioritise practical classroom applica
     };
     final sub = _assistantSubmode.isEmpty ? '' : '\nCURRENT SPECIALISM: $_assistantSubmode';
     final detail = _assistantDetail.isEmpty ? '' : '\nSPECIFIC FOCUS: $_assistantDetail';
-    return '''$modeGuidance$sub$detail
+    final expert = _assistantExpert == 'None' ? '' : '\n\nSPECIALIST EXPERT LAYER: ${_assistantExpertPrompts[_assistantExpert]}\nACADEMIC INTEGRITY: Never fabricate sources, quotations, statistics or descriptors. Separate evidence from interpretation, label uncertainty and keep advice practical.';
+    return '''$modeGuidance$sub$detail$expert
 
 RESPONSE STANDARDS:
 - Match language and task difficulty to CEFR A1–C2; if unknown, assume B1.
@@ -776,6 +798,16 @@ RESPONSE STANDARDS:
               _assistantHistory.clear();
             }),
           ),
+          _select<String>(
+            label: 'ELT Expert Mode',
+            value: _assistantExpert,
+            values: const ['None', 'SLA Expert', 'ELT Methodology Expert', 'CEFR Expert', 'Assessment Expert', 'Linguistics Expert'],
+            title: (v) => v,
+            onChanged: (v) => setState(() {
+              _assistantExpert = v ?? 'None';
+              _assistantHistory.clear();
+            }),
+          ),
           if ((_assistantSubmodes[_assistantMode] ?? []).isNotEmpty)
             _select<String>(
               label: 'Specialist area',
@@ -825,6 +857,19 @@ RESPONSE STANDARDS:
                 },
               ),
             ),
+          if (_assistantHistory.isNotEmpty)
+            Wrap(spacing: 6, runSpacing: 6, children: [
+              _assistantAction('New conversation', () => setState(() {
+                _assistantHistory.clear();
+                _assistantText.clear();
+              }), Icons.add_comment_outlined),
+              if (_assistantMode != 'Free Chat') ...[
+                _assistantAction('Classroom rescue', () => _setAssistantAction('Give me an immediate, practical classroom rescue activity for my current context.'), Icons.emergency_outlined),
+                _assistantAction('Simulate response', () => _setAssistantAction(_assistantMode == 'Teacher Mode' ? 'Simulate a realistic student response to the teaching point we discussed.' : _assistantMode == 'Student Mode' ? 'Simulate examiner feedback on my latest answer.' : 'Act as a fun game character and continue our activity.'), Icons.theater_comedy_outlined),
+                _assistantAction('Adjust difficulty', () => _setAssistantAction('Adjust the difficulty of your last response: provide a simpler and a more challenging version.'), Icons.tune_rounded),
+                _assistantAction('Improve / fix', () => _setAssistantAction('Review our conversation and identify the weakest part. Give a concrete improvement.'), Icons.build_circle_outlined),
+              ],
+            ]),
           _field('Message', _assistantText, lines: 3),
         ],
         if (_tool == _NiraTool.reflection) ...[
