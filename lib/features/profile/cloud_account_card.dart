@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../../core/ext.dart';
 import '../../services/nir_cloud_service.dart';
 import '../../services/niron_local_store.dart';
+import '../../data/models.dart';
 
 class CloudAccountCard extends StatefulWidget {
   const CloudAccountCard({super.key});
@@ -41,7 +42,7 @@ class _CloudAccountCardState extends State<CloudAccountCard> {
 
   Future<void> _sync() async {
     final app = context.app;
-    final count = await NirCloudService.instance.sync(
+    final result = await NirCloudService.instance.sync(
       localStore: NironLocalStore(),
       chats: app.chats.map((chat) => chat.toJson()).toList(),
       profile: {
@@ -53,7 +54,11 @@ class _CloudAccountCardState extends State<CloudAccountCard> {
         'preferences': app.prefs,
       },
     );
-    if (mounted) setState(() => _message = 'Cloud sync complete · $count records');
+    app.chats
+      ..clear()
+      ..addAll(result.chats.map((chat) => Chat.fromJson(chat)));
+    app.notifyListeners();
+    if (mounted) setState(() => _message = 'Cloud sync complete · ${result.recordCount} records · ${result.chats.length} chats');
   }
 
   @override
