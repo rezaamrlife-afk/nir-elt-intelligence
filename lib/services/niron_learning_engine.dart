@@ -116,7 +116,7 @@ class NironLearningEngine {
     }
     final weakAreas = <({String category, int attempts, int correct, int accuracy})>[];
     for (final entry in grouped.entries) {
-      final scored = entry.value.where((row) => row['correct'] is bool).toList();
+      final scored = entry.value.where((row) => row['correct'] is bool && row['kind'] != 'production').toList();
       if (scored.length < 3) continue;
       final correct = scored.where((row) => row['correct'] == true).length;
       final accuracy = (correct * 100 / scored.length).round();
