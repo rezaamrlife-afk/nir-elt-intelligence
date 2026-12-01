@@ -6,9 +6,14 @@ import 'niron_local_store.dart';
 
 /// Result of a bidirectional cloud sync.
 class CloudSyncResult {
-  const CloudSyncResult({required this.recordCount, required this.chats});
+  const CloudSyncResult({
+    required this.recordCount,
+    required this.chats,
+    required this.profile,
+  });
   final int recordCount;
   final List<Map<String, dynamic>> chats;
+  final Map<String, dynamic> profile;
 }
 
 /// Cloud layer for NIR Intelligence only. Local storage remains the recovery copy.
@@ -88,6 +93,42 @@ class NirCloudService {
       (byCollection[collection] ??= {})[key] = payload;
     }
 
+    // Load the cloud profile before writing. Blank/default values on a fresh
+    // device must not overwrite a profile already saved by another device.
+    final remoteProfileRow = await client
+        .from('nir_intelligence_profiles')
+        .select('display_name,level,goal,role,role_fields,preferences')
+        .eq('user_id', user.id)
+        .maybeSingle();
+    final remoteProfile = remoteProfileRow == null
+        ? <String, dynamic>{}
+        : Map<String, dynamic>.from(remoteProfileRow);
+    String chooseProfileText(String key, String fallback) {
+      final localValue = (profile[key] ?? '').toString().trim();
+      final cloudValue = (remoteProfile[key] ?? '').toString().trim();
+      if (localValue.isEmpty ||
+          (localValue == fallback && cloudValue.isNotEmpty && cloudValue != fallback)) {
+        return cloudValue.isNotEmpty ? cloudValue : fallback;
+      }
+      return localValue;
+    }
+    Map<String, dynamic> mergeProfileMap(String key) {
+      final cloudValue = remoteProfile[key];
+      final localValue = profile[key];
+      return {
+        if (cloudValue is Map) ...Map<String, dynamic>.from(cloudValue),
+        if (localValue is Map) ...Map<String, dynamic>.from(localValue),
+      };
+    }
+    final mergedProfile = <String, dynamic>{
+      'display_name': chooseProfileText('display_name', ''),
+      'level': chooseProfileText('level', 'B1'),
+      'goal': chooseProfileText('goal', ''),
+      'role': chooseProfileText('role', 'general'),
+      'role_fields': mergeProfileMap('role_fields'),
+      'preferences': mergeProfileMap('preferences'),
+    };
+
     var mergedCount = 0;
     final writes = <Map<String, dynamic>>[];
     for (final entry in collectionNames.entries) {
@@ -136,16 +177,15 @@ class NirCloudService {
     }
     await client.from('nir_intelligence_profiles').upsert({
       'user_id': user.id,
-      'display_name': profile['display_name'] ?? '',
-      'level': profile['level'] ?? 'B1',
-      'goal': profile['goal'] ?? '',
-      'role': profile['role'] ?? 'general',
-      'role_fields': profile['role_fields'] ?? <String, dynamic>{},
-      'preferences': profile['preferences'] ?? <String, dynamic>{},
+      ...mergedProfile,
       'updated_at': DateTime.now().toUtc().toIso8601String(),
     }, onConflict: 'user_id');
 
     final mergedChats = (allLocal['chats'] ?? const <Map<String, dynamic>>[]).map((chat) => Map<String, dynamic>.from(chat)).toList()..sort((a, b) => ((b['ts'] as num?)?.toInt() ?? 0).compareTo((a['ts'] as num?)?.toInt() ?? 0));
-    return CloudSyncResult(recordCount: mergedCount, chats: mergedChats);
+    return CloudSyncResult(
+      recordCount: mergedCount,
+      chats: mergedChats,
+      profile: mergedProfile,
+    );
   }
 }
