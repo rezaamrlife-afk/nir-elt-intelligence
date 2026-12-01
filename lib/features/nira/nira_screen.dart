@@ -1333,7 +1333,7 @@ RESPONSE STANDARDS:
             Wrap(spacing: 8, runSpacing: 8, children: [
               OutlinedButton.icon(
                 onPressed: _savedBusy ? null : () {
-                  setState(() { _showOverview = true; _showSavedWork = false; _showHistory = false; });
+                  setState(() { _showOverview = true; _showSavedWork = false; _showHistory = false; _showAnalytics = false; _showProfile = false; });
                   _loadOverviewData();
                 },
                 icon: const Icon(Icons.dashboard_outlined),
@@ -1341,7 +1341,7 @@ RESPONSE STANDARDS:
               ),
               OutlinedButton.icon(
                 onPressed: _savedBusy ? null : () {
-                  setState(() { _showSavedWork = true; _showHistory = false; _showOverview = false; });
+                  setState(() { _showSavedWork = true; _showHistory = false; _showOverview = false; _showAnalytics = false; _showProfile = false; });
                   _loadSaved();
                 },
                 icon: const Icon(Icons.bookmarks_outlined),
@@ -1349,11 +1349,23 @@ RESPONSE STANDARDS:
               ),
               OutlinedButton.icon(
                 onPressed: _savedBusy ? null : () {
-                  setState(() { _showHistory = true; _showSavedWork = false; _showOverview = false; });
+                  setState(() { _showHistory = true; _showSavedWork = false; _showOverview = false; _showAnalytics = false; _showProfile = false; });
                   _loadHistory();
                 },
                 icon: const Icon(Icons.history_rounded),
                 label: const Text('Activity History'),
+              ),
+              OutlinedButton.icon(
+                onPressed: () => setState(() {
+                  _showOverview = false;
+                  _showSavedWork = false;
+                  _showHistory = false;
+                  _showAnalytics = false;
+                  _showProfile = false;
+                  _error = null;
+                }),
+                icon: const Icon(Icons.apps_rounded),
+                label: const Text('All Tools'),
               ),
               OutlinedButton.icon(
                 onPressed: _savedBusy ? null : () {
@@ -1396,6 +1408,9 @@ RESPONSE STANDARDS:
                 _tool = value ?? _tool;
                 _showSavedWork = false;
                 _showHistory = false;
+                _showOverview = false;
+                _showAnalytics = false;
+                _showProfile = false;
                 _error = null;
               }),
             ),
