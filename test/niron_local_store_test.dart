@@ -8,6 +8,11 @@ void main() {
 
   setUp(() {
     SharedPreferences.setMockInitialValues({});
+    NironLocalStore.onChanged = null;
+  });
+
+  tearDown(() {
+    NironLocalStore.onChanged = null;
   });
 
   test('saves vocabulary independently and prevents duplicate terms', () async {
@@ -195,6 +200,55 @@ void main() {
     expect(vocabulary.map((item) => item['term']), containsAll(['local-only', 'imported']));
     expect(await store.getDictionaryEntries(), hasLength(1));
     expect(await store.getHistory(), hasLength(1));
+  });
+
+
+  test('notifies AppState for writes across all learning collections', () async {
+    final store = NironLocalStore();
+    var notifications = 0;
+    NironLocalStore.onChanged = () => notifications++;
+
+    await store.addVocabulary({'word': 'durable'});
+    await store.saveGrammarNote(title: 'Conditionals', analysis: {'rule': 'if + past'});
+    await store.addHistory(type: 'Core', title: 'durable', data: {'ok': true});
+    await store.saveOutput(type: 'Writing', title: 'Essay', data: {'text': 'draft'});
+    await store.saveDictionaryEntry({'headword': 'durable'});
+    await store.recordPractice(
+      kind: 'grammar',
+      itemId: 'g-1',
+      category: 'Conditionals',
+      correct: true,
+    );
+
+    expect(notifications, 6);
+  });
+
+  test('cloud restore suppresses recursive sync notification and updates a newer same-ID record', () async {
+    SharedPreferences.setMockInitialValues({
+      'nir_intelligence_niron_learning_v1': '''
+        [{"id":"shared-1","term":"older local value","createdAt":"2026-01-01T00:00:00.000Z"}]
+      ''',
+    });
+    final store = NironLocalStore();
+    var notifications = 0;
+    NironLocalStore.onChanged = () => notifications++;
+    final backup = '''
+    {
+      "product":"NIR Intelligence",
+      "kind":"nir-intelligence-local-backup",
+      "version":1,
+      "collections":{
+        "vocabulary":[
+          {"id":"shared-1","term":"newer cloud value","createdAt":"2026-02-01T00:00:00.000Z"}
+        ]
+      }
+    }
+    ''';
+
+    await store.importBackup(backup, notifyCloud: false);
+
+    expect((await store.getItems()).single['term'], 'newer cloud value');
+    expect(notifications, 0);
   });
 
   test('backup restore rejects unrelated or unsupported backup files', () async {

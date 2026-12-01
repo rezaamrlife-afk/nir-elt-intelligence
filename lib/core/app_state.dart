@@ -60,6 +60,10 @@ class AppState extends ChangeNotifier {
     final p = await SharedPreferences.getInstance();
     final s = AppState._(p);
     s._restore();
+    NironLocalStore.onChanged = s._scheduleCloudSync;
+    if (NirCloudService.instance.currentUser != null) {
+      s._scheduleCloudSync();
+    }
     return s;
   }
 
@@ -113,10 +117,18 @@ class AppState extends ChangeNotifier {
 
   /// Debounced, best-effort cloud sync. Local persistence always happens first.
   void _scheduleCloudSync() {
-    if (_cloudSyncInProgress || NirCloudService.instance.currentUser == null) return;
+    if (NirCloudService.instance.currentUser == null) return;
+    if (_cloudSyncInProgress) {
+      _cloudSyncPending = true;
+      return;
+    }
     _cloudSyncDebounce?.cancel();
     _cloudSyncDebounce = Timer(const Duration(seconds: 2), () async {
-      if (_cloudSyncInProgress || NirCloudService.instance.currentUser == null) return;
+      if (NirCloudService.instance.currentUser == null) return;
+      if (_cloudSyncInProgress) {
+        _cloudSyncPending = true;
+        return;
+      }
       _cloudSyncInProgress = true;
       try {
         final result = await NirCloudService.instance.sync(
@@ -131,24 +143,16 @@ class AppState extends ChangeNotifier {
             'preferences': prefs,
           },
         );
-        final remote = <String, Chat>{
-          for (final raw in result.chats)
-            if (raw['id'] is String) raw['id'] as String: Chat.fromJson(raw),
-        };
-        for (final local in chats) {
-          final cloud = remote[local.id];
-          if (cloud == null || local.updated.isAfter(cloud.updated)) remote[local.id] = local;
-        }
-        chats = remote.values.toList()..sort((a, b) => b.updated.compareTo(a.updated));
-        if (activeId != null && !chats.any((chat) => chat.id == activeId)) activeId = null;
-        if (saveHistory) {
-          await _p.setString('chats', jsonEncode(chats.map((chat) => chat.toJson()).toList()));
-        }
-        notifyListeners();
+        restoreCloudProfile(result.profile);
+        restoreCloudChats(result.chats);
       } catch (_) {
         // Offline/auth/cloud failures must never interrupt local app use.
       } finally {
         _cloudSyncInProgress = false;
+        if (_cloudSyncPending) {
+          _cloudSyncPending = false;
+          _scheduleCloudSync();
+        }
       }
     });
   }
@@ -306,6 +310,63 @@ class AppState extends ChangeNotifier {
     _p.setString('p_name', profileName);
     _p.setString('p_level', profileLevel);
     _p.setString('p_goal', profileGoal);
+    _scheduleCloudSync();
+    notifyListeners();
+  }
+
+  /// Merges cloud chats with local chats by stable ID and persists the
+  /// additive result so a manual restore survives a reload.
+  void restoreCloudChats(List<Map<String, dynamic>> cloudChats) {
+    final merged = <String, Chat>{
+      for (final raw in cloudChats)
+        if (raw['id'] is String) raw['id'] as String: Chat.fromJson(raw),
+    };
+    for (final local in chats) {
+      final cloud = merged[local.id];
+      if (cloud == null || local.updated.isAfter(cloud.updated)) {
+        merged[local.id] = local;
+      }
+    }
+    chats = merged.values.toList()
+      ..sort((a, b) => b.updated.compareTo(a.updated));
+    if (activeId != null && !chats.any((chat) => chat.id == activeId)) {
+      activeId = null;
+    }
+    if (saveHistory) {
+      _p.setString('chats', jsonEncode(chats.map((chat) => chat.toJson()).toList()));
+    }
+    notifyListeners();
+  }
+
+  /// Applies a cloud-merged profile to this device without touching learning
+  /// collections or navigation state.
+  void restoreCloudProfile(Map<String, dynamic> profile) {
+    profileName = (profile['display_name'] ?? profileName).toString();
+    profileLevel = (profile['level'] ?? profileLevel).toString();
+    profileGoal = (profile['goal'] ?? profileGoal).toString();
+    role = (profile['role'] ?? role).toString();
+
+    final cloudFields = profile['role_fields'];
+    if (cloudFields is Map) {
+      pf = {
+        ...pf,
+        ...cloudFields.map((key, value) => MapEntry(key.toString(), value.toString())),
+      };
+    }
+    final cloudPreferences = profile['preferences'];
+    if (cloudPreferences is Map) {
+      prefs = {
+        ...prefs,
+        ...cloudPreferences.map((key, value) => MapEntry(key.toString(), value.toString())),
+      };
+    }
+
+    _p.setString('p_name', profileName);
+    _p.setString('p_level', profileLevel);
+    _p.setString('p_goal', profileGoal);
+    _p.setString('role', role);
+    _writeMap('pf', pf);
+    _writeMap('prefs', prefs);
     notifyListeners();
   }
 
@@ -314,6 +375,7 @@ class AppState extends ChangeNotifier {
     pf = {...pf, ...data};
     _p.setString('role', role);
     _writeMap('pf', pf);
+    _scheduleCloudSync();
     notifyListeners();
   }
 
@@ -321,6 +383,7 @@ class AppState extends ChangeNotifier {
     prefs[key] = value;
     _writeMap('prefs', prefs);
     if (key == 'saveHistory') _saveChats();
+    _scheduleCloudSync();
     notifyListeners();
   }
 
@@ -362,6 +425,7 @@ class AppState extends ChangeNotifier {
   Timer? _syncDebounce;
   Timer? _cloudSyncDebounce;
   bool _cloudSyncInProgress = false;
+  bool _cloudSyncPending = false;
   final Set<bool Function()> _dirtyProbes = {};
 
   /// Starts browser event listeners (no-op outside the web).

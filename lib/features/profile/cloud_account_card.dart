@@ -3,7 +3,6 @@ import 'package:flutter/material.dart';
 import '../../core/ext.dart';
 import '../../services/nir_cloud_service.dart';
 import '../../services/niron_local_store.dart';
-import '../../data/models.dart';
 
 class CloudAccountCard extends StatefulWidget {
   const CloudAccountCard({super.key});
@@ -54,10 +53,8 @@ class _CloudAccountCardState extends State<CloudAccountCard> {
         'preferences': app.prefs,
       },
     );
-    app.chats
-      ..clear()
-      ..addAll(result.chats.map((chat) => Chat.fromJson(chat)));
-    app.notifyListeners();
+    app.restoreCloudProfile(result.profile);
+    app.restoreCloudChats(result.chats);
     if (mounted) setState(() => _message = 'Cloud sync complete · ${result.recordCount} records · ${result.chats.length} chats');
   }
 
@@ -108,6 +105,9 @@ class _CloudAccountCardState extends State<CloudAccountCard> {
                   await NirCloudService.instance.signUp(_email.text, _password.text, displayName: _name.text);
                 } else {
                   await NirCloudService.instance.signIn(_email.text, _password.text);
+                }
+                if (NirCloudService.instance.currentUser != null) {
+                  await _sync();
                 }
               }),
               child: Text(_busy ? 'Please wait…' : (_create ? 'Create account' : 'Sign in')),

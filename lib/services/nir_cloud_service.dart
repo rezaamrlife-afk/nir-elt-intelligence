@@ -6,9 +6,14 @@ import 'niron_local_store.dart';
 
 /// Result of a bidirectional cloud sync.
 class CloudSyncResult {
-  const CloudSyncResult({required this.recordCount, required this.chats});
+  const CloudSyncResult({
+    required this.recordCount,
+    required this.chats,
+    required this.profile,
+  });
   final int recordCount;
   final List<Map<String, dynamic>> chats;
+  final Map<String, dynamic> profile;
 }
 
 /// Cloud layer for NIR Intelligence only. Local storage remains the recovery copy.
@@ -47,6 +52,21 @@ class NirCloudService {
 
   Future<void> signOut() async {
     if (_initialized) await client.auth.signOut();
+  }
+
+  DateTime _recordTimestamp(Map<String, dynamic>? item) {
+    if (item == null) return DateTime.fromMillisecondsSinceEpoch(0);
+    for (final key in ['updatedAt', 'lastReviewedAt', 'savedAt', 'createdAt', 'ts']) {
+      final value = item[key];
+      if (value is num) {
+        return DateTime.fromMillisecondsSinceEpoch(value.toInt());
+      }
+      if (value is String) {
+        final parsed = DateTime.tryParse(value);
+        if (parsed != null) return parsed;
+      }
+    }
+    return DateTime.fromMillisecondsSinceEpoch(0);
   }
 
   /// Merge local and cloud records by stable IDs, then write the merged snapshot
@@ -88,6 +108,42 @@ class NirCloudService {
       (byCollection[collection] ??= {})[key] = payload;
     }
 
+    // Load the cloud profile before writing. Blank/default values on a fresh
+    // device must not overwrite a profile already saved by another device.
+    final remoteProfileRow = await client
+        .from('nir_intelligence_profiles')
+        .select('display_name,level,goal,role,role_fields,preferences')
+        .eq('user_id', user.id)
+        .maybeSingle();
+    final remoteProfile = remoteProfileRow == null
+        ? <String, dynamic>{}
+        : Map<String, dynamic>.from(remoteProfileRow);
+    String chooseProfileText(String key, String fallback) {
+      final localValue = (profile[key] ?? '').toString().trim();
+      final cloudValue = (remoteProfile[key] ?? '').toString().trim();
+      if (localValue.isEmpty ||
+          (localValue == fallback && cloudValue.isNotEmpty && cloudValue != fallback)) {
+        return cloudValue.isNotEmpty ? cloudValue : fallback;
+      }
+      return localValue;
+    }
+    Map<String, dynamic> mergeProfileMap(String key) {
+      final cloudValue = remoteProfile[key];
+      final localValue = profile[key];
+      return {
+        if (cloudValue is Map) ...Map<String, dynamic>.from(cloudValue),
+        if (localValue is Map) ...Map<String, dynamic>.from(localValue),
+      };
+    }
+    final mergedProfile = <String, dynamic>{
+      'display_name': chooseProfileText('display_name', ''),
+      'level': chooseProfileText('level', 'B1'),
+      'goal': chooseProfileText('goal', ''),
+      'role': chooseProfileText('role', 'general'),
+      'role_fields': mergeProfileMap('role_fields'),
+      'preferences': mergeProfileMap('preferences'),
+    };
+
     var mergedCount = 0;
     final writes = <Map<String, dynamic>>[];
     for (final entry in collectionNames.entries) {
@@ -99,8 +155,8 @@ class NirCloudService {
         if (id.isEmpty) continue;
         // Keep the newest version of a same-ID record across devices.
         final previous = merged[id];
-        final oldTime = DateTime.tryParse((previous?['updatedAt'] ?? previous?['createdAt'] ?? '').toString()) ?? DateTime.fromMillisecondsSinceEpoch((previous?['ts'] as num?)?.toInt() ?? 0);
-        final newTime = DateTime.tryParse((item['updatedAt'] ?? item['createdAt'] ?? '').toString()) ?? DateTime.fromMillisecondsSinceEpoch((item['ts'] as num?)?.toInt() ?? 0);
+        final oldTime = _recordTimestamp(previous);
+        final newTime = _recordTimestamp(item);
         if (previous == null || !oldTime.isAfter(newTime)) merged[id] = item;
       }
       mergedCount += merged.length;
@@ -126,7 +182,7 @@ class NirCloudService {
         for (final entry in collectionNames.entries)
           if (entry.key != 'chats') entry.value: allLocal[entry.value] ?? [],
       },
-    }));
+    }), notifyCloud: false);
 
     if (writes.isNotEmpty) {
       await client.from('nir_intelligence_records').upsert(
@@ -136,16 +192,15 @@ class NirCloudService {
     }
     await client.from('nir_intelligence_profiles').upsert({
       'user_id': user.id,
-      'display_name': profile['display_name'] ?? '',
-      'level': profile['level'] ?? 'B1',
-      'goal': profile['goal'] ?? '',
-      'role': profile['role'] ?? 'general',
-      'role_fields': profile['role_fields'] ?? <String, dynamic>{},
-      'preferences': profile['preferences'] ?? <String, dynamic>{},
+      ...mergedProfile,
       'updated_at': DateTime.now().toUtc().toIso8601String(),
     }, onConflict: 'user_id');
 
     final mergedChats = (allLocal['chats'] ?? const <Map<String, dynamic>>[]).map((chat) => Map<String, dynamic>.from(chat)).toList()..sort((a, b) => ((b['ts'] as num?)?.toInt() ?? 0).compareTo((a['ts'] as num?)?.toInt() ?? 0));
-    return CloudSyncResult(recordCount: mergedCount, chats: mergedChats);
+    return CloudSyncResult(
+      recordCount: mergedCount,
+      chats: mergedChats,
+      profile: mergedProfile,
+    );
   }
 }
