@@ -55,6 +55,8 @@ class _NironScreenState extends State<NironScreen> {
   int _count = 5;
   bool _busy = false;
   String? _error;
+  String? _successMessage;
+  List<Map<String, dynamic>> _learningLabHistory = [];
   Map<String, dynamic>? _coreOutput;
   String _coreResultSection = 'diagnosis';
   List<Map<String, dynamic>> _words = [];
@@ -91,6 +93,18 @@ class _NironScreenState extends State<NironScreen> {
   }
 
   @override
+  void initState() {
+    super.initState();
+    _refreshLearningLabHistory();
+  }
+
+  Future<void> _refreshLearningLabHistory() async {
+    final history = await _localStore.getHistory();
+    if (!mounted) return;
+    setState(() => _learningLabHistory = history);
+  }
+
+  @override
   void dispose() {
     _api.dispose();
     _topic.dispose();
@@ -110,6 +124,7 @@ class _NironScreenState extends State<NironScreen> {
     setState(() {
       _busy = true;
       _error = null;
+      _successMessage = null;
     });
     try {
       await action();
@@ -212,6 +227,7 @@ class _NironScreenState extends State<NironScreen> {
               _tabs(context),
               const SizedBox(height: 18),
               if (_error != null) _errorCard(context),
+              if (_successMessage != null) _successCard(context),
               if (_busy) const LinearProgressIndicator(),
               const SizedBox(height: 10),
               switch (_tab) {
@@ -316,6 +332,7 @@ class _NironScreenState extends State<NironScreen> {
                 onSelected: (_) => setState(() {
                   _tab = item.$1;
                   _error = null;
+                  _successMessage = null;
                 }),
               ),
             ),
@@ -861,6 +878,7 @@ class _NironScreenState extends State<NironScreen> {
                           icon: const Icon(Icons.auto_awesome),
                           label: const Text('Create AI practice'),
                         ),
+                        _learningLabPracticeResult(item),
                         Align(
                           alignment: AlignmentDirectional.centerEnd,
                           child: IconButton(
@@ -881,24 +899,47 @@ class _NironScreenState extends State<NironScreen> {
               const SizedBox(height: 8),
               const Text('All saved vocabulary', style: TextStyle(fontWeight: FontWeight.w700)),
               for (final item in items.where((entry) => !dueItems.contains(entry)))
-                ListTile(
-                  title: Text(item['term']?.toString() ?? ''),
-                  subtitle: Text(() {
-                    final due = DateTime.tryParse((item['dueAt'] ?? '').toString())?.toLocal();
-                    final dueLabel = due == null
-                        ? 'Review due now'
-                        : due.isAfter(now)
-                            ? 'Next review: ${due.toString().split('.').first}'
-                            : 'Review due now';
-                    return 'Stage ${item['stage'] ?? 0} · Reviews ${item['reviews'] ?? 0} · $dueLabel';
-                  }()),
-                  trailing: IconButton(
-                    tooltip: 'Remove',
-                    icon: const Icon(Icons.delete_outline),
-                    onPressed: () async {
-                      await _localStore.remove(item['id'].toString());
-                      if (mounted) setState(() {});
-                    },
+                Card(
+                  child: Padding(
+                    padding: const EdgeInsets.all(10),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        ListTile(
+                          contentPadding: EdgeInsets.zero,
+                          title: Text(item['term']?.toString() ?? ''),
+                          subtitle: Text(() {
+                            final due = DateTime.tryParse((item['dueAt'] ?? '').toString())?.toLocal();
+                            final dueLabel = due == null
+                                ? 'Review due now'
+                                : due.isAfter(now)
+                                    ? 'Next review: ${due.toString().split('.').first}'
+                                    : 'Review due now';
+                            return 'Stage ${item['stage'] ?? 0} · Reviews ${item['reviews'] ?? 0} · $dueLabel';
+                          }()),
+                        ),
+                        Wrap(
+                          alignment: WrapAlignment.spaceBetween,
+                          crossAxisAlignment: WrapCrossAlignment.center,
+                          children: [
+                            OutlinedButton.icon(
+                              onPressed: _busy ? null : () => _createVocabularyAiPractice(item),
+                              icon: const Icon(Icons.auto_awesome),
+                              label: const Text('Create AI practice'),
+                            ),
+                            IconButton(
+                              tooltip: 'Remove',
+                              icon: const Icon(Icons.delete_outline),
+                              onPressed: () async {
+                                await _localStore.remove(item['id'].toString());
+                                if (mounted) setState(() {});
+                              },
+                            ),
+                          ],
+                        ),
+                        _learningLabPracticeResult(item),
+                      ],
+                    ),
                   ),
                 ),
             ],
@@ -1358,12 +1399,65 @@ class _NironScreenState extends State<NironScreen> {
     });
   }
 
+  Widget _learningLabPracticeResult(Map<String, dynamic> item) {
+    final term = (item['term'] ?? '').toString().trim();
+    final itemId = item['id']?.toString();
+    Map<String, dynamic>? saved;
+    for (final entry in _learningLabHistory) {
+      if (entry['type'] != 'NIRON Learning Lab AI Practice') continue;
+      final data = entry['data'];
+      if (data is! Map) continue;
+      final record = Map<String, dynamic>.from(data);
+      final savedId = record['vocabularyId']?.toString();
+      final savedTerm = (record['word'] ?? entry['title'] ?? '').toString().trim();
+      if ((itemId != null && savedId == itemId) ||
+          (savedId == null && savedTerm.toLowerCase() == term.toLowerCase())) {
+        saved = record;
+        break;
+      }
+    }
+    final practice = (saved?['practice'] ?? '').toString().trim();
+    if (practice.isEmpty) return const SizedBox.shrink();
+
+    final isAi = saved?['method'] == 'original-niron-api';
+    final colors = Theme.of(context).colorScheme;
+    return Card(
+      color: isAi ? colors.surfaceContainerHighest : colors.tertiaryContainer,
+      child: Padding(
+        padding: const EdgeInsets.all(14),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Row(
+              children: [
+                Icon(
+                  isAi ? Icons.auto_awesome : Icons.info_outline,
+                  color: isAi ? colors.primary : colors.onTertiaryContainer,
+                ),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Text(
+                    isAi ? 'AI-generated practice' : 'Local practice fallback',
+                    style: const TextStyle(fontWeight: FontWeight.w800),
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 10),
+            SelectableText(practice, style: const TextStyle(height: 1.45)),
+          ],
+        ),
+      ),
+    );
+  }
+
   Future<void> _createVocabularyAiPractice(Map<String, dynamic> item) async {
     final term = (item['term'] ?? '').toString().trim();
     if (term.isEmpty) return;
     await _run(() async {
       String result;
       var method = 'original-niron-api';
+      String? fallbackReason;
       try {
         // Use the original NIRON Vercel API (/api/grok), just like Core and
         // Grammar explanations. Learning Lab must not depend on the separate
@@ -1375,6 +1469,9 @@ class _NironScreenState extends State<NironScreen> {
           type: 'vocabulary',
           motherLanguage: _motherLanguage,
         );
+        if (response['output'] is! Map) {
+          throw const NironApiException('NIRON returned an unexpected vocabulary analysis format.');
+        }
         final output = Map<String, dynamic>.from(response['output'] as Map);
         final core = output['core_content'] is Map
             ? Map<String, dynamic>.from(output['core_content'] as Map)
@@ -1413,15 +1510,15 @@ class _NironScreenState extends State<NironScreen> {
           if (controlled.isNotEmpty) 'Retrieval practice:\n$controlled',
           'Your saved vocabulary and review data remain unchanged.',
         ].join('\n\n');
-        method = 'original-niron-api';
-      } on NironApiException {
+      } on NironApiException catch (error) {
+        fallbackReason = error.message;
         final meaning = (item['meaning'] ?? '').toString().trim();
         final example = (item['example'] ?? '').toString().trim();
         final translation = (item['translation'] ?? '').toString().trim();
         result = [
           'Vocabulary micro-lesson · Local fallback',
           'Target word: $term',
-          'CEFR target: $_cefr',
+          'CEFR target: ${item['cefr'] ?? _cefr}',
           if (meaning.isNotEmpty) 'Meaning: $meaning',
           if (translation.isNotEmpty) 'Translation: $translation',
           if (example.isNotEmpty) 'Example: $example',
@@ -1434,12 +1531,25 @@ class _NironScreenState extends State<NironScreen> {
       await _localStore.addHistory(
         type: 'NIRON Learning Lab AI Practice',
         title: term,
-        data: {'practice': result, 'word': term, 'cefrTarget': _cefr, 'method': method},
+        data: {
+          'practice': result,
+          'word': term,
+          'vocabularyId': item['id']?.toString(),
+          'cefrTarget': item['cefr'] ?? _cefr,
+          'method': method,
+        },
       );
+      await _refreshLearningLabHistory();
       if (mounted) {
-        setState(() => _error = method == 'original-niron-api'
-            ? 'AI practice for "$term" was saved in History.'
-            : 'AI is temporarily unavailable. A local practice activity for "$term" was saved in History.');
+        setState(() {
+          if (method == 'original-niron-api') {
+            _successMessage = 'AI practice for "$term" was generated and saved. It is shown under this vocabulary item.';
+            _error = null;
+          } else {
+            _successMessage = null;
+            _error = 'NIRON AI is unavailable: ${fallbackReason ?? 'Unknown API error'}. A local practice activity was saved and is shown under this vocabulary item.';
+          }
+        });
       }
     });
   }
@@ -1975,6 +2085,22 @@ class _NironScreenState extends State<NironScreen> {
       },
     );
   }
+
+  Widget _successCard(BuildContext context) => Card(
+        color: Theme.of(context).colorScheme.tertiaryContainer,
+        child: Padding(
+          padding: const EdgeInsets.all(14),
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Icon(Icons.check_circle_outline, color: Theme.of(context).colorScheme.onTertiaryContainer),
+              const SizedBox(width: 10),
+              Expanded(child: Text(_successMessage!, style: TextStyle(color: Theme.of(context).colorScheme.onTertiaryContainer))),
+              IconButton(onPressed: () => setState(() => _successMessage = null), icon: const Icon(Icons.close)),
+            ],
+          ),
+        ),
+      );
 
   Widget _errorCard(BuildContext context) => Card(
         color: Theme.of(context).colorScheme.errorContainer,
