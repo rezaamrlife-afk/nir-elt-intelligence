@@ -1,4 +1,3 @@
-import 'dart:convert';
 
 import 'package:flutter/material.dart';
 
@@ -8,6 +7,7 @@ import '../../core/ext.dart';
 import '../shell/shell_scaffold.dart';
 import '../../services/niron_api_service.dart';
 import '../../services/niron_local_store.dart';
+import '../../services/niron_learning_engine.dart';
 
 enum _NironTab { journey, core, vocabulary, dictionary, dictionaryPlus, learningLab, grammarLab, contextPractice, vocabularyNetwork, adaptiveCoach, history, savedOutputs, dashboard, backup }
 
@@ -1247,18 +1247,20 @@ class _NironScreenState extends State<NironScreen> {
     final sentence = _practiceSentence.text.trim();
     if (sentence.isEmpty) return;
     if (sentence.length > 10000) {
-      setState(() => _error = 'Please keep AI feedback text under 10,000 characters.');
+      setState(() => _error = 'Please keep feedback text under 10,000 characters.');
       return;
     }
     await _run(() async {
-      final feedback = await _api.chat(
-        systemPrompt: 'You are NIRON Writing and Grammar Intelligence. Assess the learner text at CEFR $_cefr and IELTS target $_ielts. Respond in English. Be evidence-based and do not assign a numeric CEFR or IELTS score. Identify actual grammar and vocabulary issues, explain corrections, provide a minimally corrected version, and give one targeted practice task. If no error exists, say so.',
-        userPrompt: 'Analyse this learner-produced English text:\n\n$sentence',
+      final vocabulary = await _localStore.getItems();
+      final feedback = NironLearningEngine.contextFeedback(
+        sentence: sentence,
+        cefrLevel: _cefr,
+        vocabulary: vocabulary,
       );
       await _localStore.addHistory(
-        type: 'AI Context Feedback',
+        type: 'NIRON Context Feedback',
         title: sentence.length > 42 ? '${sentence.substring(0, 42)}…' : sentence,
-        data: {'feedback': feedback, 'cefrTarget': _cefr, 'ieltsTarget': _ielts, 'original': sentence},
+        data: {'feedback': feedback, 'cefrTarget': _cefr, 'ieltsTarget': _ielts, 'original': sentence, 'method': 'local-pattern-analysis'},
       );
       if (mounted) setState(() => _contextAiFeedback = feedback);
     });
@@ -1266,31 +1268,18 @@ class _NironScreenState extends State<NironScreen> {
 
   Future<void> _generateAiCoachAdvice() async {
     await _run(() async {
-      final summary = await _localStore.getSummary();
+      final vocabulary = await _localStore.getItems();
       final logs = await _localStore.getPracticeLog();
-      final grouped = <String, List<Map<String, dynamic>>>{};
-      for (final row in logs) {
-        final category = (row['category'] ?? row['kind'] ?? 'Other').toString();
-        grouped.putIfAbsent(category, () => []).add(row);
-      }
-      final evidence = grouped.entries.map((entry) {
-        final correct = entry.value.where((row) => row['correct'] == true).length;
-        return {
-          'category': entry.key,
-          'attempts': entry.value.length,
-          'correct': correct,
-          'accuracyPercent': (correct * 100 / entry.value.length).round(),
-          'evidenceTypes': entry.value.map((row) => (row['kind'] ?? 'practice').toString()).toSet().toList(),
-        };
-      }).toList();
-      final advice = await _api.chat(
-        systemPrompt: 'You are NIRON Adaptive Learning Coach. Use only the learner evidence provided. Respond in English. Distinguish scored practice from self-ratings, avoid claiming a CEFR/IELTS diagnosis, and give a prioritized plan with one immediate task, one review recommendation, and a reason grounded in the data. If evidence is insufficient, explicitly say what to practise to collect evidence.',
-        userPrompt: 'Learner target: CEFR $_cefr; IELTS $_ielts. Vocabulary summary: ${jsonEncode(summary)}. Practice evidence by category: ${jsonEncode(evidence)}. Recommend the next learning steps without inventing data.',
+      final advice = NironLearningEngine.adaptiveCoachAdvice(
+        vocabulary: vocabulary,
+        practiceLog: logs,
+        cefrTarget: _cefr,
+        ieltsTarget: _ielts,
       );
       await _localStore.addHistory(
-        type: 'AI Adaptive Coach',
+        type: 'NIRON Adaptive Coach',
         title: 'Learning recommendation · ${DateTime.now().toIso8601String().split('T').first}',
-        data: {'advice': advice, 'summary': summary, 'evidence': evidence},
+        data: {'advice': advice, 'cefrTarget': _cefr, 'ieltsTarget': _ielts, 'method': 'local-learning-evidence'},
       );
       if (mounted) setState(() => _coachAiAdvice = advice);
     });
@@ -1536,7 +1525,7 @@ class _NironScreenState extends State<NironScreen> {
                 FilledButton.tonalIcon(
                   onPressed: _busy ? null : _reviewSentenceWithAi,
                   icon: const Icon(Icons.auto_awesome),
-                  label: const Text('Get AI grammar & vocabulary feedback'),
+                  label: const Text('Get grammar & vocabulary feedback'),
                 ),
                 if (_contextAiFeedback != null) ...[
                   const SizedBox(height: 10),
@@ -1750,7 +1739,7 @@ class _NironScreenState extends State<NironScreen> {
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               Text('Adaptive Coach', style: TextStyle(fontSize: 19, fontWeight: FontWeight.w800)),
               SizedBox(height: 6),
-              Text('A lightweight coach that adapts its next-step recommendation to your local review progress.'),
+              Text('An adaptive coach using your saved vocabulary, review schedule and scored practice evidence.'),
             ]),
           )),
           Card(child: Padding(
@@ -1769,7 +1758,7 @@ class _NironScreenState extends State<NironScreen> {
               FilledButton.icon(
                 onPressed: _busy ? null : _generateAiCoachAdvice,
                 icon: const Icon(Icons.auto_awesome),
-                label: const Text('Generate evidence-based AI learning plan'),
+                label: const Text('Generate evidence-based learning plan'),
               ),
               if (_coachAiAdvice != null) ...[
                 const SizedBox(height: 10),
