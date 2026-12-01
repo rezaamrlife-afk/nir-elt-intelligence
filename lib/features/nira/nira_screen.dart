@@ -47,6 +47,9 @@ class _NiraScreenState extends State<NiraScreen> {
   String _ieltsType = 'Academic Writing Task 2';
   String _feedback = 'Detailed written feedback';
   String _assistantMode = 'Teacher Mode';
+  String _assistantSubmode = '';
+  String _assistantDetail = '';
+  final List<Map<String, String>> _assistantHistory = [];
   String _framework = 'PPP';
   String _teacherExperience = '0–2 years';
   String _teacherContext = 'General ELT';
@@ -67,6 +70,38 @@ class _NiraScreenState extends State<NiraScreen> {
   List<Map<String, dynamic>> _historyItems = [];
 
   bool get _signedIn => NiraService.instance.isSignedIn;
+
+  static const Map<String, List<String>> _assistantSubmodes = {
+    'Free Chat': [],
+    'Teacher Mode': ['Lesson Delivery', 'Classroom Management', 'Language Focus', 'Feedback'],
+    'Student Mode': ['IELTS', 'TOEFL 2026', 'PTE', 'University Exams', 'General English'],
+    'Kids Mode': ['Games', 'Stories', 'Visual Learning', 'Rewards'],
+  };
+
+  static const Map<String, List<String>> _assistantDetails = {
+    'Lesson Delivery': ['PPP', 'TBL', 'ESA'],
+    'Classroom Management': ['Activities', 'Engagement Tools', 'Emergency Rescue'],
+    'Language Focus': ['Grammar', 'Vocabulary', 'Explanation'],
+    'Feedback': ['Feedback', 'Scaffolding', 'Student Feedback'],
+    'IELTS': ['Academic', 'General', 'Band Target', 'Scoring Simulation'],
+    'TOEFL 2026': ['Reading', 'Listening', 'Speaking', 'Writing', 'Integrated Tasks'],
+    'PTE': ['AI Scoring', 'Task Practice'],
+    'University Exams': ['Essay', 'Assignment', 'Lecture Tasks'],
+    'General English': ['A1–C2 Levels', 'Skill Practice', 'Level Test'],
+    'Games': ['Vocabulary Games', 'Classroom Games'],
+    'Stories': ['Role Play', 'Story Learning'],
+    'Visual Learning': ['Picture Tasks', 'TPR Activities'],
+    'Rewards': [],
+  };
+
+  @override
+  void initState() {
+    super.initState();
+    NiraService.instance.restoreSession().then((_) {
+      if (mounted && _signedIn) _loadOverviewData();
+      if (mounted) setState(() {});
+    });
+  }
 
   @override
   void dispose() {
@@ -96,6 +131,7 @@ class _NiraScreenState extends State<NiraScreen> {
         email: _email.text,
         password: _password.text,
       );
+      await _loadOverviewData();
       if (mounted) setState(() {});
     } catch (e) {
       if (mounted) setState(() => _error = e.toString());
@@ -451,7 +487,82 @@ Respond as an experienced TESOL educator. Prioritise practical classroom applica
     }
   }
 
+  String _assistantSystemPrompt() {
+    final modeGuidance = switch (_assistantMode) {
+      'Student Mode' => 'You are NIRA, a dedicated English language learning assistant specialising in IELTS, TOEFL, PTE and general English A1–C2. Give accurate exam-aligned guidance, structured practice and constructive feedback.',
+      'Kids Mode' => 'You are NIRA, a warm and playful English learning companion for young learners. Use very simple vocabulary, short sentences, games and stories. Keep everything safe and age-appropriate.',
+      'Free Chat' => 'You are NIRA, a friendly and knowledgeable AI teaching partner. Have natural open-ended conversations and be honest and accurate.',
+      _ => 'You are NIRA, a specialist AI assistant for professional English language teachers with expertise in TESOL, CELTA/DELTA methodology, curriculum design, classroom practice, assessment and evidence-based pedagogy.',
+    };
+    final sub = _assistantSubmode.isEmpty ? '' : '\nCURRENT SPECIALISM: $_assistantSubmode';
+    final detail = _assistantDetail.isEmpty ? '' : '\nSPECIFIC FOCUS: $_assistantDetail';
+    return '''$modeGuidance$sub$detail
+
+RESPONSE STANDARDS:
+- Match language and task difficulty to CEFR A1–C2; if unknown, assume B1.
+- Keep English-learning content and student-facing tasks in English.
+- Use clear Markdown, practical examples and structured responses.
+- Do not invent exam formats, research citations or scoring rules.
+- Preserve conversational context and adapt to the selected mode.''';
+  }
+
+  Future<void> _sendAssistantMessage() async {
+    final question = _assistantText.text.trim();
+    if (question.isEmpty || _busy) return;
+    FocusScope.of(context).unfocus();
+    final history = List<Map<String, String>>.from(_assistantHistory)
+      ..add({'role': 'user', 'content': question});
+    final bounded = history.length > 20 ? history.sublist(history.length - 20) : history;
+    final messages = bounded.map((message) => Map<String, String>.from(message)).toList();
+    final firstUser = messages.indexWhere((message) => message['role'] == 'user');
+    if (firstUser >= 0) {
+      messages[firstUser]['content'] = '${_assistantSystemPrompt()}\n\n${messages[firstUser]['content']!}';
+    }
+    setState(() {
+      _busy = true;
+      _error = null;
+      _assistantHistory.add({'role': 'user', 'content': question});
+      _assistantText.clear();
+    });
+    final timer = Stopwatch()..start();
+    var succeeded = false;
+    String? failure;
+    try {
+      final answer = await NiraService.instance.generateMessages(messages);
+      succeeded = true;
+      if (mounted) {
+        setState(() {
+          _assistantHistory.add({'role': 'assistant', 'content': answer});
+        });
+      }
+    } catch (e) {
+      failure = e.toString();
+      if (mounted) {
+        setState(() {
+          _assistantHistory.removeLast();
+          _error = failure;
+          _assistantText.text = question;
+        });
+      }
+    } finally {
+      timer.stop();
+      try {
+        await NiraService.instance.logRequest(
+          tool: 'ai_assistant',
+          success: succeeded,
+          durationMs: timer.elapsedMilliseconds,
+          error: failure,
+        );
+      } catch (_) {}
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
   Future<void> _generate() async {
+    if (_tool == _NiraTool.assistant) {
+      await _sendAssistantMessage();
+      return;
+    }
     FocusScope.of(context).unfocus();
     String prompt;
     try {
@@ -625,9 +736,63 @@ Respond as an experienced TESOL educator. Prioritise practical classroom applica
             value: _assistantMode,
             values: const ['Teacher Mode', 'Student Mode', 'Kids Mode', 'Free Chat'],
             title: (v) => v,
-            onChanged: (v) => setState(() => _assistantMode = v ?? _assistantMode),
+            onChanged: (v) => setState(() {
+              _assistantMode = v ?? _assistantMode;
+              _assistantSubmode = '';
+              _assistantDetail = '';
+              _assistantHistory.clear();
+            }),
           ),
-          _field('Question or classroom challenge', _assistantText, lines: 5),
+          if ((_assistantSubmodes[_assistantMode] ?? []).isNotEmpty)
+            _select<String>(
+              label: 'Specialist area',
+              value: _assistantSubmode,
+              values: ['', ..._assistantSubmodes[_assistantMode]!],
+              title: (v) => v.isEmpty ? 'General assistance' : v,
+              onChanged: (v) => setState(() {
+                _assistantSubmode = v ?? '';
+                _assistantDetail = '';
+              }),
+            ),
+          if ((_assistantDetails[_assistantSubmode] ?? []).isNotEmpty)
+            _select<String>(
+              label: 'Specific focus',
+              value: _assistantDetail,
+              values: ['', ..._assistantDetails[_assistantSubmode]!],
+              title: (v) => v.isEmpty ? 'All areas' : v,
+              onChanged: (v) => setState(() => _assistantDetail = v ?? ''),
+            ),
+          if (_assistantHistory.isNotEmpty)
+            Container(
+              constraints: const BoxConstraints(maxHeight: 420),
+              padding: const EdgeInsets.all(12),
+              decoration: BoxDecoration(
+                borderRadius: BorderRadius.circular(16),
+                border: Border.all(color: Theme.of(context).colorScheme.outlineVariant),
+              ),
+              child: ListView.builder(
+                shrinkWrap: true,
+                itemCount: _assistantHistory.length,
+                itemBuilder: (context, index) {
+                  final message = _assistantHistory[index];
+                  final isUser = message['role'] == 'user';
+                  return Align(
+                    alignment: isUser ? AlignmentDirectional.centerEnd : AlignmentDirectional.centerStart,
+                    child: Container(
+                      constraints: const BoxConstraints(maxWidth: 560),
+                      margin: const EdgeInsets.only(bottom: 8),
+                      padding: const EdgeInsets.all(12),
+                      decoration: BoxDecoration(
+                        color: isUser ? Theme.of(context).colorScheme.primaryContainer : Theme.of(context).colorScheme.surfaceContainerHighest,
+                        borderRadius: BorderRadius.circular(14),
+                      ),
+                      child: SelectableText(message['content'] ?? ''),
+                    ),
+                  );
+                },
+              ),
+            ),
+          _field('Message', _assistantText, lines: 3),
         ],
         if (_tool == _NiraTool.reflection) ...[
           _select<String>(
