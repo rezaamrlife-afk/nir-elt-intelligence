@@ -71,6 +71,37 @@ void main() {
   });
 
 
+  test('rejects invalid SRS grades without changing saved vocabulary', () async {
+    final store = NironLocalStore();
+    await store.addVocabulary({'word': 'resilient'});
+    final before = (await store.getItems()).single;
+
+    await expectLater(
+      store.reviewWithGrade(before['id'].toString(), grade: 4),
+      throwsA(isA<ArgumentError>()),
+    );
+
+    final after = (await store.getItems()).single;
+    expect(after['reviews'], before['reviews']);
+    expect(after['stage'], before['stage']);
+    expect(after['dueAt'], before['dueAt']);
+    expect(await store.getPracticeLog(kind: 'vocabulary-review'), isEmpty);
+  });
+
+  test('SRS review records the selected grade in the local practice timeline', () async {
+    final store = NironLocalStore();
+    await store.addVocabulary({'word': 'resilient'});
+    final item = (await store.getItems()).single;
+
+    await store.reviewWithGrade(item['id'].toString(), grade: 3);
+
+    final logs = await store.getPracticeLog(kind: 'vocabulary-review');
+    expect(logs, hasLength(1));
+    expect(logs.single['grade'], 3);
+    expect(logs.single['answer'], 'Easy');
+    expect(logs.single['correct'], isTrue);
+  });
+
   test('records grammar and cloze practice evidence independently', () async {
     final store = NironLocalStore();
     await store.recordPractice(kind: 'grammar', itemId: 'p1', category: 'Passive voice', correct: true, answer: 'is spoken');
