@@ -301,19 +301,27 @@ For every stage include exact timing, interaction pattern, learning aim, step-by
 End with homework, mixed-level differentiation and two teacher reflection questions.
 Ensure stage timings add up to $_duration. Keep it immediately teachable and concise.''';
       case _NiraTool.ielts:
+        final taskSpecific = switch (_ieltsType) {
+          'Academic Writing Task 1' => 'Present chart data in a clearly labelled Markdown table (title, units, time period) or describe a process/map in numbered stages. Include exam wording, 20-minute timing and 150-word minimum.',
+          'Academic Writing Task 2' => 'Provide the exact exam-style question, identify its essay type, state 40-minute timing and 250-word minimum, and include a complete band-targeted model essay when selected.',
+          'General Training Writing Task 1' => 'Give a realistic letter situation and three bullet points to cover. Specify formal/semi-formal/informal register, 20-minute timing and 150-word minimum.',
+          'Academic Reading' => 'Create a 600–700 word academic passage and 13 questions using authentic IELTS question types. Include an answer key with paragraph evidence for True/False/Not Given.',
+          'Listening Practice (Transcript + Questions)' => 'Create a listening-practice script (not an audio recording), natural speaker turns, exam-style questions and a complete answer key. Label it clearly as a transcript-based practice task.',
+          'Speaking Part 1' => 'Create 3 familiar topic areas with 3–4 natural examiner questions each and band-appropriate sample answers with brief examiner commentary.',
+          'Speaking Part 2' => 'Create a realistic cue card with What/When/Where/Who/How and Explain why. Include 1-minute preparation, a 2-minute model answer and criterion-based commentary.',
+          _ => 'Create 6 abstract Part 3 discussion questions with band-targeted sample answers, examiner commentary and probing follow-up questions.',
+        };
         return '''You are an experienced IELTS examiner and trainer for NIR Academy.
 
 Generate authentic IELTS material.
 TASK TYPE: $_ieltsType
 TARGET BAND: $_band
 TOPIC: $topic
-INCLUDE: ${_ieltsIncludes.isEmpty ? 'Authentic exam instructions and realistic timing' : _ieltsIncludes.join(', ')}, authentic exam instructions, realistic timing and clear task requirements.
+INCLUDE: ${_ieltsIncludes.isEmpty ? 'Exam instructions and realistic timing only' : _ieltsIncludes.join(', ')}
+TASK REQUIREMENTS: $taskSpecific
 
-For Writing Task 1, include a clearly labelled data table when a visual is needed, plus the 20-minute timing and 150-word minimum.
-For Writing Task 2, include the exam wording, 40-minute timing and 250-word minimum.
-For Speaking, provide examiner questions, band-appropriate sample answers and feedback on Fluency & Coherence, Lexical Resource, Grammatical Range & Accuracy and Pronunciation.
-For Reading, use authentic question types and provide evidence-based answers.
-Verify the difficulty and language genuinely match IELTS Band $_band.''';
+Use authentic exam instructions, clear task requirements and realistic timing. Include only the selected optional components. Where model answers are requested, ensure vocabulary, grammar, cohesion and development genuinely match Band $_band. For Speaking, assess Fluency & Coherence, Lexical Resource, Grammatical Range & Accuracy and Pronunciation (written guidance only). For Reading, make every answer verifiable from the passage.
+Before responding, verify the exam format, band calibration, timings, word counts and answer-key accuracy. Use Markdown only.''';
       case _NiraTool.error:
         final writing = _studentText.text.trim();
         if (writing.isEmpty) throw const NiraException('Paste the student writing before generating feedback.');
@@ -904,23 +912,17 @@ RESPONSE STANDARDS:
             ),
         ],
         if (_tool == _NiraTool.ielts) ...[
-          _select<String>(
-            label: 'Include in output',
-            value: _ieltsIncludes.length == 4 ? 'All options' : _ieltsIncludes.join(', '),
-            values: const ['All options', 'Model Answer', 'Band Notes', 'Examiner Tips', 'Assessment Criteria'],
-            title: (v) => v,
-            onChanged: (v) => setState(() {
-              if (v == 'All options') {
-                _ieltsIncludes
-                  ..clear()
-                  ..addAll(['Model Answer', 'Band Notes', 'Examiner Tips', 'Assessment Criteria']);
-              } else if (_ieltsIncludes.contains(v)) {
-                _ieltsIncludes.remove(v);
-              } else {
-                _ieltsIncludes.add(v ?? '');
-              }
-            }),
-          ),
+          const Text('Include in output', style: TextStyle(fontWeight: FontWeight.w600)),
+          Wrap(spacing: 8, runSpacing: 4, children: [
+            for (final item in const ['Model Answer', 'Band Notes', 'Examiner Tips', 'Assessment Criteria'])
+              FilterChip(
+                label: Text(item),
+                selected: _ieltsIncludes.contains(item),
+                onSelected: (selected) => setState(() {
+                  if (selected) { _ieltsIncludes.add(item); } else { _ieltsIncludes.remove(item); }
+                }),
+              ),
+          ]),
           _select<String>(
             label: 'IELTS task',
             value: _ieltsType,
