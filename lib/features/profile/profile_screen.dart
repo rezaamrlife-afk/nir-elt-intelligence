@@ -6,6 +6,7 @@ import '../../core/l10n.dart';
 import '../../core/widgets.dart';
 import '../../data/modes.dart';
 import '../shell/shell_scaffold.dart';
+import 'cloud_account_card.dart';
 
 const _skills = [
   ('Speaking', 'skSpeaking'),
@@ -155,6 +156,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
         child: ListView(
           padding: const EdgeInsets.fromLTRB(16, 8, 16, 32),
           children: [
+            const CloudAccountCard(),
             // ---- header -------------------------------------------------
             Container(
               padding: const EdgeInsets.all(16),
