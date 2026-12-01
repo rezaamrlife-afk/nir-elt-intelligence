@@ -86,7 +86,6 @@ class _NiraScreenState extends State<NiraScreen> {
   bool _loadingWorksheetImages = false;
   List<Map<String, String>> _worksheetImages = [];
 
-  bool _includeAnswerKey = true;
   bool _includeTeacherNotes = true;
   bool _busy = false;
   bool _signingIn = false;
@@ -1048,12 +1047,6 @@ RESPONSE STANDARDS:
             values: const ['Include answer key', 'No answer key', 'Separate page'],
             title: (v) => v,
             onChanged: (v) => setState(() => _worksheetAnswerKey = v ?? _worksheetAnswerKey),
-          ),
-          SwitchListTile(
-            contentPadding: EdgeInsets.zero,
-            title: const Text('Include answer key'),
-            value: _includeAnswerKey,
-            onChanged: (v) => setState(() => _includeAnswerKey = v),
           ),
           SwitchListTile(
             contentPadding: EdgeInsets.zero,
