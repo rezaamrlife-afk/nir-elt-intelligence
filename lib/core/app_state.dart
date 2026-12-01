@@ -60,6 +60,7 @@ class AppState extends ChangeNotifier {
     final p = await SharedPreferences.getInstance();
     final s = AppState._(p);
     s._restore();
+    NironLocalStore.onChanged = s._scheduleCloudSync;
     return s;
   }
 
@@ -113,10 +114,18 @@ class AppState extends ChangeNotifier {
 
   /// Debounced, best-effort cloud sync. Local persistence always happens first.
   void _scheduleCloudSync() {
-    if (_cloudSyncInProgress || NirCloudService.instance.currentUser == null) return;
+    if (NirCloudService.instance.currentUser == null) return;
+    if (_cloudSyncInProgress) {
+      _cloudSyncPending = true;
+      return;
+    }
     _cloudSyncDebounce?.cancel();
     _cloudSyncDebounce = Timer(const Duration(seconds: 2), () async {
-      if (_cloudSyncInProgress || NirCloudService.instance.currentUser == null) return;
+      if (NirCloudService.instance.currentUser == null) return;
+      if (_cloudSyncInProgress) {
+        _cloudSyncPending = true;
+        return;
+      }
       _cloudSyncInProgress = true;
       try {
         final result = await NirCloudService.instance.sync(
@@ -150,6 +159,10 @@ class AppState extends ChangeNotifier {
         // Offline/auth/cloud failures must never interrupt local app use.
       } finally {
         _cloudSyncInProgress = false;
+        if (_cloudSyncPending) {
+          _cloudSyncPending = false;
+          _scheduleCloudSync();
+        }
       }
     });
   }
@@ -307,6 +320,7 @@ class AppState extends ChangeNotifier {
     _p.setString('p_name', profileName);
     _p.setString('p_level', profileLevel);
     _p.setString('p_goal', profileGoal);
+    _scheduleCloudSync();
     notifyListeners();
   }
 
@@ -347,6 +361,7 @@ class AppState extends ChangeNotifier {
     pf = {...pf, ...data};
     _p.setString('role', role);
     _writeMap('pf', pf);
+    _scheduleCloudSync();
     notifyListeners();
   }
 
@@ -354,6 +369,7 @@ class AppState extends ChangeNotifier {
     prefs[key] = value;
     _writeMap('prefs', prefs);
     if (key == 'saveHistory') _saveChats();
+    _scheduleCloudSync();
     notifyListeners();
   }
 
@@ -395,6 +411,7 @@ class AppState extends ChangeNotifier {
   Timer? _syncDebounce;
   Timer? _cloudSyncDebounce;
   bool _cloudSyncInProgress = false;
+  bool _cloudSyncPending = false;
   final Set<bool Function()> _dirtyProbes = {};
 
   /// Starts browser event listeners (no-op outside the web).
