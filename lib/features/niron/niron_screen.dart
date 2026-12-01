@@ -42,6 +42,7 @@ class _NironScreenState extends State<NironScreen> {
   String _clozeMode = 'choose';
   String? _clozeItemId;
   String? _networkSelectedId;
+  final _networkSearch = TextEditingController();
   bool? _clozeCorrect;
   String? _clozeGiven;
 
@@ -98,6 +99,7 @@ class _NironScreenState extends State<NironScreen> {
     _practiceSentence.dispose();
     _grammarAnswer.dispose();
     _clozeAnswer.dispose();
+    _networkSearch.dispose();
     _dictionaryPlusSearch.dispose();
     _backupImport.dispose();
     super.dispose();
@@ -935,12 +937,11 @@ class _NironScreenState extends State<NironScreen> {
                       minLines: 1,
                       maxLines: 4,
                       decoration: const InputDecoration(labelText: 'My learner note', border: OutlineInputBorder()),
-                      onFieldSubmitted: (note) async {
+                      onChanged: (note) async {
                         await _localStore.saveDictionaryEntry(
                           Map<String, dynamic>.from(item['entry'] as Map),
                           note: note,
                         );
-                        if (mounted) setState(() {});
                       },
                     ),
                     Align(alignment: AlignmentDirectional.centerEnd, child: IconButton(
@@ -1788,7 +1789,16 @@ class _NironScreenState extends State<NironScreen> {
               )),
             const Text('Your vocabulary nodes', style: TextStyle(fontWeight: FontWeight.w800)),
             const SizedBox(height: 6),
-            for (final item in items)
+            TextField(
+              controller: _networkSearch,
+              decoration: const InputDecoration(prefixIcon: Icon(Icons.search), labelText: 'Filter vocabulary nodes', border: OutlineInputBorder()),
+              onChanged: (_) => setState(() {}),
+            ),
+            const SizedBox(height: 8),
+            for (final item in items.where((entry) {
+              final q = _networkSearch.text.trim().toLowerCase();
+              return q.isEmpty || (entry['term'] ?? '').toString().toLowerCase().contains(q) || (entry['meaning'] ?? '').toString().toLowerCase().contains(q) || (entry['collocations'] ?? '').toString().toLowerCase().contains(q);
+            }))
               Card(
                 child: ListTile(
                   selected: item['id'].toString() == _networkSelectedId,
