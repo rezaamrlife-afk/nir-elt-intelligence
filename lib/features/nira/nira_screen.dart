@@ -794,6 +794,12 @@ Respond as an experienced TESOL educator. Prioritise practical classroom applica
                   Expanded(child: Text('Generated output', style: Theme.of(context).textTheme.titleLarge)),
                   if (_result.isNotEmpty)
                     IconButton(
+                      tooltip: 'Save to original NIRA Workspace',
+                      onPressed: _savedBusy ? null : _saveCurrentOutput,
+                      icon: const Icon(Icons.bookmark_add_outlined),
+                    ),
+                  if (_result.isNotEmpty)
+                    IconButton(
                       tooltip: 'Clear output',
                       onPressed: () => setState(() => _result = ''),
                       icon: const Icon(Icons.delete_outline_rounded),
@@ -862,7 +868,7 @@ Respond as an experienced TESOL educator. Prioritise practical classroom applica
               value: _tool,
               isExpanded: true,
               decoration: const InputDecoration(labelText: 'Teacher Intelligence tool', border: OutlineInputBorder()),
-              items: _NiraTool.values.where((tool) => tool != _NiraTool.saved && tool != _NiraTool.history).map((tool) => DropdownMenuItem(
+              items: _NiraTool.values.map((tool) => DropdownMenuItem(
                 value: tool,
                 child: Row(children: [Icon(tool.icon, size: 18), const SizedBox(width: 10), Flexible(child: Text(tool.label, overflow: TextOverflow.ellipsis))]),
               )).toList(),
@@ -874,7 +880,11 @@ Respond as an experienced TESOL educator. Prioritise practical classroom applica
               }),
             ),
             const SizedBox(height: 14),
-            if (wide)
+            if (_showSavedWork)
+              _savedPanel(cs)
+            else if (_showHistory)
+              _historyPanel(cs)
+            else if (wide)
               Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
                 Expanded(flex: 5, child: form),
                 const SizedBox(width: 16),
