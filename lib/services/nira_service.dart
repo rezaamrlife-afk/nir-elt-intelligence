@@ -99,7 +99,11 @@ class NiraService {
     final response = await _http.post(
       Uri.parse('$_supabaseUrl/auth/v1/signup'),
       headers: {'apikey': _supabaseAnonKey, 'Content-Type': 'application/json'},
-      body: jsonEncode({'email': email.trim(), 'password': password}),
+      body: jsonEncode({
+        'email': email.trim(),
+        'password': password,
+        'options': {'emailRedirectTo': 'https://nir-academy-ai.vercel.app'},
+      }),
     ).timeout(const Duration(seconds: 20));
     final data = _decode(response);
     if (response.statusCode < 200 || response.statusCode >= 300) {
@@ -124,7 +128,9 @@ class NiraService {
   Future<void> sendPasswordReset(String email) async {
     if (email.trim().isEmpty) throw const NiraException('Enter your NIRA account email first.');
     final response = await _http.post(
-      Uri.parse('$_supabaseUrl/auth/v1/recover'),
+      Uri.parse('$_supabaseUrl/auth/v1/recover').replace(
+        queryParameters: {'redirect_to': 'https://nir-academy-ai.vercel.app'},
+      ),
       headers: {'apikey': _supabaseAnonKey, 'Content-Type': 'application/json'},
       body: jsonEncode({'email': email.trim()}),
     ).timeout(const Duration(seconds: 20));
