@@ -336,7 +336,22 @@ class NironLocalStore {
     return const JsonEncoder.withIndent('  ').convert(payload);
   }
 
-  /// Restores by merging IDs, never clearing existing local collections.
+  DateTime _recordTimestamp(Map<String, dynamic> item) {
+    for (final key in ['updatedAt', 'lastReviewedAt', 'savedAt', 'createdAt', 'ts']) {
+      final value = item[key];
+      if (value is num) {
+        return DateTime.fromMillisecondsSinceEpoch(value.toInt());
+      }
+      if (value is String) {
+        final parsed = DateTime.tryParse(value);
+        if (parsed != null) return parsed;
+      }
+    }
+    return DateTime.fromMillisecondsSinceEpoch(0);
+  }
+
+  /// Restores additively by stable ID. Existing records are never deleted;
+  /// a newer incoming cloud version updates the matching local record.
   Future<int> importBackup(String raw) async {
     final decoded = jsonDecode(raw);
     if (decoded is! Map ||
@@ -360,14 +375,27 @@ class NironLocalStore {
       final incoming = collections[entry.key];
       if (incoming is! List) continue;
       final current = await _readList(entry.value);
-      final ids = current.map((item) => item['id'].toString()).toSet();
+      final indexById = <String, int>{
+        for (var i = 0; i < current.length; i++)
+          if ((current[i]['id'] ?? '').toString().isNotEmpty)
+            current[i]['id'].toString(): i,
+      };
       for (final rawItem in incoming.whereType<Map>()) {
         final item = Map<String, dynamic>.from(rawItem);
         final id = item['id']?.toString();
-        if (id == null || id.isEmpty || ids.contains(id)) continue;
-        current.add(item);
-        ids.add(id);
-        imported++;
+        if (id == null || id.isEmpty) continue;
+        final existingIndex = indexById[id];
+        if (existingIndex == null) {
+          indexById[id] = current.length;
+          current.add(item);
+          imported++;
+          continue;
+        }
+        final existing = current[existingIndex];
+        if (_recordTimestamp(item).isAfter(_recordTimestamp(existing))) {
+          current[existingIndex] = item;
+          imported++;
+        }
       }
       await _writeList(entry.value, current);
     }
