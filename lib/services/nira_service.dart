@@ -62,9 +62,14 @@ class NiraService {
     _plan = 'free';
   }
 
-  Future<String> generate(String prompt) async {
+  Future<String> generate(String prompt) => generateMessages([
+        {'role': 'user', 'content': prompt},
+      ]);
+
+  Future<String> generateMessages(List<Map<String, String>> messages) async {
     final token = _accessToken;
     if (token == null) throw const NiraException('Sign in to NIRA first.');
+    if (messages.isEmpty) throw const NiraException('Enter a prompt first.');
 
     final response = await _http
         .post(
@@ -76,9 +81,7 @@ class NiraService {
           body: jsonEncode({
             'model': 'claude-sonnet-4-20250514',
             'max_tokens': 2500,
-            'messages': [
-              {'role': 'user', 'content': prompt}
-            ],
+            'messages': messages,
           }),
         )
         .timeout(const Duration(seconds: 35));
@@ -89,7 +92,7 @@ class NiraService {
       throw const NiraException('Your NIRA session expired. Please sign in again.');
     }
     if (response.statusCode < 200 || response.statusCode >= 300) {
-      throw NiraException(_errorMessage(data, 'NIRA generation failed (' + response.statusCode.toString() + ').'));
+      throw NiraException(_errorMessage(data, 'NIRA generation failed (${response.statusCode}).'));
     }
 
     final blocks = data['content'];
@@ -103,7 +106,6 @@ class NiraService {
     }
     throw const NiraException('NIRA returned an empty response.');
   }
-
 
 
   Future<int> loadTodayUsage() async {
