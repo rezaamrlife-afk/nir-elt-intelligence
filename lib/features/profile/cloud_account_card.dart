@@ -31,7 +31,8 @@ class _CloudAccountCardState extends State<CloudAccountCard> {
     setState(() { _busy = true; _message = null; });
     try {
       await action();
-      if (mounted) setState(() => _message = 'Connected to NIR Intelligence cloud.');
+      // Successful actions such as sync set their own specific result message.
+      // Do not overwrite that result with a generic connection status.
     } catch (error) {
       if (mounted) setState(() => _message = error.toString());
     } finally {
