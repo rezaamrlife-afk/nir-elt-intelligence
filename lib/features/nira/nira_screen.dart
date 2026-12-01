@@ -9,9 +9,7 @@ enum _NiraTool {
   ielts('IELTS Generator', Icons.edit_note_rounded),
   error('Error Correction', Icons.fact_check_rounded),
   worksheet('Worksheet Builder', Icons.description_rounded),
-  assistant('Pedagogical AI Assistant', Icons.psychology_alt_rounded),
-  saved('Saved Work', Icons.bookmarks_outlined),
-  history('Activity History', Icons.history_rounded);
+  assistant('Pedagogical AI Assistant', Icons.psychology_alt_rounded);
 
   const _NiraTool(this.label, this.icon);
   final String label;
@@ -48,6 +46,8 @@ class _NiraScreenState extends State<NiraScreen> {
   String? _error;
   String _result = '';
   bool _savedBusy = false;
+  bool _showSavedWork = false;
+  bool _showHistory = false;
   List<Map<String, dynamic>> _savedItems = [];
   List<Map<String, dynamic>> _historyItems = [];
 
@@ -630,7 +630,7 @@ Respond as an experienced TESOL educator. Prioritise practical classroom applica
             Wrap(spacing: 8, runSpacing: 8, children: [
               OutlinedButton.icon(
                 onPressed: _savedBusy ? null : () {
-                  setState(() => _tool = _NiraTool.saved);
+                  setState(() { _showSavedWork = true; _showHistory = false; });
                   _loadSaved();
                 },
                 icon: const Icon(Icons.bookmarks_outlined),
@@ -638,7 +638,7 @@ Respond as an experienced TESOL educator. Prioritise practical classroom applica
               ),
               OutlinedButton.icon(
                 onPressed: _savedBusy ? null : () {
-                  setState(() => _tool = _NiraTool.history);
+                  setState(() { _showHistory = true; _showSavedWork = false; });
                   _loadHistory();
                 },
                 icon: const Icon(Icons.history_rounded),
@@ -656,6 +656,8 @@ Respond as an experienced TESOL educator. Prioritise practical classroom applica
               )).toList(),
               onChanged: _busy ? null : (value) => setState(() {
                 _tool = value ?? _tool;
+                _showSavedWork = false;
+                _showHistory = false;
                 _error = null;
               }),
             ),
