@@ -55,7 +55,7 @@ void main() {
       expect(advice, contains('Review 1 due word'));
       expect(advice, contains('resilient'));
       expect(advice, contains('No category currently meets the minimum'));
-      expect(advice, contains('self'));
+      expect(advice, isNot(contains('Sentence production:')));
     });
 
     test('asks for evidence when the learner has no saved learning records', () {
