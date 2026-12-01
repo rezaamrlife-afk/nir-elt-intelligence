@@ -32,7 +32,7 @@ class _NironScreenState extends State<NironScreen> {
   String _backupExport = '';
   String? _practiceFeedback;
   String? _contextAiFeedback;
-  String? _grammarExplanation;
+  Map<String, dynamic>? _grammarExplanation;
   String? _coachAiAdvice;
   bool? _productionSelfRating;
   int _grammarIndex = 0;
@@ -1191,19 +1191,21 @@ class _NironScreenState extends State<NironScreen> {
       .trim();
 
   Future<void> _explainGrammarWithAi(Map<String, dynamic> question) async {
-    final language = _motherLanguage == 'fa' ? 'Persian (Farsi)' :
-        _motherLanguage == 'tr' ? 'Turkish' : 'English';
     await _run(() async {
-      final explanation = await _api.chat(
-        systemPrompt: 'You are NIRON Grammar Intelligence. Explain English grammar accurately for a learner at CEFR $_cefr and IELTS target $_ielts. Respond in $language. Keep the explanation pedagogical and concise. Include the rule, why the answer works, one additional natural example, and one common error. Do not invent learner performance.',
-        userPrompt: 'Grammar category: ${question['category']}\nLevel: ${question['level']}\nSource sentence: ${question['source']}\nTarget transformation: ${question['a']} ____ ${question['b']}\nAccepted answer: ${(question['answers'] as List).join(' / ')}\nRule in current bank: ${question['rule']}',
+      final result = await _api.analyze(
+        topic: '${question['category']}: ${question['rule']} Example: ${question['source']} Target: ${question['a']} ____ ${question['b']}. Accepted answer: ${(question['answers'] as List).join(' / ')}.',
+        cefrLevel: _cefr,
+        ieltsBand: _ielts,
+        type: 'grammar',
+        motherLanguage: _motherLanguage,
       );
+      final output = Map<String, dynamic>.from(result['output'] as Map);
       await _localStore.addHistory(
         type: 'AI Grammar Explanation',
         title: question['category']?.toString() ?? 'Grammar',
-        data: {'explanation': explanation, 'level': question['level'], 'language': language},
+        data: output,
       );
-      if (mounted) setState(() => _grammarExplanation = explanation);
+      if (mounted) setState(() => _grammarExplanation = output);
     });
   }
 
@@ -1360,10 +1362,7 @@ class _NironScreenState extends State<NironScreen> {
               _motherLanguage == 'tr' ? 'Dilbilgisi açıklamasını Türkçe göster' : 'Explain this grammar with AI'),
           ),
           if (_grammarExplanation != null)
-            Card(child: Padding(
-              padding: const EdgeInsets.all(14),
-              child: SelectableText(_grammarExplanation!),
-            )),
+            _renderMap(context, _grammarExplanation!, title: 'AI Grammar Explanation'),
           const Text('Saved grammar analyses', style: TextStyle(fontWeight: FontWeight.w800)),
           if (snapshot.connectionState == ConnectionState.waiting)
             const Center(child: CircularProgressIndicator())
