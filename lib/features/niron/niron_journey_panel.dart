@@ -167,90 +167,59 @@ class NironJourneyPanel extends StatelessWidget {
             ),
           ),
         ),
-        for (var i = 0; i < _chapters.length; i++)
-          Card(
-            margin: const EdgeInsets.only(top: 12),
+        Card(
+          clipBehavior: Clip.antiAlias,
+          child: InkWell(
+            onTap: () => Navigator.of(context).push(
+              MaterialPageRoute<void>(
+                builder: (_) => NironAboutPage(
+                  onOpenCore: onOpenCore,
+                  onOpenVocabulary: onOpenVocabulary,
+                  onOpenGrammar: onOpenGrammar,
+                ),
+              ),
+            ),
             child: Padding(
               padding: const EdgeInsets.all(18),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
+              child: Row(
                 children: [
-                  Row(
-                    children: [
-                      CircleAvatar(
-                        radius: 17,
-                        backgroundColor: colors.primaryContainer,
-                        foregroundColor: colors.onPrimaryContainer,
-                        child: Text(
-                          '0${i + 1}',
-                          style: const TextStyle(fontWeight: FontWeight.w800),
-                        ),
-                      ),
-                      const SizedBox(width: 12),
-                      Expanded(
-                        child: Text(
-                          _chapters[i].title,
-                          style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                                fontWeight: FontWeight.w800,
-                              ),
-                        ),
-                      ),
-                    ],
+                  Container(
+                    width: 46,
+                    height: 46,
+                    decoration: BoxDecoration(
+                      color: colors.primaryContainer,
+                      borderRadius: BorderRadius.circular(14),
+                    ),
+                    child: Icon(Icons.auto_awesome_outlined, color: colors.onPrimaryContainer),
                   ),
-                  const SizedBox(height: 12),
-                  Text(_chapters[i].text),
-                  const SizedBox(height: 10),
-                  if (i == 2)
-                    Wrap(
-                      spacing: 7,
-                      runSpacing: 7,
+                  const SizedBox(width: 14),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        for (var j = 0; j < _chapters[i].points.length; j++)
-                          Chip(
-                            avatar: CircleAvatar(
-                              backgroundColor: colors.primaryContainer,
-                              child: Text('${j + 1}'),
-                            ),
-                            label: Text(_chapters[i].points[j]),
-                          ),
-                      ],
-                    )
-                  else
-                    for (final point in _chapters[i].points)
-                      Padding(
-                        padding: const EdgeInsets.only(bottom: 7),
-                        child: Row(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Icon(Icons.check_circle_outline, size: 18, color: colors.primary),
-                            const SizedBox(width: 9),
-                            Expanded(child: Text(point)),
-                          ],
+                        Text(
+                          'What is NIRON?',
+                          style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w800),
                         ),
-                      ),
-                  if (i == 3) ...[
-                    const SizedBox(height: 8),
-                    Wrap(
-                      spacing: 8,
-                      runSpacing: 8,
-                      children: [
-                        OutlinedButton.icon(
-                          onPressed: onOpenVocabulary,
-                          icon: const Icon(Icons.menu_book_outlined),
-                          label: const Text('Open Vocabulary Hub'),
+                        const SizedBox(height: 4),
+                        Text(
+                          'Discover the intelligence model, CEFR alignment, and precision-learning approach.',
+                          style: Theme.of(context).textTheme.bodySmall?.copyWith(color: colors.onSurfaceVariant),
                         ),
-                        OutlinedButton.icon(
-                          onPressed: onOpenGrammar,
-                          icon: const Icon(Icons.rule_outlined),
-                          label: const Text('Open Grammar Lab'),
+                        const SizedBox(height: 8),
+                        Text(
+                          'Read More About NIRON',
+                          style: TextStyle(color: colors.primary, fontWeight: FontWeight.w800),
                         ),
                       ],
                     ),
-                  ],
+                  ),
+                  Icon(Icons.arrow_forward_ios_rounded, size: 16, color: colors.primary),
                 ],
               ),
             ),
           ),
+        ),
         const SizedBox(height: 14),
         FilledButton.icon(
           onPressed: onOpenCore,
@@ -258,6 +227,221 @@ class NironJourneyPanel extends StatelessWidget {
           label: const Text('Begin with Core Analysis'),
         ),
       ],
+    );
+  }
+}
+
+
+class NironAboutPage extends StatelessWidget {
+  const NironAboutPage({
+    super.key,
+    required this.onOpenCore,
+    required this.onOpenVocabulary,
+    required this.onOpenGrammar,
+  });
+
+  final VoidCallback onOpenCore;
+  final VoidCallback onOpenVocabulary;
+  final VoidCallback onOpenGrammar;
+
+  static const _icons = <IconData>[
+    Icons.psychology_outlined,
+    Icons.account_tree_outlined,
+    Icons.layers_outlined,
+    Icons.widgets_outlined,
+    Icons.track_changes_outlined,
+  ];
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final colors = theme.colorScheme;
+
+    return Scaffold(
+      appBar: AppBar(
+        title: const Text('About NIRON'),
+      ),
+      body: Center(
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 900),
+          child: ListView(
+            padding: const EdgeInsets.fromLTRB(16, 12, 16, 32),
+            children: [
+              Card(
+                clipBehavior: Clip.antiAlias,
+                child: Container(
+                  decoration: BoxDecoration(
+                    gradient: LinearGradient(
+                      begin: Alignment.topLeft,
+                      end: Alignment.bottomRight,
+                      colors: [colors.primaryContainer, colors.surfaceContainerHighest],
+                    ),
+                  ),
+                  padding: const EdgeInsets.all(24),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        'NIRON · LANGUAGE INTELLIGENCE',
+                        style: theme.textTheme.labelLarge?.copyWith(
+                          color: colors.primary,
+                          fontWeight: FontWeight.w800,
+                          letterSpacing: 1.1,
+                        ),
+                      ),
+                      const SizedBox(height: 12),
+                      Text(
+                        'Understand your English. Improve with precision.',
+                        style: theme.textTheme.headlineSmall?.copyWith(fontWeight: FontWeight.w800),
+                      ),
+                      const SizedBox(height: 10),
+                      Text(
+                        'NIRON is a specialized language intelligence system—not a tutor or a course. It helps identify what to improve through CEFR-aligned vocabulary and grammar analysis, IELTS mapping, and focused learning pathways.',
+                        style: theme.textTheme.bodyLarge?.copyWith(height: 1.55),
+                      ),
+                      const SizedBox(height: 18),
+                      Wrap(
+                        spacing: 8,
+                        runSpacing: 8,
+                        children: const [
+                          _NironInfoPill(label: 'CEFR · A1–C2'),
+                          _NironInfoPill(label: 'IELTS · 5–9'),
+                          _NironInfoPill(label: 'Vocabulary + Grammar'),
+                        ],
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+              const SizedBox(height: 18),
+              for (var i = 0; i < NironJourneyPanel._chapters.length; i++)
+                Card(
+                  margin: const EdgeInsets.only(bottom: 12),
+                  child: Padding(
+                    padding: const EdgeInsets.all(20),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Row(
+                          children: [
+                            Container(
+                              width: 42,
+                              height: 42,
+                              decoration: BoxDecoration(
+                                color: colors.primaryContainer,
+                                borderRadius: BorderRadius.circular(13),
+                              ),
+                              child: Icon(_icons[i], color: colors.onPrimaryContainer),
+                            ),
+                            const SizedBox(width: 12),
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text('0${i + 1} · NIRON FRAMEWORK', style: theme.textTheme.labelSmall?.copyWith(color: colors.primary, fontWeight: FontWeight.w800, letterSpacing: .8)),
+                                  const SizedBox(height: 3),
+                                  Text(NironJourneyPanel._chapters[i].title, style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w800)),
+                                ],
+                              ),
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: 14),
+                        Text(NironJourneyPanel._chapters[i].text, style: theme.textTheme.bodyMedium?.copyWith(height: 1.55)),
+                        const SizedBox(height: 12),
+                        if (i == 2)
+                          Wrap(
+                            spacing: 8,
+                            runSpacing: 8,
+                            children: [
+                              for (var j = 0; j < NironJourneyPanel._chapters[i].points.length; j++)
+                                Chip(
+                                  avatar: CircleAvatar(
+                                    backgroundColor: colors.primaryContainer,
+                                    child: Text('${j + 1}', style: TextStyle(color: colors.onPrimaryContainer, fontSize: 12)),
+                                  ),
+                                  label: Text(NironJourneyPanel._chapters[i].points[j]),
+                                ),
+                            ],
+                          )
+                        else
+                          for (final point in NironJourneyPanel._chapters[i].points)
+                            Padding(
+                              padding: const EdgeInsets.only(bottom: 9),
+                              child: Row(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Icon(Icons.check_circle_outline, size: 18, color: colors.primary),
+                                  const SizedBox(width: 10),
+                                  Expanded(child: Text(point, style: theme.textTheme.bodyMedium?.copyWith(height: 1.4))),
+                                ],
+                              ),
+                            ),
+                        if (i == 3) ...[
+                          const SizedBox(height: 8),
+                          Wrap(
+                            spacing: 8,
+                            runSpacing: 8,
+                            children: [
+                              OutlinedButton.icon(
+                                onPressed: () {
+                                  Navigator.of(context).pop();
+                                  onOpenVocabulary();
+                                },
+                                icon: const Icon(Icons.menu_book_outlined),
+                                label: const Text('Open Vocabulary Hub'),
+                              ),
+                              OutlinedButton.icon(
+                                onPressed: () {
+                                  Navigator.of(context).pop();
+                                  onOpenGrammar();
+                                },
+                                icon: const Icon(Icons.rule_outlined),
+                                label: const Text('Open Grammar Lab'),
+                              ),
+                            ],
+                          ),
+                        ],
+                      ],
+                    ),
+                  ),
+                ),
+              const SizedBox(height: 6),
+              FilledButton.icon(
+                onPressed: () {
+                  Navigator.of(context).pop();
+                  onOpenCore();
+                },
+                icon: const Icon(Icons.psychology_outlined),
+                label: const Text('Begin with Core Analysis'),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _NironInfoPill extends StatelessWidget {
+  const _NironInfoPill({required this.label});
+
+  final String label;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 7),
+      decoration: BoxDecoration(
+        color: colors.surface.withOpacity(.72),
+        borderRadius: BorderRadius.circular(30),
+        border: Border.all(color: colors.outlineVariant),
+      ),
+      child: Text(
+        label,
+        style: Theme.of(context).textTheme.labelMedium?.copyWith(fontWeight: FontWeight.w700),
+      ),
     );
   }
 }
