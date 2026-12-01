@@ -736,8 +736,22 @@ class _NironScreenState extends State<NironScreen> {
         final dueItems = items.where((item) {
           final due = DateTime.tryParse((item['dueAt'] ?? '').toString());
           return due == null || !due.isAfter(now);
-        }).toList();
+        }).toList()
+          ..sort((a, b) {
+            final aDue = DateTime.tryParse((a['dueAt'] ?? '').toString()) ?? DateTime.fromMillisecondsSinceEpoch(0);
+            final bDue = DateTime.tryParse((b['dueAt'] ?? '').toString()) ?? DateTime.fromMillisecondsSinceEpoch(0);
+            return aDue.compareTo(bDue);
+          });
         final mastered = items.where((item) => ((item['stage'] as num?)?.toInt() ?? 0) >= 4).length;
+        final learning = items.where((item) {
+          final stage = (item['stage'] as num?)?.toInt() ?? 0;
+          return stage > 0 && stage < 4;
+        }).length;
+        final newWords = items.length - mastered - learning;
+        final totalReviews = items.fold<int>(
+          0,
+          (total, item) => total + ((item['reviews'] as num?)?.toInt() ?? 0),
+        );
         return Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
@@ -757,7 +771,10 @@ class _NironScreenState extends State<NironScreen> {
                       children: [
                         Chip(label: Text('Saved: ${items.length}')),
                         Chip(label: Text('Due now: ${dueItems.length}')),
+                        Chip(label: Text('New: $newWords')),
+                        Chip(label: Text('Learning: $learning')),
                         Chip(label: Text('Mastered: $mastered')),
+                        Chip(label: Text('Reviews: $totalReviews')),
                       ],
                     ),
                     const SizedBox(height: 8),
@@ -781,6 +798,11 @@ class _NironScreenState extends State<NironScreen> {
               )
             else ...[
               Text('Review queue · ${dueItems.length} due', style: const TextStyle(fontWeight: FontWeight.w700)),
+              const SizedBox(height: 4),
+              const Text(
+                'Reviews are ordered by due time, with the oldest due item first. Choose Again, Hard, Good or Easy after revealing the answer.',
+                style: TextStyle(fontSize: 12),
+              ),
               const SizedBox(height: 8),
               for (final item in dueItems)
                 Card(
@@ -861,7 +883,15 @@ class _NironScreenState extends State<NironScreen> {
               for (final item in items.where((entry) => !dueItems.contains(entry)))
                 ListTile(
                   title: Text(item['term']?.toString() ?? ''),
-                  subtitle: Text('Stage ${item['stage'] ?? 0} · Reviews ${item['reviews'] ?? 0}'),
+                  subtitle: Text(() {
+                    final due = DateTime.tryParse((item['dueAt'] ?? '').toString())?.toLocal();
+                    final dueLabel = due == null
+                        ? 'Review due now'
+                        : due.isAfter(now)
+                            ? 'Next review: ${due.toString().split('.').first}'
+                            : 'Review due now';
+                    return 'Stage ${item['stage'] ?? 0} · Reviews ${item['reviews'] ?? 0} · $dueLabel';
+                  }()),
                   trailing: IconButton(
                     tooltip: 'Remove',
                     icon: const Icon(Icons.delete_outline),
