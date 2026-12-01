@@ -530,8 +530,12 @@ Respond as an experienced TESOL educator. Prioritise practical classroom applica
     setState(() => _savedBusy = true);
     try {
       final topic = _topic.text.trim();
+      final sourceContent = _tool == _NiraTool.assistant
+          ? _assistantHistory.where((message) => message['role'] == 'user').map((message) => message['content'] ?? '').join('\n\n')
+          : _buildPrompt();
       await NiraService.instance.saveOutput(
         title: topic.isEmpty ? _tool.label : topic,
+        content: sourceContent,
         output: _result,
         tool: _tool.label,
       );
