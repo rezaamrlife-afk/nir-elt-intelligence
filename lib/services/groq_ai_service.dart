@@ -9,16 +9,19 @@ import 'niron_api_service.dart';
 /// Calls the NIR Intelligence chat route on the Cloudflare Worker.
 /// Provider credentials remain server-side in the Worker secret.
 class GroqAiService implements AiService {
-  GroqAiService({http.Client? client}) : _client = client ?? http.Client();
+  GroqAiService({http.Client? client, String? baseUrl})
+      : _client = client ?? http.Client(),
+        _baseUrl = baseUrl;
 
   final http.Client _client;
+  final String? _baseUrl;
 
   @override
   bool get isLive => true;
 
   @override
   Future<AiReply> send(AiRequest request) async {
-    final baseUrl = NironApiService.baseUrl;
+    final baseUrl = _baseUrl ?? NironApiService.baseUrl;
     if (baseUrl.isEmpty) {
       throw const AiServiceException(
         'The AI endpoint is not configured. Set NIRON_API_BASE_URL at build time.',
@@ -50,16 +53,23 @@ class GroqAiService implements AiService {
     }
 
     final uri = Uri.parse('${baseUrl.replaceFirst(RegExp(r'/+$'), '')}/api/chat');
-    final response = await _client
-        .post(
-          uri,
-          headers: const {
-            'Content-Type': 'application/json',
-            'Accept': 'application/json',
-          },
-          body: jsonEncode({'messages': messages}),
-        )
-        .timeout(const Duration(seconds: 60));
+    http.Response response;
+    try {
+      response = await _client
+          .post(
+            uri,
+            headers: const {
+              'Content-Type': 'application/json',
+              'Accept': 'application/json',
+            },
+            body: jsonEncode({'messages': messages}),
+          )
+          .timeout(const Duration(seconds: 60));
+    } on Exception {
+      throw AiServiceException(
+        'Could not connect to the AI service. Check your connection and try again.',
+      );
+    }
 
     Map<String, dynamic> data;
     try {
@@ -114,7 +124,7 @@ class GroqAiService implements AiService {
       'Response detail: $depth.',
       'Respond in $outputLanguage unless the user explicitly requests another language.',
       'Be accurate, transparent about uncertainty, and never invent sources, scores, or learner data.',
-    ].join('\\n');
+    ].join('\n');
   }
 }
 
