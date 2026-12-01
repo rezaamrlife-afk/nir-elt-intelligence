@@ -13,7 +13,8 @@ enum _NiraTool {
   reflection('Lesson Reflection', Icons.self_improvement_rounded),
   errors('Error Patterns', Icons.account_tree_outlined),
   cpd('Micro-CPD', Icons.school_outlined),
-  auditor('Pedagogical Quality Auditor', Icons.verified_outlined);
+  auditor('Pedagogical Quality Auditor', Icons.verified_outlined),
+  library('Prompt Library', Icons.library_books_outlined);
 
   const _NiraTool(this.label, this.icon);
   final String label;
@@ -50,6 +51,7 @@ class _NiraScreenState extends State<NiraScreen> {
   String _teacherExperience = '0–2 years';
   String _teacherContext = 'General ELT';
   String _auditType = 'Lesson Plan';
+  String _libraryTitle = 'B2 Discussion Questions – Environment';
   bool _includeAnswerKey = true;
   bool _includeTeacherNotes = true;
   bool _busy = false;
@@ -100,6 +102,19 @@ class _NiraScreenState extends State<NiraScreen> {
     }
   }
 
+  static const Map<String, String> _libraryPrompts = {
+    'IELTS Task 2 – Opinion Essay': 'Act as a certified IELTS examiner. Generate a Task 2 opinion essay prompt for B2 learners on the topic of technology in education. Include clear instructions, a model structure guide, and band descriptor hints.',
+    'B2 Discussion Questions – Environment': 'You are an experienced EFL speaking coach. Generate 8 thought-provoking discussion questions for B2 learners on environmental issues. Include follow-up prompts and vocabulary support.',
+    'A2 Family Vocabulary – 60 min': 'Act as a TESOL-certified teacher. Create a detailed 60-minute A2 lesson plan on family vocabulary using PPP. Include warm-up, presentation, practice, production, and homework.',
+    'Academic Reading Passage – Band 6–7': 'Generate an IELTS-style academic reading passage on renewable energy for Band 6–7. Include True/False/Not Given questions, matching headings task, and a full answer key.',
+    'Role-Play: At the Doctor – B1': 'Create a communicative role-play activity for B1 learners visiting the doctor. Include cue cards for patient and doctor, a useful language box, and debrief questions.',
+    'Past Simple Grammar – A2': 'Design a grammar worksheet for A2 learners on past simple tense. Include gap-fill, error correction task, and a short writing exercise with answer key.',
+    'Academic Word List – B2 Technology': 'Generate a B2 academic vocabulary set on technology: 15 words with definitions, collocations, example sentences in context, and a gap-fill consolidation exercise.',
+    'Debate Cards – C1 Society': 'Create 10 debate prompt cards for C1 learners on contemporary social issues. Include argument starters, useful discourse markers, and a structured debate procedure.',
+    'Narrative Writing Task – B1': 'Generate a B1 narrative writing task about a memorable travel experience. Include a model answer, error-coded student version, and a teacher correction guide.',
+    'B2 Conditionals Lesson – 90 min': 'Create a 90-minute B2 lesson plan on second and third conditionals using a task-based learning approach. Include authentic materials, group tasks, and a freer speaking production stage.',
+  };
+
   String _levelGuidance(String level) => switch (level) {
         'A1' => 'Use familiar everyday expressions, short controlled tasks, visual support and simple phrases.',
         'A2' => 'Use routine communication, structured pair work, guided dialogues and simple sentences.',
@@ -112,6 +127,8 @@ class _NiraScreenState extends State<NiraScreen> {
   String _buildPrompt() {
     final topic = _topic.text.trim().isEmpty ? 'General English' : _topic.text.trim();
     switch (_tool) {
+      case _NiraTool.library:
+        return _libraryPrompts[_libraryTitle]!;
       case _NiraTool.prompt:
         return '''You are an expert AI prompt engineer for NIR Academy, an AI-powered ELT platform.
 
@@ -422,6 +439,7 @@ Respond as an experienced TESOL educator. Prioritise practical classroom applica
             _NiraTool.errors => 'error_patterns',
             _NiraTool.cpd => 'micro_cpd',
             _NiraTool.auditor => 'quality_audit',
+            _NiraTool.library => 'prompt_library',
           },
           success: succeeded,
           durationMs: timer.elapsedMilliseconds,
@@ -479,7 +497,18 @@ Respond as an experienced TESOL educator. Prioritise practical classroom applica
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        if (_tool != _NiraTool.assistant) _field('Topic', _topic, hint: 'Enter the lesson or task topic'),
+        if (_tool == _NiraTool.library) ...[
+          _select<String>(
+            label: 'Curated ELT prompt',
+            value: _libraryTitle,
+            values: _libraryPrompts.keys.toList(),
+            title: (v) => v,
+            onChanged: (v) => setState(() => _libraryTitle = v ?? _libraryTitle),
+          ),
+          const Text('Select a ready-to-use prompt from the original NIRA prompt bank. NIRA will generate the requested teaching material using this prompt.'),
+          const SizedBox(height: 12),
+        ],
+        if (_tool != _NiraTool.assistant && _tool != _NiraTool.library) _field('Topic', _topic, hint: 'Enter the lesson or task topic'),
         if (_tool == _NiraTool.lesson || _tool == _NiraTool.worksheet) ...[
           _select<String>(
             label: 'Skill focus',
