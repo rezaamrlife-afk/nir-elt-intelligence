@@ -110,6 +110,9 @@ class _CloudAccountCardState extends State<CloudAccountCard> {
                 } else {
                   await NirCloudService.instance.signIn(_email.text, _password.text);
                 }
+                if (NirCloudService.instance.currentUser != null) {
+                  await _sync();
+                }
               }),
               child: Text(_busy ? 'Please wait…' : (_create ? 'Create account' : 'Sign in')),
             )),
