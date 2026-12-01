@@ -5,6 +5,16 @@ import 'package:shared_preferences/shared_preferences.dart';
 /// Private NIR Intelligence storage. It deliberately uses a new key and never
 /// reads or writes NIRON's browser localStorage or Supabase tables.
 class NironLocalStore {
+  /// AppState installs this callback so every local learning-data write can
+  /// schedule a debounced cloud sync without coupling this store to Supabase.
+  static void Function()? onChanged;
+
+  bool _suppressChangeNotifications = false;
+
+  void _notifyChanged() {
+    if (!_suppressChangeNotifications) onChanged?.call();
+  }
+
   static const String _storageKey = 'nir_intelligence_niron_learning_v1';
 
   Future<List<Map<String, dynamic>>> getItems() async {
@@ -23,10 +33,8 @@ class NironLocalStore {
     }
   }
 
-  Future<void> _save(List<Map<String, dynamic>> items) async {
-    final prefs = await SharedPreferences.getInstance();
-    await prefs.setString(_storageKey, jsonEncode(items));
-  }
+  Future<void> _save(List<Map<String, dynamic>> items) =>
+      _writeList(_storageKey, items);
 
   Future<void> addVocabulary(Map<String, dynamic> word, {String cefr = 'B1'}) async {
     final term = (word['word'] ?? '').toString().trim();
@@ -172,7 +180,6 @@ class NironLocalStore {
   }) async {
     final cleanTitle = title.trim();
     if (cleanTitle.isEmpty) return;
-    final prefs = await SharedPreferences.getInstance();
     final notes = await getGrammarNotes();
     final now = DateTime.now();
     notes.removeWhere((note) => (note['title'] ?? '').toString().toLowerCase() == cleanTitle.toLowerCase());
@@ -182,14 +189,13 @@ class NironLocalStore {
       'analysis': analysis,
       'createdAt': now.toIso8601String(),
     });
-    await prefs.setString(_grammarKey, jsonEncode(notes));
+    await _writeList(_grammarKey, notes);
   }
 
   Future<void> removeGrammarNote(String id) async {
-    final prefs = await SharedPreferences.getInstance();
     final notes = await getGrammarNotes();
     notes.removeWhere((note) => note['id'] == id);
-    await prefs.setString(_grammarKey, jsonEncode(notes));
+    await _writeList(_grammarKey, notes);
   }
 
   static const String _historyKey = 'nir_intelligence_history_v1';
@@ -213,6 +219,7 @@ class NironLocalStore {
   Future<void> _writeList(String key, List<Map<String, dynamic>> items) async {
     final prefs = await SharedPreferences.getInstance();
     await prefs.setString(key, jsonEncode(items));
+    _notifyChanged();
   }
 
   Future<void> addHistory({
@@ -352,7 +359,7 @@ class NironLocalStore {
 
   /// Restores additively by stable ID. Existing records are never deleted;
   /// a newer incoming cloud version updates the matching local record.
-  Future<int> importBackup(String raw) async {
+  Future<int> importBackup(String raw, {bool notifyCloud = true}) async {
     final decoded = jsonDecode(raw);
     if (decoded is! Map ||
         decoded['kind'] != 'nir-intelligence-local-backup' ||
@@ -371,34 +378,41 @@ class NironLocalStore {
       'practiceLog': _practiceLogKey,
     };
     var imported = 0;
-    for (final entry in targets.entries) {
-      final incoming = collections[entry.key];
-      if (incoming is! List) continue;
-      final current = await _readList(entry.value);
-      final indexById = <String, int>{
-        for (var i = 0; i < current.length; i++)
-          if ((current[i]['id'] ?? '').toString().isNotEmpty)
-            current[i]['id'].toString(): i,
-      };
-      for (final rawItem in incoming.whereType<Map>()) {
-        final item = Map<String, dynamic>.from(rawItem);
-        final id = item['id']?.toString();
-        if (id == null || id.isEmpty) continue;
-        final existingIndex = indexById[id];
-        if (existingIndex == null) {
-          indexById[id] = current.length;
-          current.add(item);
-          imported++;
-          continue;
+    final previousSuppression = _suppressChangeNotifications;
+    _suppressChangeNotifications = true;
+    try {
+      for (final entry in targets.entries) {
+        final incoming = collections[entry.key];
+        if (incoming is! List) continue;
+        final current = await _readList(entry.value);
+        final indexById = <String, int>{
+          for (var i = 0; i < current.length; i++)
+            if ((current[i]['id'] ?? '').toString().isNotEmpty)
+              current[i]['id'].toString(): i,
+        };
+        for (final rawItem in incoming.whereType<Map>()) {
+          final item = Map<String, dynamic>.from(rawItem);
+          final id = item['id']?.toString();
+          if (id == null || id.isEmpty) continue;
+          final existingIndex = indexById[id];
+          if (existingIndex == null) {
+            indexById[id] = current.length;
+            current.add(item);
+            imported++;
+            continue;
+          }
+          final existing = current[existingIndex];
+          if (_recordTimestamp(item).isAfter(_recordTimestamp(existing))) {
+            current[existingIndex] = item;
+            imported++;
+          }
         }
-        final existing = current[existingIndex];
-        if (_recordTimestamp(item).isAfter(_recordTimestamp(existing))) {
-          current[existingIndex] = item;
-          imported++;
-        }
+        await _writeList(entry.value, current);
       }
-      await _writeList(entry.value, current);
+    } finally {
+      _suppressChangeNotifications = previousSuppression;
     }
+    if (notifyCloud && imported > 0) _notifyChanged();
     return imported;
   }
 
