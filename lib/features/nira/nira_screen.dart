@@ -30,7 +30,7 @@ class _NiraScreenState extends State<NiraScreen> {
   final _studentText = TextEditingController();
   final _assistantText = TextEditingController();
   final _unit = TextEditingController();
-  final _exerciseTypesController.textController = TextEditingController(text: 'Gap-fill, Multiple Choice');
+  final _exerciseTypesController = TextEditingController(text: 'Gap-fill, Multiple Choice');
 
   _NiraTool _tool = _NiraTool.prompt;
   String _level = 'B1';
