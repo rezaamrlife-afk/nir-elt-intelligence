@@ -206,7 +206,8 @@ Structure your response as:
 ## 1. Overview
 Assess the writing in 2–3 sentences.
 ## 2. Error Analysis
-Table: Original | Error type | Correction | Explanation.
+${_feedback == 'Coded feedback' ? 'First annotate the original text inline with [WW], [WF], [T], [Sp], [P], [Agr], [WO] or [Art] after each relevant error, then provide the table.' : 'Provide a table with Original | Error type | Correction | Explanation.'}
+${_feedback == 'IELTS Writing assessment' ? 'Assess Task Achievement/Response, Coherence & Cohesion, Lexical Resource, and Grammatical Range & Accuracy. Estimate an IELTS band and justify it.' : ''}
 ## 3. Language Strengths
 At least three specific strengths.
 ## 4. Priority Improvements
