@@ -137,7 +137,7 @@ class _NiraScreenState extends State<NiraScreen> {
   }
 
   Future<void> _signIn() async {
-    if (_email.text.trim().isEmpty || _password.text.isEmpty) {
+    if (_email.text.trim().isEmpty || (!_resetPassword && _password.text.isEmpty)) {
       setState(() => _error = 'Enter your NIRA account email and password.');
       return;
     }
@@ -148,7 +148,7 @@ class _NiraScreenState extends State<NiraScreen> {
     try {
       if (_resetPassword) {
         await NiraService.instance.sendPasswordReset(_email.text);
-        if (mounted) setState(() => _error = 'Password reset instructions have been sent if the account exists.');
+        if (mounted) setState(() => _error = 'If the account exists, password reset instructions have been sent.');
       } else if (_createAccount) {
         final signedIn = await NiraService.instance.signUp(
           email: _email.text,
@@ -918,7 +918,7 @@ RESPONSE STANDARDS:
         _select<String>(
           label: 'CEFR level',
           value: _level,
-          values: _tool == _NiraTool.error ? const ['A1', 'A2', 'B1', 'B2', 'C1', 'IELTS'] : const ['A1', 'A2', 'B1', 'B2', 'C1'],
+          values: _tool == _NiraTool.error ? const ['A1', 'A2', 'B1', 'B2', 'C1', 'C2', 'IELTS'] : const ['A1', 'A2', 'B1', 'B2', 'C1', 'C2'],
           title: (v) => v,
           onChanged: (v) => setState(() => _level = v ?? _level),
         ),
