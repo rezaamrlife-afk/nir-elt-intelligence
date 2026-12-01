@@ -48,7 +48,10 @@ class NirApp extends StatelessWidget {
             boldText: app.boldText || mq.boldText,
           ),
           child: Column(
-            children: [const SyncBanner(), Expanded(child: child!)],
+            children: [
+              const SyncBanner(),
+              Expanded(child: SelectionArea(child: child!)),
+            ],
           ),
         );
       },
