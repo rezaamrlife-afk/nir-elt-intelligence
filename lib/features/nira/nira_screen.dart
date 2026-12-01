@@ -57,6 +57,31 @@ class _NiraScreenState extends State<NiraScreen> {
   String _teacherContext = 'General ELT';
   String _auditType = 'Lesson Plan';
   String _libraryTitle = 'B2 Discussion Questions – Environment';
+  String _promptRole = 'Teacher';
+  String _promptGoal = 'Create a detailed lesson plan';
+  String _promptType = 'Advanced structured professional prompt';
+  String _promptDetail = 'detailed with step-by-step instructions';
+  String _promptStyle = 'formal and academic';
+  String _promptClassSize = 'a standard class of 15–20 adult learners';
+  String _lessonClassSize = 'Standard (15–20)';
+  final Set<String> _lessonStages = {
+    'Warm-Up (5–10 min)',
+    'Presentation (10–15 min)',
+    'Controlled Practice (10–15 min)',
+    'Freer Production (10–15 min)',
+    'Wrap-Up & Feedback (5 min)',
+  };
+  final Set<String> _ieltsIncludes = {
+    'Model Answer',
+    'Band Notes',
+    'Examiner Tips',
+    'Assessment Criteria',
+  };
+  final Set<String> _worksheetExerciseTypes = {
+    'Gap-fill',
+    'Multiple Choice',
+  };
+  String _worksheetAnswerKey = 'Include answer key';
   bool _includeAnswerKey = true;
   bool _includeTeacherNotes = true;
   bool _busy = false;
@@ -214,25 +239,50 @@ class _NiraScreenState extends State<NiraScreen> {
       case _NiraTool.library:
         return _libraryPrompts[_libraryTitle]!;
       case _NiraTool.prompt:
+        final goals = {
+          'Create a detailed lesson plan': 'TESOL-certified Lesson Planner',
+          'Generate an engaging classroom activity': 'experienced EFL/ESL Teacher',
+          'Design a printable worksheet': 'experienced EFL/ESL Teacher',
+          'Build a test or quiz': 'experienced EFL/ESL Teacher',
+          'Correct student errors with detailed feedback': 'experienced EFL/ESL Teacher',
+          'Generate an academic writing task': 'Academic Writing Tutor',
+          'Create speaking discussion questions': 'English Speaking Coach',
+          'Design a vocabulary practice set': 'experienced EFL/ESL Teacher',
+          'Create a reading comprehension passage': 'Reading Skills Instructor',
+          'Generate an IELTS-style exam task': 'IELTS Examiner and Trainer',
+          'Practice IELTS Writing Task 2 essay': 'IELTS Writing Tutor',
+          'Practice IELTS Speaking Part 2 cue card': 'IELTS Speaking Coach',
+          'Improve everyday English conversation skills': 'English Conversation Coach',
+          'Expand vocabulary with example sentences': 'Vocabulary Learning Coach',
+          'Practice English grammar with exercises': 'English Grammar Tutor',
+          'Get feedback on my English writing': 'English Writing Tutor',
+        };
+        final effectiveRole = _promptRole == 'Student'
+            ? 'English Language Student'
+            : (goals[_promptGoal] ?? 'experienced EFL/ESL Teacher');
+        final classContext = _promptRole == 'Student' ? 'an individual English language learner' : _promptClassSize;
         return '''You are an expert AI prompt engineer for NIR Academy, an AI-powered ELT platform.
 
-Create a high-quality, ready-to-use prompt for an English language teacher.
-GOAL: Create a pedagogically sound ELT learning resource
+Create a $_promptType for an ${_promptRole == 'Student' ? 'English language learner' : 'English language teacher'}.
+ROLE: $effectiveRole
+GOAL: $_promptGoal
 LEVEL: $_level
 TOPIC: $topic
-CLASS CONTEXT: A standard class of 15–20 learners
+CLASS: $classContext
+DETAIL: $_promptDetail
+STYLE: $_promptStyle
 
-Structure the prompt using:
+Structure using this ELT framework:
 1. ROLE — precisely who the AI acts as
 2. TASK — exactly what to generate
-3. LEARNER CONTEXT — $_level and relevant learner needs
+3. LEARNER CONTEXT — level, class profile and learner needs
 4. TOPIC & CONSTRAINTS — timing, context and cultural sensitivity
-5. FORMAT — clear, usable output structure
+5. FORMAT — table, numbered list, stage plan or worksheet layout
 6. QUALITY STANDARDS — CEFR alignment, communicative principles and authentic tasks
 7. EXTRAS — answer key, rubric or teacher notes where appropriate
 
 CEFR guidance: ${_levelGuidance(_level)}
-Output only the final prompt, ready to paste into an AI assistant.''';
+Output only the final prompt text. No meta-commentary. It must be ready to paste into an AI assistant and genuinely match the selected level.''';
       case _NiraTool.lesson:
         final unit = _unit.text.trim();
         return '''You are a TESOL-certified lesson planner for NIR Academy.
@@ -242,8 +292,8 @@ SKILL FOCUS: $_focus
 LEVEL: $_level
 TOPIC: $topic
 DURATION: $_duration
-CLASS SIZE: 15–20 learners
-STAGES: Lead-in, presentation/input, guided practice, communicative practice, review
+CLASS SIZE: $_lessonClassSize learners
+STAGES TO INCLUDE: ${_lessonStages.isEmpty ? 'All lesson stages' : _lessonStages.join(', ')}
 ${unit.isEmpty ? '' : 'COURSEBOOK UNIT CONTENT (base the plan on this material):\n$unit'}
 
 CEFR guidance: ${_levelGuidance(_level)}
@@ -257,7 +307,7 @@ Generate authentic IELTS material.
 TASK TYPE: $_ieltsType
 TARGET BAND: $_band
 TOPIC: $topic
-INCLUDE: authentic exam instructions, realistic timing, clear task requirements and a complete answer key or model response where appropriate.
+INCLUDE: ${_ieltsIncludes.isEmpty ? 'Authentic exam instructions and realistic timing' : _ieltsIncludes.join(', ')}, authentic exam instructions, realistic timing and clear task requirements.
 
 For Writing Task 1, include a clearly labelled data table when a visual is needed, plus the 20-minute timing and 150-word minimum.
 For Writing Task 2, include the exam wording, 40-minute timing and 250-word minimum.
@@ -302,8 +352,8 @@ Create a complete, print-ready classroom worksheet.
 SKILL FOCUS: $_focus
 TOPIC/GRAMMAR POINT: $topic
 LEVEL: $_level
-EXERCISE TYPES: ${_exerciseTypesController.text}
-ANSWER KEY: ${_includeAnswerKey ? 'Include a complete answer key.' : 'Do not include an answer key.'}
+EXERCISE TYPES: ${_worksheetExerciseTypes.isEmpty ? 'Gap-fill and multiple choice' : _worksheetExerciseTypes.join(', ')}
+ANSWER KEY: ${_worksheetAnswerKey == 'Include answer key' ? 'Include a complete answer key.' : _worksheetAnswerKey == 'Separate page' ? 'Put the complete answer key on a clearly separated final page.' : 'Do not include an answer key.'}
 TEACHER NOTES: ${_includeTeacherNotes ? 'Include concise teacher notes.' : 'Do not include teacher notes.'}
 
 Include a clear title and learning objective, student instructions for each task, 8–12 items per exercise, authentic contexts and progression from controlled to freer practice.
@@ -764,12 +814,117 @@ RESPONSE STANDARDS:
             title: (v) => v,
             onChanged: (v) => setState(() => _duration = v ?? _duration),
           ),
-        if (_tool == _NiraTool.lesson) _field('Coursebook unit content (optional)', _unit, lines: 4),
+        if (_tool == _NiraTool.lesson) ...[
+          _select<String>(
+            label: 'Class size',
+            value: _lessonClassSize,
+            values: const ['Small (5–10)', 'Standard (15–20)', 'Large (25–30)', 'Online 1-to-1'],
+            title: (v) => v,
+            onChanged: (v) => setState(() => _lessonClassSize = v ?? _lessonClassSize),
+          ),
+          const Text('Lesson stages · select the stages to include', style: TextStyle(fontWeight: FontWeight.w600)),
+          Wrap(spacing: 8, runSpacing: 4, children: [
+            for (final stage in const ['Warm-Up (5–10 min)', 'Presentation (10–15 min)', 'Controlled Practice (10–15 min)', 'Freer Production (10–15 min)', 'Wrap-Up & Feedback (5 min)'])
+              FilterChip(
+                label: Text(stage),
+                selected: _lessonStages.contains(stage),
+                onSelected: (selected) => setState(() {
+                  if (selected) { _lessonStages.add(stage); } else { _lessonStages.remove(stage); }
+                }),
+              ),
+          ]),
+          _field('Coursebook unit content (optional)', _unit, lines: 4),
+        ],
+        if (_tool == _NiraTool.prompt) ...[
+          _select<String>(
+            label: 'User role',
+            value: _promptRole,
+            values: const ['Teacher', 'Student'],
+            title: (v) => v,
+            onChanged: (v) => setState(() => _promptRole = v ?? _promptRole),
+          ),
+          _select<String>(
+            label: 'Goal',
+            value: _promptGoal,
+            values: const [
+              'Create a detailed lesson plan',
+              'Generate an engaging classroom activity',
+              'Design a printable worksheet',
+              'Build a test or quiz',
+              'Correct student errors with detailed feedback',
+              'Generate an academic writing task',
+              'Create speaking discussion questions',
+              'Design a vocabulary practice set',
+              'Create a reading comprehension passage',
+              'Generate an IELTS-style exam task',
+              'Practice IELTS Writing Task 2 essay',
+              'Practice IELTS Speaking Part 2 cue card',
+              'Improve everyday English conversation skills',
+              'Expand vocabulary with example sentences',
+              'Practice English grammar with exercises',
+              'Get feedback on my English writing',
+            ],
+            title: (v) => v,
+            onChanged: (v) => setState(() => _promptGoal = v ?? _promptGoal),
+          ),
+          _select<String>(
+            label: 'Prompt type',
+            value: _promptType,
+            values: const ['Advanced structured professional prompt', 'Simple, concise prompt', 'Classroom-ready activity with full instructions'],
+            title: (v) => v,
+            onChanged: (v) => setState(() => _promptType = v ?? _promptType),
+          ),
+          _select<String>(
+            label: 'Detail level',
+            value: _promptDetail,
+            values: const ['detailed with step-by-step instructions', 'medium length', 'short and concise'],
+            title: (v) => v,
+            onChanged: (v) => setState(() => _promptDetail = v ?? _promptDetail),
+          ),
+          _select<String>(
+            label: 'Style',
+            value: _promptStyle,
+            values: const ['formal and academic', 'creative and engaging', 'rigorous exam-style', 'warm and conversational'],
+            title: (v) => v,
+            onChanged: (v) => setState(() => _promptStyle = v ?? _promptStyle),
+          ),
+          if (_promptRole == 'Teacher')
+            _select<String>(
+              label: 'Class size',
+              value: _promptClassSize,
+              values: const [
+                'a standard class of 15–20 adult learners',
+                'a small group of 5–10 learners',
+                'a large class of 25–35 learners',
+                'a 1-to-1 private lesson',
+                'an online class',
+              ],
+              title: (v) => v,
+              onChanged: (v) => setState(() => _promptClassSize = v ?? _promptClassSize),
+            ),
+        ],
         if (_tool == _NiraTool.ielts) ...[
+          _select<String>(
+            label: 'Include in output',
+            value: _ieltsIncludes.length == 4 ? 'All options' : _ieltsIncludes.join(', '),
+            values: const ['All options', 'Model Answer', 'Band Notes', 'Examiner Tips', 'Assessment Criteria'],
+            title: (v) => v,
+            onChanged: (v) => setState(() {
+              if (v == 'All options') {
+                _ieltsIncludes
+                  ..clear()
+                  ..addAll(['Model Answer', 'Band Notes', 'Examiner Tips', 'Assessment Criteria']);
+              } else if (_ieltsIncludes.contains(v)) {
+                _ieltsIncludes.remove(v);
+              } else {
+                _ieltsIncludes.add(v ?? '');
+              }
+            }),
+          ),
           _select<String>(
             label: 'IELTS task',
             value: _ieltsType,
-            values: const ['Academic Writing Task 1', 'Academic Writing Task 2', 'General Training Writing Task 1', 'Speaking Part 1', 'Speaking Part 2', 'Speaking Part 3', 'Academic Reading'],
+            values: const ['Academic Writing Task 1', 'Academic Writing Task 2', 'General Training Writing Task 1', 'Speaking Part 1', 'Speaking Part 2', 'Speaking Part 3', 'Academic Reading', 'Listening Practice (Transcript + Questions)'],
             title: (v) => v,
             onChanged: (v) => setState(() => _ieltsType = v ?? _ieltsType),
           ),
@@ -792,7 +947,25 @@ RESPONSE STANDARDS:
           _field('Student writing (maximum 400 words)', _studentText, lines: 7, hint: 'Paste the student text here'),
         ],
         if (_tool == _NiraTool.worksheet) ...[
-          _field('Exercise types', _exerciseTypesController),
+          const Text('Exercise types · choose all that apply', style: TextStyle(fontWeight: FontWeight.w600)),
+          Wrap(spacing: 8, runSpacing: 4, children: [
+            for (final type in const ['Gap-fill', 'Multiple Choice', 'Feedback Practice', 'Matching', 'Word Order', 'Short Answer', 'Translation', 'Writing Task'])
+              FilterChip(
+                label: Text(type),
+                selected: _worksheetExerciseTypes.contains(type),
+                onSelected: (selected) => setState(() {
+                  if (selected) { _worksheetExerciseTypes.add(type); } else { _worksheetExerciseTypes.remove(type); }
+                  _exerciseTypesController.text = _worksheetExerciseTypes.join(', ');
+                }),
+              ),
+          ]),
+          _select<String>(
+            label: 'Answer key',
+            value: _worksheetAnswerKey,
+            values: const ['Include answer key', 'No answer key', 'Separate page'],
+            title: (v) => v,
+            onChanged: (v) => setState(() => _worksheetAnswerKey = v ?? _worksheetAnswerKey),
+          ),
           SwitchListTile(
             contentPadding: EdgeInsets.zero,
             title: const Text('Include answer key'),
