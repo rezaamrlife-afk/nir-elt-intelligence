@@ -117,6 +117,22 @@ class _NiraScreenState extends State<NiraScreen> {
     super.dispose();
   }
 
+  Future<void> _signOut() async {
+    await NiraService.instance.signOut();
+    if (!mounted) return;
+    setState(() {
+      _result = '';
+      _error = null;
+      _assistantHistory.clear();
+      _savedItems.clear();
+      _historyItems.clear();
+      _usageCount = 0;
+      _showOverview = true;
+      _showSavedWork = false;
+      _showHistory = false;
+    });
+  }
+
   Future<void> _signIn() async {
     if (_email.text.trim().isEmpty || _password.text.isEmpty) {
       setState(() => _error = 'Enter your NIRA account email and password.');
@@ -885,7 +901,7 @@ RESPONSE STANDARDS:
                 ),
                 const SizedBox(height: 10),
                 TextButton(
-                  onPressed: () => NiraService.instance.signOut(),
+                  onPressed: _signOut,
                   child: const Text('Clear local NIRA session'),
                 ),
               ],
@@ -905,11 +921,7 @@ RESPONSE STANDARDS:
         if (_signedIn)
           IconButton(
             tooltip: 'Sign out of NIRA',
-            onPressed: () => setState(() {
-              NiraService.instance.signOut();
-              _result = '';
-              _error = null;
-            }),
+            onPressed: _signOut,
             icon: const Icon(Icons.logout_rounded),
           ),
         const SizedBox(width: 8),
