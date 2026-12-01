@@ -1,92 +1,548 @@
 import 'package:flutter/material.dart';
-import 'package:url_launcher/url_launcher.dart';
 
 import '../../core/ext.dart';
+import '../../services/nira_service.dart';
 import '../shell/shell_scaffold.dart';
-import 'nira_embed_stub.dart'
-    if (dart.library.html) 'nira_embed_web.dart';
 
-class NiraScreen extends StatelessWidget {
+enum _NiraTool {
+  prompt('Prompt Generator', Icons.auto_awesome_rounded),
+  lesson('Lesson Planner', Icons.menu_book_rounded),
+  ielts('IELTS Generator', Icons.edit_note_rounded),
+  error('Error Correction', Icons.fact_check_rounded),
+  worksheet('Worksheet Builder', Icons.description_rounded),
+  assistant('Pedagogical AI Assistant', Icons.psychology_alt_rounded);
+
+  const _NiraTool(this.label, this.icon);
+  final String label;
+  final IconData icon;
+}
+
+class NiraScreen extends StatefulWidget {
   const NiraScreen({super.key});
 
-  static final Uri _workspaceUri = Uri.parse('https://nir-academy-ai.vercel.app/');
+  @override
+  State<NiraScreen> createState() => _NiraScreenState();
+}
 
-  Future<void> _openWorkspace(BuildContext context) async {
-    final opened = await launchUrl(
-      _workspaceUri,
-      mode: LaunchMode.externalApplication,
-    );
-    if (!opened && context.mounted) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('NIRA Workspace could not be opened. Please try again.'),
-        ),
+class _NiraScreenState extends State<NiraScreen> {
+  final _email = TextEditingController();
+  final _password = TextEditingController();
+  final _topic = TextEditingController(text: 'General English');
+  final _studentText = TextEditingController();
+  final _assistantText = TextEditingController();
+  final _unit = TextEditingController();
+  final _output = ScrollController();
+
+  _NiraTool _tool = _NiraTool.prompt;
+  String _level = 'B1';
+  String _focus = 'Grammar';
+  String _duration = '60 minutes';
+  String _band = '7.0';
+  String _ieltsType = 'Academic Writing Task 2';
+  String _feedback = 'Detailed written feedback';
+  String _exerciseTypes = 'Gap-fill, Multiple Choice';
+  bool _includeAnswerKey = true;
+  bool _includeTeacherNotes = true;
+  bool _busy = false;
+  bool _signingIn = false;
+  String? _error;
+  String _result = '';
+
+  bool get _signedIn => NiraService.instance.isSignedIn;
+
+  @override
+  void dispose() {
+    _email.dispose();
+    _password.dispose();
+    _topic.dispose();
+    _studentText.dispose();
+    _assistantText.dispose();
+    _unit.dispose();
+    _output.dispose();
+    super.dispose();
+  }
+
+  Future<void> _signIn() async {
+    if (_email.text.trim().isEmpty || _password.text.isEmpty) {
+      setState(() => _error = 'Enter your NIRA account email and password.');
+      return;
+    }
+    setState(() {
+      _signingIn = true;
+      _error = null;
+    });
+    try {
+      await NiraService.instance.signIn(
+        email: _email.text,
+        password: _password.text,
       );
+      if (mounted) setState(() {});
+    } catch (e) {
+      if (mounted) setState(() => _error = e.toString());
+    } finally {
+      if (mounted) setState(() => _signingIn = false);
     }
   }
 
-  @override
-  Widget build(BuildContext context) {
-    final nir = context.nir;
-    final cs = context.cs;
+  String _levelGuidance(String level) => switch (level) {
+        'A1' => 'Use familiar everyday expressions, short controlled tasks, visual support and simple phrases.',
+        'A2' => 'Use routine communication, structured pair work, guided dialogues and simple sentences.',
+        'B1' => 'Use connected text, pair/group tasks, role-play, discussions and opinions with reasons.',
+        'B2' => 'Use extended tasks, debate, peer feedback, detailed texts and developed arguments.',
+        'C1' => 'Use open-ended tasks, critical analysis, student-led discussion and extended discourse.',
+        _ => 'Apply appropriate CEFR expectations for this level.',
+      };
 
-    return ShellScaffold(
-      title: 'NIRA AI · Teacher Assistant',
-      actions: [
-        IconButton(
-          tooltip: 'Open NIRA in a separate tab',
-          onPressed: () => _openWorkspace(context),
-          icon: const Icon(Icons.open_in_new_rounded),
+  String _buildPrompt() {
+    final topic = _topic.text.trim().isEmpty ? 'General English' : _topic.text.trim();
+    switch (_tool) {
+      case _NiraTool.prompt:
+        return '''You are an expert AI prompt engineer for NIR Academy, an AI-powered ELT platform.
+
+Create a high-quality, ready-to-use prompt for an English language teacher.
+GOAL: Create a pedagogically sound ELT learning resource
+LEVEL: $_level
+TOPIC: $topic
+CLASS CONTEXT: A standard class of 15–20 learners
+
+Structure the prompt using:
+1. ROLE — precisely who the AI acts as
+2. TASK — exactly what to generate
+3. LEARNER CONTEXT — $_level and relevant learner needs
+4. TOPIC & CONSTRAINTS — timing, context and cultural sensitivity
+5. FORMAT — clear, usable output structure
+6. QUALITY STANDARDS — CEFR alignment, communicative principles and authentic tasks
+7. EXTRAS — answer key, rubric or teacher notes where appropriate
+
+CEFR guidance: ${_levelGuidance(_level)}
+Output only the final prompt, ready to paste into an AI assistant.''';
+      case _NiraTool.lesson:
+        final unit = _unit.text.trim();
+        return '''You are a TESOL-certified lesson planner for NIR Academy.
+
+Create a complete, practical, print-ready lesson plan.
+SKILL FOCUS: $_focus
+LEVEL: $_level
+TOPIC: $topic
+DURATION: $_duration
+CLASS SIZE: 15–20 learners
+STAGES: Lead-in, presentation/input, guided practice, communicative practice, review
+${unit.isEmpty ? '' : 'COURSEBOOK UNIT CONTENT (base the plan on this material):\n$unit'}
+
+CEFR guidance: ${_levelGuidance(_level)}
+For every stage include exact timing, interaction pattern, learning aim, step-by-step teacher instructions, student task and outcome, materials, formative assessment, anticipated problems and solutions.
+End with homework, mixed-level differentiation and two teacher reflection questions.
+Ensure stage timings add up to $_duration. Keep it immediately teachable and concise.''';
+      case _NiraTool.ielts:
+        return '''You are an experienced IELTS examiner and trainer for NIR Academy.
+
+Generate authentic IELTS material.
+TASK TYPE: $_ieltsType
+TARGET BAND: $_band
+TOPIC: $topic
+INCLUDE: authentic exam instructions, realistic timing, clear task requirements and a complete answer key or model response where appropriate.
+
+For Writing Task 1, include a clearly labelled data table when a visual is needed, plus the 20-minute timing and 150-word minimum.
+For Writing Task 2, include the exam wording, 40-minute timing and 250-word minimum.
+For Speaking, provide examiner questions, band-appropriate sample answers and feedback on Fluency & Coherence, Lexical Resource, Grammatical Range & Accuracy and Pronunciation.
+For Reading, use authentic question types and provide evidence-based answers.
+Verify the difficulty and language genuinely match IELTS Band $_band.''';
+      case _NiraTool.error:
+        final writing = _studentText.text.trim();
+        if (writing.isEmpty) throw const NiraException('Paste the student writing before generating feedback.');
+        if (writing.split(RegExp(r'\s+')).length > 400) {
+          throw const NiraException('Please keep student writing under 400 words for accurate analysis.');
+        }
+        return '''You are an ELT writing specialist for NIR Academy.
+
+STUDENT LEVEL: $_level
+FEEDBACK TYPE: $_feedback
+
+LEVEL GUIDANCE: ${_levelGuidance(_level)}
+STUDENT WRITING:
+"$writing"
+
+Structure your response as:
+## 1. Overview
+Assess the writing in 2–3 sentences.
+## 2. Error Analysis
+Table: Original | Error type | Correction | Explanation.
+## 3. Language Strengths
+At least three specific strengths.
+## 4. Priority Improvements
+The top three level-appropriate focus areas.
+## 5. Revised Version
+The complete corrected text, without commentary.
+## 6. Teacher Notes
+Explain key linguistic patterns and suggest two follow-up activities.
+
+Correct every error accurately and keep explanations appropriate for $_level.''';
+      case _NiraTool.worksheet:
+        return '''You are a TESOL materials designer for NIR Academy.
+
+Create a complete, print-ready classroom worksheet.
+SKILL FOCUS: $_focus
+TOPIC/GRAMMAR POINT: $topic
+LEVEL: $_level
+EXERCISE TYPES: $_exerciseTypes
+ANSWER KEY: ${_includeAnswerKey ? 'Include a complete answer key.' : 'Do not include an answer key.'}
+TEACHER NOTES: ${_includeTeacherNotes ? 'Include concise teacher notes.' : 'Do not include teacher notes.'}
+
+Include a clear title and learning objective, student instructions for each task, 8–12 items per exercise, authentic contexts and progression from controlled to freer practice.
+CEFR guidance: ${_levelGuidance(_level)}
+Ensure every task is clear, accurate, level-appropriate and immediately printable.''';
+      case _NiraTool.assistant:
+        final question = _assistantText.text.trim();
+        if (question.isEmpty) throw const NiraException('Enter a teaching question or classroom challenge.');
+        return '''You are NIRA AI, a pedagogical AI assistant for English language teaching.
+
+MODE: Teacher Mode
+SUBJECT: ELT pedagogy, lesson design, classroom practice and assessment
+LEARNER LEVEL: $_level
+TEACHER REQUEST:
+$question
+
+Respond as an experienced TESOL educator. Prioritise practical classroom applicability, CEFR alignment, communicative learning, inclusion and clear rationale. Ask for essential missing context only when needed. Structure the response with concise headings, concrete steps and examples. Do not invent research citations.''';
+    }
+  }
+
+  Future<void> _generate() async {
+    FocusScope.of(context).unfocus();
+    String prompt;
+    try {
+      prompt = _buildPrompt();
+    } catch (e) {
+      setState(() => _error = e.toString());
+      return;
+    }
+    setState(() {
+      _busy = true;
+      _error = null;
+      _result = '';
+    });
+    try {
+      final result = await NiraService.instance.generate(prompt);
+      if (mounted) setState(() => _result = result);
+    } catch (e) {
+      if (mounted) setState(() => _error = e.toString());
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  Widget _field(
+    String label,
+    TextEditingController controller, {
+    int lines = 1,
+    String? hint,
+  }) {
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 14),
+      child: TextField(
+        controller: controller,
+        minLines: lines,
+        maxLines: lines == 1 ? 1 : lines,
+        decoration: InputDecoration(
+          labelText: label,
+          hintText: hint,
+          border: const OutlineInputBorder(),
+          alignLabelWithHint: lines > 1,
         ),
-        const SizedBox(width: 8),
+      ),
+    );
+  }
+
+  Widget _select<T>({
+    required String label,
+    required T value,
+    required List<T> values,
+    required String Function(T) title,
+    required ValueChanged<T?> onChanged,
+  }) {
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 14),
+      child: DropdownButtonFormField<T>(
+        value: value,
+        isExpanded: true,
+        decoration: InputDecoration(labelText: label, border: const OutlineInputBorder()),
+        items: values.map((v) => DropdownMenuItem<T>(value: v, child: Text(title(v)))).toList(),
+        onChanged: onChanged,
+      ),
+    );
+  }
+
+  Widget _buildToolFields() {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        if (_tool != _NiraTool.assistant) _field('Topic', _topic, hint: 'Enter the lesson or task topic'),
+        if (_tool == _NiraTool.lesson || _tool == _NiraTool.worksheet) ...[
+          _select<String>(
+            label: 'Skill focus',
+            value: _focus,
+            values: const ['Grammar', 'Vocabulary', 'Speaking', 'Listening', 'Reading', 'Writing', 'Integrated Skills'],
+            title: (v) => v,
+            onChanged: (v) => setState(() => _focus = v ?? _focus),
+          ),
+        ],
+        if (_tool == _NiraTool.lesson)
+          _select<String>(
+            label: 'Lesson duration',
+            value: _duration,
+            values: const ['30 minutes', '45 minutes', '60 minutes', '90 minutes', '120 minutes'],
+            title: (v) => v,
+            onChanged: (v) => setState(() => _duration = v ?? _duration),
+          ),
+        if (_tool == _NiraTool.lesson) _field('Coursebook unit content (optional)', _unit, lines: 4),
+        if (_tool == _NiraTool.ielts) ...[
+          _select<String>(
+            label: 'IELTS task',
+            value: _ieltsType,
+            values: const ['Academic Writing Task 1', 'Academic Writing Task 2', 'General Training Writing Task 1', 'Speaking Part 1', 'Speaking Part 2', 'Speaking Part 3', 'Academic Reading'],
+            title: (v) => v,
+            onChanged: (v) => setState(() => _ieltsType = v ?? _ieltsType),
+          ),
+          _select<String>(
+            label: 'Target band',
+            value: _band,
+            values: const ['5.0', '5.5', '6.0', '6.5', '7.0', '7.5', '8.0', '8.5', '9.0'],
+            title: (v) => v,
+            onChanged: (v) => setState(() => _band = v ?? _band),
+          ),
+        ],
+        if (_tool == _NiraTool.error) ...[
+          _select<String>(
+            label: 'Feedback type',
+            value: _feedback,
+            values: const ['Detailed written feedback', 'Coded feedback', 'IELTS Writing assessment'],
+            title: (v) => v,
+            onChanged: (v) => setState(() => _feedback = v ?? _feedback),
+          ),
+          _field('Student writing (maximum 400 words)', _studentText, lines: 7, hint: 'Paste the student text here'),
+        ],
+        if (_tool == _NiraTool.worksheet) ...[
+          _field('Exercise types', TextEditingController(text: _exerciseTypes)),
+          SwitchListTile(
+            contentPadding: EdgeInsets.zero,
+            title: const Text('Include answer key'),
+            value: _includeAnswerKey,
+            onChanged: (v) => setState(() => _includeAnswerKey = v),
+          ),
+          SwitchListTile(
+            contentPadding: EdgeInsets.zero,
+            title: const Text('Include teacher notes'),
+            value: _includeTeacherNotes,
+            onChanged: (v) => setState(() => _includeTeacherNotes = v),
+          ),
+        ],
+        if (_tool == _NiraTool.assistant)
+          _field('Teaching question or classroom challenge', _assistantText, lines: 5),
+        _select<String>(
+          label: 'CEFR level',
+          value: _level,
+          values: const ['A1', 'A2', 'B1', 'B2', 'C1'],
+          title: (v) => v,
+          onChanged: (v) => setState(() => _level = v ?? _level),
+        ),
       ],
-      body: Column(
-        children: [
-          Container(
-            width: double.infinity,
-            padding: const EdgeInsetsDirectional.fromSTEB(16, 10, 12, 10),
-            decoration: BoxDecoration(
-              color: nir.surface,
-              border: Border(bottom: BorderSide(color: nir.border)),
-            ),
-            child: Row(
+    );
+  }
+
+  Widget _loginPanel() {
+    final cs = Theme.of(context).colorScheme;
+    return Center(
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 460),
+        child: Card(
+          child: Padding(
+            padding: const EdgeInsets.all(24),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                Icon(Icons.school_rounded, color: cs.primary, size: 21),
-                const SizedBox(width: 10),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      const Text(
-                        'NIRA AI',
-                        style: TextStyle(fontWeight: FontWeight.w800, fontSize: 14),
-                      ),
-                      Text(
-                        'Teacher AI Assistant · Original NIRA workspace',
-                        style: TextStyle(
-                          color: nir.secondaryText,
-                          fontSize: 11,
-                        ),
-                      ),
-                    ],
-                  ),
+                Icon(Icons.school_rounded, size: 42, color: cs.primary),
+                const SizedBox(height: 12),
+                Text('Sign in to NIRA AI', style: Theme.of(context).textTheme.headlineSmall, textAlign: TextAlign.center),
+                const SizedBox(height: 8),
+                const Text('Use your existing NIRA account. Your NIR Intelligence account remains separate.', textAlign: TextAlign.center),
+                const SizedBox(height: 20),
+                _field('NIRA account email', _email),
+                TextField(
+                  controller: _password,
+                  obscureText: true,
+                  decoration: const InputDecoration(labelText: 'Password', border: OutlineInputBorder()),
                 ),
-                TextButton.icon(
-                  onPressed: () => _openWorkspace(context),
-                  icon: const Icon(Icons.open_in_new_rounded, size: 16),
-                  label: const Text('Open separately'),
+                if (_error != null) ...[
+                  const SizedBox(height: 12),
+                  Text(_error!, style: TextStyle(color: cs.error)),
+                ],
+                const SizedBox(height: 18),
+                FilledButton(
+                  onPressed: _signingIn ? null : _signIn,
+                  child: _signingIn
+                      ? const SizedBox(height: 18, width: 18, child: CircularProgressIndicator(strokeWidth: 2))
+                      : const Text('Sign in securely'),
+                ),
+                const SizedBox(height: 10),
+                TextButton(
+                  onPressed: () => NiraService.instance.signOut(),
+                  child: const Text('Clear local NIRA session'),
                 ),
               ],
             ),
           ),
-          Expanded(
-            child: ClipRect(
-              child: NiraEmbeddedWorkspace(uri: _workspaceUri),
-            ),
-          ),
-        ],
+        ),
       ),
     );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final cs = Theme.of(context).colorScheme;
+    return ShellScaffold(
+      title: 'NIRA AI · Teacher Intelligence',
+      actions: [
+        if (_signedIn)
+          IconButton(
+            tooltip: 'Sign out of NIRA',
+            onPressed: () => setState(() {
+              NiraService.instance.signOut();
+              _result = '';
+              _error = null;
+            }),
+            icon: const Icon(Icons.logout_rounded),
+          ),
+        const SizedBox(width: 8),
+      ],
+      body: _signedIn ? _workspace(cs) : _loginPanel(),
+    );
+  }
+
+  Widget _workspace(ColorScheme cs) {
+    return LayoutBuilder(builder: (context, constraints) {
+      final wide = constraints.maxWidth > 850;
+      final form = Card(
+        child: Padding(
+          padding: const EdgeInsets.all(18),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Row(
+                children: [
+                  Icon(_tool.icon, color: cs.primary),
+                  const SizedBox(width: 10),
+                  Expanded(child: Text(_tool.label, style: Theme.of(context).textTheme.titleLarge)),
+                ],
+              ),
+              const SizedBox(height: 16),
+              _buildToolFields(),
+              FilledButton.icon(
+                onPressed: _busy ? null : _generate,
+                icon: _busy
+                    ? const SizedBox(height: 18, width: 18, child: CircularProgressIndicator(strokeWidth: 2))
+                    : const Icon(Icons.auto_awesome_rounded),
+                label: Text(_busy ? 'Generating…' : 'Generate with NIRA AI'),
+              ),
+              if (_error != null) ...[
+                const SizedBox(height: 12),
+                Text(_error!, style: TextStyle(color: cs.error)),
+              ],
+            ],
+          ),
+        ),
+      );
+      final result = Card(
+        child: Padding(
+          padding: const EdgeInsets.all(18),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Row(
+                children: [
+                  const Icon(Icons.article_outlined),
+                  const SizedBox(width: 8),
+                  Expanded(child: Text('Generated output', style: Theme.of(context).textTheme.titleLarge)),
+                  if (_result.isNotEmpty)
+                    IconButton(
+                      tooltip: 'Clear output',
+                      onPressed: () => setState(() => _result = ''),
+                      icon: const Icon(Icons.delete_outline_rounded),
+                    ),
+                ],
+              ),
+              const Divider(height: 24),
+              if (_busy)
+                const Padding(
+                  padding: EdgeInsets.all(28),
+                  child: Center(child: CircularProgressIndicator()),
+                )
+              else if (_result.isEmpty)
+                const Padding(
+                  padding: EdgeInsets.symmetric(vertical: 34),
+                  child: Text('Your NIRA-generated lesson resource or feedback will appear here.', textAlign: TextAlign.center),
+                )
+              else
+                SelectableText(_result, style: const TextStyle(height: 1.55)),
+            ],
+          ),
+        ),
+      );
+      return SingleChildScrollView(
+        padding: const EdgeInsets.all(16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Wrap(
+              alignment: WrapAlignment.spaceBetween,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              spacing: 12,
+              runSpacing: 8,
+              children: [
+                Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Text('NIRA AI', style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w800)),
+                  Text('Connected as ${NiraService.instance.email ?? 'NIRA user'}', style: Theme.of(context).textTheme.bodySmall),
+                ]),
+                Chip(
+                  avatar: Icon(Icons.verified_user_outlined, size: 16, color: cs.primary),
+                  label: const Text('Original NIRA services'),
+                ),
+              ],
+            ),
+            const SizedBox(height: 14),
+            DropdownButtonFormField<_NiraTool>(
+              value: _tool,
+              isExpanded: true,
+              decoration: const InputDecoration(labelText: 'Teacher Intelligence tool', border: OutlineInputBorder()),
+              items: _NiraTool.values.map((tool) => DropdownMenuItem(
+                value: tool,
+                child: Row(children: [Icon(tool.icon, size: 18), const SizedBox(width: 10), Flexible(child: Text(tool.label, overflow: TextOverflow.ellipsis))]),
+              )).toList(),
+              onChanged: _busy ? null : (value) => setState(() {
+                _tool = value ?? _tool;
+                _error = null;
+              }),
+            ),
+            const SizedBox(height: 14),
+            if (wide)
+              Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Expanded(flex: 5, child: form),
+                const SizedBox(width: 16),
+                Expanded(flex: 6, child: result),
+              ])
+            else ...[
+              form,
+              const SizedBox(height: 14),
+              result,
+            ],
+            const SizedBox(height: 16),
+            Text(
+              'NIRA account, authentication, AI generation and daily usage limits are handled by the original NIRA service. NIR Intelligence storage is not modified.',
+              style: Theme.of(context).textTheme.bodySmall,
+              textAlign: TextAlign.center,
+            ),
+          ],
+        ),
+      );
+    });
   }
 }
