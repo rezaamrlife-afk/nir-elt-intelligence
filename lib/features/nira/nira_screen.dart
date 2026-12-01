@@ -330,6 +330,7 @@ $material
         return '''You are NIRA AI, a pedagogical AI assistant for English language teaching.
 
 MODE: $_assistantMode
+ROLE GUIDANCE: ${_assistantModeGuidance()}
 SUBJECT: ELT pedagogy, lesson design, classroom practice and assessment
 LEARNER LEVEL: $_level
 TEACHER REQUEST:
@@ -555,7 +556,7 @@ Respond as an experienced TESOL educator. Prioritise practical classroom applica
           _select<String>(
             label: 'Feedback type',
             value: _feedback,
-            values: const ['Detailed written feedback', 'Coded feedback', 'IELTS Writing assessment'],
+            values: const ['Direct correction', 'Coded feedback', 'Metalinguistic feedback', 'IELTS Writing assessment'],
             title: (v) => v,
             onChanged: (v) => setState(() => _feedback = v ?? _feedback),
           ),
@@ -632,7 +633,7 @@ Respond as an experienced TESOL educator. Prioritise practical classroom applica
         _select<String>(
           label: 'CEFR level',
           value: _level,
-          values: const ['A1', 'A2', 'B1', 'B2', 'C1'],
+          values: _tool == _NiraTool.error ? const ['A1', 'A2', 'B1', 'B2', 'C1', 'IELTS'] : const ['A1', 'A2', 'B1', 'B2', 'C1'],
           title: (v) => v,
           onChanged: (v) => setState(() => _level = v ?? _level),
         ),
@@ -710,7 +711,7 @@ Respond as an experienced TESOL educator. Prioritise practical classroom applica
     );
   }
 
-  Widget _savedPanel(ColorScheme cs) {
+  Widget _savedPanel() {
     if (_savedBusy) return const Center(child: CircularProgressIndicator());
     if (_savedItems.isEmpty) return const Center(child: Padding(
       padding: EdgeInsets.all(28),
@@ -889,7 +890,7 @@ Respond as an experienced TESOL educator. Prioritise practical classroom applica
             ),
             const SizedBox(height: 14),
             if (_showSavedWork)
-              _savedPanel(cs)
+              _savedPanel()
             else if (_showHistory)
               _historyPanel(cs)
             else if (wide)
