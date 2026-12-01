@@ -61,6 +61,9 @@ class AppState extends ChangeNotifier {
     final s = AppState._(p);
     s._restore();
     NironLocalStore.onChanged = s._scheduleCloudSync;
+    if (NirCloudService.instance.currentUser != null) {
+      s._scheduleCloudSync();
+    }
     return s;
   }
 
