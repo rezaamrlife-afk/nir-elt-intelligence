@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 
-import '../../core/ext.dart';
 import '../../services/nira_service.dart';
 import '../shell/shell_scaffold.dart';
 
@@ -31,7 +30,7 @@ class _NiraScreenState extends State<NiraScreen> {
   final _studentText = TextEditingController();
   final _assistantText = TextEditingController();
   final _unit = TextEditingController();
-  final _output = ScrollController();
+  final _exerciseTypesController.textController = TextEditingController(text: 'Gap-fill, Multiple Choice');
 
   _NiraTool _tool = _NiraTool.prompt;
   String _level = 'B1';
@@ -40,7 +39,6 @@ class _NiraScreenState extends State<NiraScreen> {
   String _band = '7.0';
   String _ieltsType = 'Academic Writing Task 2';
   String _feedback = 'Detailed written feedback';
-  String _exerciseTypes = 'Gap-fill, Multiple Choice';
   bool _includeAnswerKey = true;
   bool _includeTeacherNotes = true;
   bool _busy = false;
@@ -58,7 +56,7 @@ class _NiraScreenState extends State<NiraScreen> {
     _studentText.dispose();
     _assistantText.dispose();
     _unit.dispose();
-    _output.dispose();
+    _exerciseTypesController.dispose();
     super.dispose();
   }
 
