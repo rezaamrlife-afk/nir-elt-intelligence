@@ -91,4 +91,87 @@ void main() {
 
     expect(await store.getItems(), hasLength(1));
   });
+
+  test('Dictionary+ saves entries, updates learner notes, and removes one entry', () async {
+    final store = NironLocalStore();
+    final entry = {'headword': 'resilient', 'meaning': 'able to recover'};
+
+    await store.saveDictionaryEntry(entry, note: 'Review this word');
+    var entries = await store.getDictionaryEntries();
+    expect(entries, hasLength(1));
+    final id = entries.single['id'];
+
+    await store.saveDictionaryEntry(entry, note: 'Use it in an essay');
+    entries = await store.getDictionaryEntries();
+    expect(entries, hasLength(1));
+    expect(entries.single['id'], id);
+    expect(entries.single['note'], 'Use it in an essay');
+
+    await store.removeDictionaryEntry(id.toString());
+    expect(await store.getDictionaryEntries(), isEmpty);
+  });
+
+  test('history and saved outputs remain separate and can be retrieved', () async {
+    final store = NironLocalStore();
+    await store.addHistory(
+      type: 'AI Grammar Explanation',
+      title: 'Present perfect',
+      data: {'explanation': 'Use have/has + past participle.'},
+    );
+    await store.saveOutput(
+      type: 'Core',
+      title: 'Sustainable',
+      data: {'meaning': 'able to continue over time'},
+    );
+
+    final history = await store.getHistory();
+    final saved = await store.getSavedOutputs();
+    expect(history, hasLength(1));
+    expect(history.single['type'], 'AI Grammar Explanation');
+    expect(saved, hasLength(1));
+    expect(saved.single['title'], 'Sustainable');
+
+    await store.removeSavedOutput(saved.single['id'].toString());
+    expect(await store.getSavedOutputs(), isEmpty);
+    expect(await store.getHistory(), hasLength(1));
+  });
+
+  test('backup restore merges records without replacing existing local data', () async {
+    final store = NironLocalStore();
+    await store.addVocabulary({'word': 'local-only'});
+    final backup = '''
+{
+  "product": "NIR Intelligence",
+  "kind": "nir-intelligence-local-backup",
+  "version": 1,
+  "collections": {
+    "vocabulary": [
+      {"id": "backup-1", "term": "imported", "stage": 0}
+    ],
+    "dictionaryPlus": [
+      {"id": "dictionary-1", "headword": "resilient", "entry": {"headword": "resilient"}, "note": ""}
+    ],
+    "history": [
+      {"id": "history-1", "type": "Core", "title": "Imported", "data": {}}
+    ]
+  }
+}
+''';
+
+    final imported = await store.importBackup(backup);
+    expect(imported, 3);
+    final vocabulary = await store.getItems();
+    expect(vocabulary.map((item) => item['term']), containsAll(['local-only', 'imported']));
+    expect(await store.getDictionaryEntries(), hasLength(1));
+    expect(await store.getHistory(), hasLength(1));
+  });
+
+  test('backup restore rejects unrelated or unsupported backup files', () async {
+    final store = NironLocalStore();
+    await expectLater(
+      store.importBackup('{"product":"Other","kind":"other","version":1,"collections":{}}'),
+      throwsA(isA<FormatException>()),
+    );
+  });
+
 }
