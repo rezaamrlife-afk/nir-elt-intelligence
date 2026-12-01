@@ -832,6 +832,11 @@ class _NironScreenState extends State<NironScreen> {
                             child: const Text('Reveal meaning & example'),
                           ),
                         ],
+                        OutlinedButton.icon(
+                          onPressed: _busy ? null : () => _createVocabularyAiPractice(item),
+                          icon: const Icon(Icons.auto_awesome),
+                          label: const Text('Create AI practice'),
+                        ),
                         Align(
                           alignment: AlignmentDirectional.centerEnd,
                           child: IconButton(
@@ -1322,6 +1327,23 @@ class _NironScreenState extends State<NironScreen> {
     });
   }
 
+  Future<void> _createVocabularyAiPractice(Map<String, dynamic> item) async {
+    final term = (item['term'] ?? '').toString().trim();
+    if (term.isEmpty) return;
+    await _run(() async {
+      final result = await _api.chat(
+        systemPrompt: 'You are NIRON Vocabulary Learning Lab. Create a concise CEFR-aligned micro lesson using only the supplied target word and learner data. Include meaning confirmation, collocations, one natural example, a short gap-fill question, and its answer hidden under a clearly labelled answer line. If mother language is fa or tr, add a brief translation. Never claim a score or modify learner records.',
+        userPrompt: 'Target word: $term\\nCEFR: $_cefr\\nSaved meaning: ${item['meaning'] ?? 'not saved'}\\nSaved example: ${item['example'] ?? 'not saved'}\\nSaved translation: ${item['translation'] ?? 'not saved'}\\nLearner language: ${_motherLanguage ?? 'English only'}. Create a useful micro lesson and one retrieval question.',
+      );
+      await _localStore.addHistory(
+        type: 'NIRON Learning Lab AI Practice',
+        title: term,
+        data: {'practice': result, 'word': term, 'cefrTarget': _cefr, 'method': 'niron-worker-ai'},
+      );
+      if (mounted) setState(() => _error = 'AI practice for "$term" was saved in History.');
+    });
+  }
+
   Future<void> _nextGrammar() async {
     final logs = await _localStore.getPracticeLog(kind: 'grammar');
     final categories = _grammarBank.map((q) => q['category'] as String).toSet();
@@ -1357,11 +1379,34 @@ class _NironScreenState extends State<NironScreen> {
     final given = _normalisePractice(_grammarAnswer.text);
     if (given.isEmpty) return;
     final answers = (q['answers'] as List).cast<String>();
-    final correct = answers.any((answer) => _normalisePractice(answer) == given);
+    var correct = answers.any((answer) => _normalisePractice(answer) == given);
+    String? aiNote;
+    var method = 'local-answer-key';
+    if (!correct) {
+      try {
+        final verdict = await _api.chat(
+          systemPrompt: 'You are a strict but fair English grammar answer evaluator for NIRON. Determine whether a learner answer is grammatically correct and semantically acceptable in the exact sentence context. Accept valid equivalent wording, contractions, and spelling variants where appropriate. Do not accept answers that change the intended meaning or structure. Reply in exactly two lines: VERDICT: ACCEPT or VERDICT: REJECT; FEEDBACK: a brief reason.',
+          userPrompt: 'CEFR: ${q['level']}\\nGrammar category: ${q['category']}\\nRule: ${q['rule']}\\nOriginal sentence: ${q['source']}\\nCompletion frame: ${q['a']} ____ ${q['b']}\\nAccepted reference answers: ${answers.join(' / ')}\\nLearner answer: ${_grammarAnswer.text.trim()}\\nEvaluate this answer only in this context.',
+        );
+        final verdictLine = verdict.split('\\n').firstWhere(
+          (line) => line.trim().toUpperCase().startsWith('VERDICT:'),
+          orElse: () => '',
+        ).toUpperCase();
+        if (verdictLine.contains('ACCEPT') && !verdictLine.contains('REJECT')) {
+          correct = true;
+          method = 'niron-ai-equivalence-check';
+        } else {
+          method = 'local-answer-key-plus-ai-review';
+        }
+        aiNote = verdict;
+      } on NironApiException {
+        method = 'local-answer-key-fallback';
+      }
+    }
     await _localStore.recordPractice(kind: 'grammar', itemId: q['id'] as String,
       category: q['category'] as String, correct: correct, answer: _grammarAnswer.text.trim());
     if (!mounted) return;
-    setState(() => _grammarResult = {'correct': correct, 'rule': q['rule']});
+    setState(() => _grammarResult = {'correct': correct, 'rule': q['rule'], 'aiNote': aiNote, 'method': method});
   }
 
   Widget _grammarLabPanel(BuildContext context) {
@@ -1409,6 +1454,11 @@ class _NironScreenState extends State<NironScreen> {
                   style: TextStyle(fontWeight: FontWeight.w800, color: _grammarResult!['correct'] == true ? Colors.green : Theme.of(context).colorScheme.error)),
                 if (_grammarResult!['correct'] != true) Text('Accepted answer: ' + (q['answers'] as List).join(' / ')),
                 Text(q['rule'] as String),
+                if ((_grammarResult!['aiNote'] ?? '').toString().isNotEmpty)
+                  Padding(
+                    padding: const EdgeInsets.only(top: 8),
+                    child: Text(_grammarResult!['aiNote'].toString()),
+                  ),
                 const SizedBox(height: 12),
                 FilledButton.icon(onPressed: _nextGrammar, icon: const Icon(Icons.skip_next), label: const Text('Next adaptive item')),
               ],
