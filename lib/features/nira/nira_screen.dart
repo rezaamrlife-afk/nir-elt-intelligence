@@ -3,6 +3,8 @@ import 'package:url_launcher/url_launcher.dart';
 
 import '../../core/ext.dart';
 import '../shell/shell_scaffold.dart';
+import 'nira_embed_stub.dart'
+    if (dart.library.html) 'nira_embed_web.dart';
 
 class NiraScreen extends StatelessWidget {
   const NiraScreen({super.key});
@@ -30,185 +32,57 @@ class NiraScreen extends StatelessWidget {
 
     return ShellScaffold(
       title: 'NIRA AI · Teacher Assistant',
-      body: Center(
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 1040),
-          child: SingleChildScrollView(
-            padding: const EdgeInsets.all(20),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
+      actions: [
+        IconButton(
+          tooltip: 'Open NIRA in a separate tab',
+          onPressed: () => _openWorkspace(context),
+          icon: const Icon(Icons.open_in_new_rounded),
+        ),
+        const SizedBox(width: 8),
+      ],
+      body: Column(
+        children: [
+          Container(
+            width: double.infinity,
+            padding: const EdgeInsetsDirectional.fromSTEB(16, 10, 12, 10),
+            decoration: BoxDecoration(
+              color: nir.surface,
+              border: Border(bottom: BorderSide(color: nir.border)),
+            ),
+            child: Row(
               children: [
-                Container(
-                  padding: const EdgeInsets.all(28),
-                  decoration: BoxDecoration(
-                    color: nir.surface,
-                    borderRadius: BorderRadius.circular(24),
-                    border: Border.all(color: nir.border),
-                  ),
+                Icon(Icons.school_rounded, color: cs.primary, size: 21),
+                const SizedBox(width: 10),
+                Expanded(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
+                    mainAxisSize: MainAxisSize.min,
                     children: [
-                      Row(
-                        children: [
-                          Icon(Icons.school_rounded, color: cs.primary, size: 28),
-                          const SizedBox(width: 10),
-                          Text(
-                            'NIR ELT INTELLIGENCE',
-                            style: TextStyle(
-                              color: cs.primary,
-                              fontSize: 12,
-                              fontWeight: FontWeight.w800,
-                              letterSpacing: 1.4,
-                            ),
-                          ),
-                        ],
-                      ),
-                      const SizedBox(height: 22),
                       const Text(
                         'NIRA AI',
-                        style: TextStyle(fontSize: 34, fontWeight: FontWeight.w800),
+                        style: TextStyle(fontWeight: FontWeight.w800, fontSize: 14),
                       ),
-                      const SizedBox(height: 6),
                       Text(
-                        'Teacher AI Assistant',
+                        'Teacher AI Assistant · Original NIRA workspace',
                         style: TextStyle(
                           color: nir.secondaryText,
-                          fontSize: 19,
-                          fontWeight: FontWeight.w600,
+                          fontSize: 11,
                         ),
-                      ),
-                      const SizedBox(height: 14),
-                      Text(
-                        'A pedagogy-first ELT platform with six specialised tools for lesson planning, IELTS task generation, corrective feedback, classroom materials and evidence-based prompt design.',
-                        style: TextStyle(
-                          color: nir.secondaryText,
-                          fontSize: 15,
-                          height: 1.55,
-                        ),
-                      ),
-                      const SizedBox(height: 24),
-                      FilledButton.icon(
-                        onPressed: () => _openWorkspace(context),
-                        icon: const Icon(Icons.open_in_new_rounded),
-                        label: const Text('Open Full NIRA Workspace'),
-                      ),
-                      const SizedBox(height: 10),
-                      Text(
-                        'Opens the original NIRA application in a separate tab. Its tools, account and existing data remain in the original workspace.',
-                        style: TextStyle(color: nir.secondaryText, fontSize: 12, height: 1.45),
                       ),
                     ],
                   ),
                 ),
-                const SizedBox(height: 20),
-                LayoutBuilder(
-                  builder: (context, constraints) {
-                    final columns = constraints.maxWidth >= 720 ? 3 : (constraints.maxWidth >= 420 ? 2 : 1);
-                    final cards = [
-                      _NiraCapability(
-                        icon: Icons.auto_awesome_rounded,
-                        title: 'Prompt Generator',
-                        description:
-                            'Build structured, pedagogically sound prompts for professional ELT tasks.',
-                      ),
-                      _NiraCapability(
-                        icon: Icons.menu_book_rounded,
-                        title: 'Lesson Planner',
-                        description:
-                            'Create TESOL-aligned lessons with PPP/TBL stages, timings and materials.',
-                      ),
-                      _NiraCapability(
-                        icon: Icons.insights_rounded,
-                        title: 'IELTS Generator',
-                        description:
-                            'Generate band-targeted IELTS tasks for Writing, Reading and Speaking.',
-                      ),
-                      _NiraCapability(
-                        icon: Icons.fact_check_rounded,
-                        title: 'Error Correction',
-                        description:
-                            'Provide detailed corrective feedback with CEFR and linguistic notes.',
-                      ),
-                      _NiraCapability(
-                        icon: Icons.description_rounded,
-                        title: 'Worksheet Builder',
-                        description:
-                            'Create print-ready classroom worksheets with exercises and answer keys.',
-                      ),
-                      _NiraCapability(
-                        icon: Icons.library_books_rounded,
-                        title: 'Prompt Library',
-                        description:
-                            'Browse curated, classroom-ready prompts organised by ELT task and skill.',
-                      ),
-                      _NiraCapability(
-                        icon: Icons.forum_rounded,
-                        title: 'Pedagogical AI Assistant',
-                        description:
-                            'Get teacher-focused support across professional ELT workflows.',
-                      ),
-                    ];
-                    return GridView.count(
-                      crossAxisCount: columns,
-                      shrinkWrap: true,
-                      physics: const NeverScrollableScrollPhysics(),
-                      mainAxisSpacing: 12,
-                      crossAxisSpacing: 12,
-                      childAspectRatio: columns == 1 ? 2.1 : 1.25,
-                      children: cards
-                          .map((card) => _CapabilityCard(card: card))
-                          .toList(),
-                    );
-                  },
+                TextButton.icon(
+                  onPressed: () => _openWorkspace(context),
+                  icon: const Icon(Icons.open_in_new_rounded, size: 16),
+                  label: const Text('Open separately'),
                 ),
               ],
             ),
           ),
-        ),
-      ),
-    );
-  }
-}
-
-class _NiraCapability {
-  const _NiraCapability({
-    required this.icon,
-    required this.title,
-    required this.description,
-  });
-
-  final IconData icon;
-  final String title;
-  final String description;
-}
-
-class _CapabilityCard extends StatelessWidget {
-  const _CapabilityCard({required this.card});
-
-  final _NiraCapability card;
-
-  @override
-  Widget build(BuildContext context) {
-    final nir = context.nir;
-    final cs = context.cs;
-    return Container(
-      padding: const EdgeInsets.all(18),
-      decoration: BoxDecoration(
-        color: nir.surface,
-        borderRadius: BorderRadius.circular(18),
-        border: Border.all(color: nir.border),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Icon(card.icon, color: cs.primary, size: 24),
-          const SizedBox(height: 12),
-          Text(card.title, style: const TextStyle(fontWeight: FontWeight.w700)),
-          const SizedBox(height: 7),
           Expanded(
-            child: Text(
-              card.description,
-              style: TextStyle(color: nir.secondaryText, fontSize: 13, height: 1.4),
+            child: ClipRect(
+              child: NiraEmbeddedWorkspace(uri: _workspaceUri),
             ),
           ),
         ],
