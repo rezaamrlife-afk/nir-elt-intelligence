@@ -249,6 +249,64 @@ class NiraService {
     return 0;
   }
 
+  Future<Map<String, dynamic>> loadProfile() async {
+    await _ensureFreshSession();
+    final token = _accessToken!;
+    final response = await _http.get(
+      Uri.parse('$_supabaseUrl/auth/v1/user'),
+      headers: _restHeaders(token),
+    ).timeout(const Duration(seconds: 20));
+    final data = _decode(response);
+    if (response.statusCode < 200 || response.statusCode >= 300) {
+      throw NiraException(_errorMessage(data, 'Could not load NIRA profile.'));
+    }
+    return data;
+  }
+
+  Future<Map<String, dynamic>> loadAnalytics() async {
+    await _ensureFreshSession();
+    final token = _accessToken!;
+    final uid = _userId;
+    if (uid == null) throw const NiraException('Sign in to NIRA first.');
+    final uri = Uri.parse('$_supabaseUrl/rest/v1/nira_requests').replace(queryParameters: {
+      'select': 'tool,success',
+      'user_id': 'eq.$uid',
+      'order': 'created_at.desc',
+    });
+    final response = await _http.get(
+      uri,
+      headers: {..._restHeaders(token), 'Prefer': 'count=exact', 'Range': '0-999'},
+    ).timeout(const Duration(seconds: 20));
+    if (response.statusCode < 200 || response.statusCode >= 300) {
+      throw NiraException(_errorMessage(_decode(response), 'Could not load NIRA analytics.'));
+    }
+    final rows = jsonDecode(response.body);
+    final tools = <String, int>{};
+    var successful = 0;
+    var failed = 0;
+    if (rows is List) {
+      for (final row in rows.whereType<Map>()) {
+        final tool = row['tool']?.toString() ?? 'general';
+        tools[tool] = (tools[tool] ?? 0) + 1;
+        if (row['success'] == true) {
+          successful++;
+        } else {
+          failed++;
+        }
+      }
+    }
+    final range = response.headers['content-range'] ?? '';
+    final totalText = range.contains('/') ? range.split('/').last : '';
+    final total = int.tryParse(totalText) ?? (rows is List ? rows.length : 0);
+    return {
+      'total': total,
+      'sampled': rows is List ? rows.length : 0,
+      'successful': successful,
+      'failed': failed,
+      'tools': tools,
+    };
+  }
+
   Future<List<Map<String, dynamic>>> loadSavedWork() async {
     await _ensureFreshSession();
     final token = _accessToken;
