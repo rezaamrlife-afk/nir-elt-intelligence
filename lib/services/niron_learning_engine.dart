@@ -16,7 +16,7 @@ class NironLearningEngine {
         .toList();
     final findings = <String>[];
 
-    if (text.isNotEmpty && !RegExp(r'^[A-Z“"\']').hasMatch(text)) {
+    if (RegExp(r'^[a-z]').hasMatch(text)) {
       findings.add('Capitalisation: begin the sentence with a capital letter.');
     }
     if (text.isNotEmpty && !RegExp(r'[.!?]["’”]?$').hasMatch(text)) {
