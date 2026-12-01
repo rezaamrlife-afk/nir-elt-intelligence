@@ -4,6 +4,13 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 
 import 'niron_local_store.dart';
 
+/// Result of a bidirectional cloud sync.
+class CloudSyncResult {
+  const CloudSyncResult({required this.recordCount, required this.chats});
+  final int recordCount;
+  final List<Map<String, dynamic>> chats;
+}
+
 /// Cloud layer for NIR Intelligence only. Local storage remains the recovery copy.
 class NirCloudService {
   NirCloudService._();
@@ -44,7 +51,7 @@ class NirCloudService {
 
   /// Merge local and cloud records by stable IDs, then write the merged snapshot
   /// back to both stores. Existing local data is never cleared.
-  Future<int> sync({
+  Future<CloudSyncResult> sync({
     required NironLocalStore localStore,
     required List<Map<String, dynamic>> chats,
     required Map<String, dynamic> profile,
@@ -90,8 +97,11 @@ class NirCloudService {
       for (final item in allLocal[keyName] ?? const <Map<String, dynamic>>[]) {
         final id = (item['id'] ?? '').toString();
         if (id.isEmpty) continue;
-        // The current device wins a same-ID conflict; different IDs are merged.
-        merged[id] = item;
+        // Keep the newest version of a same-ID record across devices.
+        final previous = merged[id];
+        final oldTime = DateTime.tryParse((previous?['updatedAt'] ?? previous?['createdAt'] ?? '').toString()) ?? DateTime.fromMillisecondsSinceEpoch((previous?['ts'] as num?)?.toInt() ?? 0);
+        final newTime = DateTime.tryParse((item['updatedAt'] ?? item['createdAt'] ?? '').toString()) ?? DateTime.fromMillisecondsSinceEpoch((item['ts'] as num?)?.toInt() ?? 0);
+        if (previous == null || !oldTime.isAfter(newTime)) merged[id] = item;
       }
       mergedCount += merged.length;
       for (final item in merged.entries) {
@@ -135,6 +145,7 @@ class NirCloudService {
       'updated_at': DateTime.now().toUtc().toIso8601String(),
     }, onConflict: 'user_id');
 
-    return mergedCount;
+    final mergedChats = (allLocal['chats'] ?? const <Map<String, dynamic>>[]).map((chat) => Map<String, dynamic>.from(chat)).toList()..sort((a, b) => ((b['ts'] as num?)?.toInt() ?? 0).compareTo((a['ts'] as num?)?.toInt() ?? 0));
+    return CloudSyncResult(recordCount: mergedCount, chats: mergedChats);
   }
 }
