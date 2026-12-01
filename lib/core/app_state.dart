@@ -309,6 +309,38 @@ class AppState extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// Applies a cloud-merged profile to this device without touching learning
+  /// collections or navigation state.
+  void restoreCloudProfile(Map<String, dynamic> profile) {
+    profileName = (profile['display_name'] ?? profileName).toString();
+    profileLevel = (profile['level'] ?? profileLevel).toString();
+    profileGoal = (profile['goal'] ?? profileGoal).toString();
+    role = (profile['role'] ?? role).toString();
+
+    final cloudFields = profile['role_fields'];
+    if (cloudFields is Map) {
+      pf = {
+        ...pf,
+        ...cloudFields.map((key, value) => MapEntry(key.toString(), value.toString())),
+      };
+    }
+    final cloudPreferences = profile['preferences'];
+    if (cloudPreferences is Map) {
+      prefs = {
+        ...prefs,
+        ...cloudPreferences.map((key, value) => MapEntry(key.toString(), value.toString())),
+      };
+    }
+
+    _p.setString('p_name', profileName);
+    _p.setString('p_level', profileLevel);
+    _p.setString('p_goal', profileGoal);
+    _p.setString('role', role);
+    _writeMap('pf', pf);
+    _writeMap('prefs', prefs);
+    notifyListeners();
+  }
+
   void saveRoleProfile(String newRole, Map<String, String> data) {
     role = newRole;
     pf = {...pf, ...data};
