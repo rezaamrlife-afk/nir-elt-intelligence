@@ -398,6 +398,18 @@ Respond as an experienced TESOL educator. Prioritise practical classroom applica
     }
   }
 
+  void _openSaved(Map<String, dynamic> item) {
+    final toolName = (item['tool'] ?? '').toString();
+    final tool = _NiraTool.values.where((candidate) => candidate.label == toolName).firstOrNull;
+    setState(() {
+      if (tool != null) _tool = tool;
+      _result = (item['output'] ?? item['content'] ?? '').toString();
+      _showSavedWork = false;
+      _showHistory = false;
+      _error = null;
+    });
+  }
+
   Future<void> _deleteSaved(Map<String, dynamic> item) async {
     final id = item['id']?.toString();
     if (id == null) return;
@@ -732,6 +744,14 @@ Respond as an experienced TESOL educator. Prioritise practical classroom applica
                 Text((item['tool'] ?? 'NIRA').toString(), style: Theme.of(context).textTheme.bodySmall),
                 const SizedBox(height: 8),
                 Text((item['output'] ?? item['content'] ?? '').toString(), maxLines: 5, overflow: TextOverflow.ellipsis),
+                Align(
+                  alignment: AlignmentDirectional.centerEnd,
+                  child: TextButton.icon(
+                    onPressed: () => _openSaved(item),
+                    icon: const Icon(Icons.open_in_new_rounded, size: 16),
+                    label: const Text('Open saved output'),
+                  ),
+                ),
               ]),
             ),
           ),
