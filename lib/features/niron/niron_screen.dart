@@ -1365,10 +1365,55 @@ class _NironScreenState extends State<NironScreen> {
       String result;
       var method = 'niron-worker-ai';
       try {
-        result = await _api.chat(
-          systemPrompt: 'You are NIRON Vocabulary Learning Lab. Create a concise CEFR-aligned micro lesson using only the supplied target word and learner data. Include meaning confirmation, collocations, one natural example, a short gap-fill question, and its answer under a clearly labelled answer line. If mother language is fa or tr, add a brief translation. Never claim a score or modify learner records.',
-          userPrompt: 'Target word: $term\\nCEFR: $_cefr\\nSaved meaning: ${item['meaning'] ?? 'not saved'}\\nSaved example: ${item['example'] ?? 'not saved'}\\nSaved translation: ${item['translation'] ?? 'not saved'}\\nLearner language: ${_motherLanguage ?? 'English only'}. Create a useful micro lesson and one retrieval question.',
+        // Use the original NIRON Vercel API (/api/grok), just like Core and
+        // Grammar explanations. Learning Lab must not depend on the separate
+        // Worker-only /api/chat route or a second Groq credential.
+        final response = await _api.analyze(
+          topic: term,
+          cefrLevel: (item['cefr'] ?? _cefr).toString(),
+          ieltsBand: _ielts,
+          type: 'vocabulary',
+          motherLanguage: _motherLanguage,
         );
+        final output = Map<String, dynamic>.from(response['output'] as Map);
+        final core = output['core_content'] is Map
+            ? Map<String, dynamic>.from(output['core_content'] as Map)
+            : <String, dynamic>{};
+        final analysis = output['analysis'] is Map
+            ? Map<String, dynamic>.from(output['analysis'] as Map)
+            : <String, dynamic>{};
+        final application = output['ielts_application'] is Map
+            ? Map<String, dynamic>.from(output['ielts_application'] as Map)
+            : <String, dynamic>{};
+        final practice = output['practice'] is Map
+            ? Map<String, dynamic>.from(output['practice'] as Map)
+            : <String, dynamic>{};
+        final collocations = (core['collocations'] as List? ?? [])
+            .map((value) => value.toString())
+            .where((value) => value.trim().isNotEmpty)
+            .join(' · ');
+        final controlled = (practice['controlled'] as List? ?? [])
+            .map((value) => value.toString())
+            .where((value) => value.trim().isNotEmpty)
+            .take(2)
+            .join('\\n');
+        result = [
+          'Vocabulary micro-lesson · Original NIRON API',
+          'Target word: $term',
+          'CEFR target: ${item['cefr'] ?? _cefr}',
+          if ((core['definition'] ?? '').toString().trim().isNotEmpty)
+            'Meaning: ${core['definition']}',
+          if ((core['translation'] ?? item['translation'] ?? '').toString().trim().isNotEmpty)
+            'Translation: ${core['translation'] ?? item['translation']}',
+          if (collocations.isNotEmpty) 'Collocations: $collocations',
+          if ((analysis['difficulty_note'] ?? '').toString().trim().isNotEmpty)
+            'Learning focus: ${analysis['difficulty_note']}',
+          if ((application['writing_task2_example'] ?? '').toString().trim().isNotEmpty)
+            'IELTS example: ${application['writing_task2_example']}',
+          if (controlled.isNotEmpty) 'Retrieval practice:\\n$controlled',
+          'Your saved vocabulary and review data remain unchanged.',
+        ].join('\\n\\n');
+        method = 'original-niron-api';
       } on NironApiException {
         final meaning = (item['meaning'] ?? '').toString().trim();
         final example = (item['example'] ?? '').toString().trim();
