@@ -82,6 +82,10 @@ class _NiraScreenState extends State<NiraScreen> {
     'Multiple Choice',
   };
   String _worksheetAnswerKey = 'Include answer key';
+  bool _includeVocabularyImages = false;
+  bool _loadingWorksheetImages = false;
+  List<Map<String, String>> _worksheetImages = [];
+
   bool _includeAnswerKey = true;
   bool _includeTeacherNotes = true;
   bool _busy = false;
@@ -366,7 +370,9 @@ TEACHER NOTES: ${_includeTeacherNotes ? 'Include concise teacher notes.' : 'Do n
 
 Include a clear title and learning objective, student instructions for each task, 8–12 items per exercise, authentic contexts and progression from controlled to freer practice.
 CEFR guidance: ${_levelGuidance(_level)}
-Ensure every task is clear, accurate, level-appropriate and immediately printable.''';
+Ensure every task is clear, accurate, level-appropriate and immediately printable.
+${_includeVocabularyImages && _focus == 'Vocabulary' && (_level == 'A1' || _level == 'A2') ? '''
+IMAGE PLACEHOLDERS: Add up to four concrete, easily photographed English nouns using exactly {{IMAGE:word}} on a separate paragraph line immediately before the related exercise item. Use only single lowercase English nouns. Never place placeholders inside tables, lists or sentences. Do not use abstract concepts, verbs or adjectives.''' : ''}''';
       case _NiraTool.reflection:
         final description = _unit.text.trim();
         if (description.isEmpty) throw const NiraException('Describe the lesson before requesting a reflection.');
@@ -717,6 +723,12 @@ RESPONSE STANDARDS:
     try {
       final result = await NiraService.instance.generate(prompt);
       succeeded = true;
+      if (_tool == _NiraTool.worksheet && _includeVocabularyImages &&
+          _focus == 'Vocabulary' && (_level == 'A1' || _level == 'A2')) {
+        await _resolveWorksheetImages(result);
+      } else {
+        _worksheetImages = [];
+      }
       if (mounted) setState(() {
         _result = result;
         _usageCount++;
@@ -750,6 +762,29 @@ RESPONSE STANDARDS:
       }
       if (mounted) setState(() => _busy = false);
     }
+  }
+
+  Future<void> _resolveWorksheetImages(String output) async {
+    final matches = RegExp(r'\{\{IMAGE:([a-z0-9_-]+)\}\}', caseSensitive: false)
+        .allMatches(output)
+        .map((match) => match.group(1)!.toLowerCase())
+        .toSet()
+        .take(4)
+        .toList();
+    if (matches.isEmpty) {
+      _worksheetImages = [];
+      _loadingWorksheetImages = false;
+      return;
+    }
+    _loadingWorksheetImages = true;
+    _worksheetImages = [];
+    if (mounted) setState(() {});
+    final images = await Future.wait(
+      matches.map((word) => NiraService.instance.searchVocabularyImage(word)),
+    );
+    _worksheetImages = images.whereType<Map<String, String>>().toList();
+    _loadingWorksheetImages = false;
+    if (mounted) setState(() {});
   }
 
   List<_NiraTool> _suggestedNextTools() => switch (_tool) {
@@ -987,6 +1022,14 @@ RESPONSE STANDARDS:
           _field('Student writing (maximum 400 words)', _studentText, lines: 7, hint: 'Paste the student text here'),
         ],
         if (_tool == _NiraTool.worksheet) ...[
+          if (_focus == 'Vocabulary' && (_level == 'A1' || _level == 'A2'))
+            SwitchListTile(
+              contentPadding: EdgeInsets.zero,
+              title: const Text('Add vocabulary images'),
+              subtitle: const Text('Find up to four concrete vocabulary images for this A1/A2 worksheet'),
+              value: _includeVocabularyImages,
+              onChanged: (value) => setState(() => _includeVocabularyImages = value),
+            ),
           const Text('Exercise types · choose all that apply', style: TextStyle(fontWeight: FontWeight.w600)),
           Wrap(spacing: 8, runSpacing: 4, children: [
             for (final type in const ['Gap-fill', 'Multiple Choice', 'Feedback Practice', 'Matching', 'Word Order', 'Short Answer', 'Translation', 'Writing Task'])
@@ -1538,7 +1581,55 @@ RESPONSE STANDARDS:
                   child: Text('Your NIRA-generated lesson resource or feedback will appear here.', textAlign: TextAlign.center),
                 )
               else ...[
-                SelectableText(_result, style: const TextStyle(height: 1.55)),
+                SelectableText(
+                  _result.replaceAll(RegExp(r'\{\{IMAGE:[a-z0-9_-]+\}\}', caseSensitive: false), '').trim(),
+                  style: const TextStyle(height: 1.55),
+                ),
+                if (_loadingWorksheetImages)
+                  const Padding(
+                    padding: EdgeInsets.symmetric(vertical: 12),
+                    child: Row(children: [SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2)), SizedBox(width: 10), Text('Finding vocabulary images…')]),
+                  ),
+                if (_worksheetImages.isNotEmpty) ...[
+                  const Divider(height: 24),
+                  const Text('Vocabulary image support', style: TextStyle(fontWeight: FontWeight.w700)),
+                  const SizedBox(height: 10),
+                  Wrap(
+                    spacing: 12,
+                    runSpacing: 12,
+                    children: [
+                      for (final item in _worksheetImages)
+                        SizedBox(
+                          width: 150,
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              ClipRRect(
+                                borderRadius: BorderRadius.circular(10),
+                                child: Image.network(
+                                  item['url']!,
+                                  width: 150,
+                                  height: 105,
+                                  fit: BoxFit.cover,
+                                  errorBuilder: (_, __, ___) => Container(
+                                    width: 150, height: 105, alignment: Alignment.center,
+                                    color: Theme.of(context).colorScheme.surfaceContainerHighest,
+                                    child: const Icon(Icons.image_not_supported_outlined),
+                                  ),
+                                ),
+                              ),
+                              const SizedBox(height: 5),
+                              Text(item['word']!, style: const TextStyle(fontWeight: FontWeight.w600)),
+                              TextButton(
+                                onPressed: () => Clipboard.setData(ClipboardData(text: item['pageURL']!)),
+                                child: const Text('Copy image source'),
+                              ),
+                            ],
+                          ),
+                        ),
+                    ],
+                  ),
+                ],
                 if (_suggestedNextTools().isNotEmpty) ...[
                   const Divider(height: 28),
                   const Text('Continue your teaching workflow', style: TextStyle(fontWeight: FontWeight.w700)),
