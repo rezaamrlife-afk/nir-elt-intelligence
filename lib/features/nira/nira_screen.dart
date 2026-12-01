@@ -68,7 +68,11 @@ class _NiraScreenState extends State<NiraScreen> {
   bool _showSavedWork = false;
   bool _showHistory = false;
   bool _showOverview = true;
+  bool _showAnalytics = false;
+  bool _showProfile = false;
   int _usageCount = 0;
+  Map<String, dynamic> _profile = {};
+  Map<String, dynamic> _analytics = {};
   List<Map<String, dynamic>> _savedItems = [];
   List<Map<String, dynamic>> _historyItems = [];
 
@@ -419,12 +423,16 @@ Respond as an experienced TESOL educator. Prioritise practical classroom applica
         NiraService.instance.loadSavedWork(),
         NiraService.instance.loadActivityHistory(),
         NiraService.instance.loadTodayUsage(),
+        NiraService.instance.loadProfile(),
+        NiraService.instance.loadAnalytics(),
       ]);
       if (mounted) {
         setState(() {
           _savedItems = values[0] as List<Map<String, dynamic>>;
           _historyItems = values[1] as List<Map<String, dynamic>>;
           _usageCount = values[2] as int;
+          _profile = values[3] as Map<String, dynamic>;
+          _analytics = values[4] as Map<String, dynamic>;
         });
       }
     } catch (e) {
@@ -588,6 +596,7 @@ RESPONSE STANDARDS:
       if (mounted) {
         setState(() {
           _assistantHistory.add({'role': 'assistant', 'content': answer});
+          _usageCount++;
         });
       }
     } catch (e) {
@@ -637,7 +646,10 @@ RESPONSE STANDARDS:
     try {
       final result = await NiraService.instance.generate(prompt);
       succeeded = true;
-      if (mounted) setState(() => _result = result);
+      if (mounted) setState(() {
+        _result = result;
+        _usageCount++;
+      });
     } catch (e) {
       failure = e.toString();
       if (mounted) setState(() => _error = failure);
@@ -1108,6 +1120,101 @@ RESPONSE STANDARDS:
     );
   }
 
+  Future<void> _sendProfilePasswordReset() async {
+    final email = NiraService.instance.email;
+    if (email == null || email.isEmpty) return;
+    try {
+      await NiraService.instance.sendPasswordReset(email);
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('If the account exists, password reset instructions have been sent.')),
+        );
+      }
+    } catch (e) {
+      if (mounted) setState(() => _error = e.toString());
+    }
+  }
+
+  Widget _profilePanel(ColorScheme cs) {
+    final metadata = _profile['user_metadata'] is Map ? _profile['user_metadata'] as Map : const {};
+    final name = (metadata['full_name'] ?? metadata['name'] ?? metadata['display_name'] ?? 'NIRA member').toString();
+    final email = (_profile['email'] ?? NiraService.instance.email ?? '').toString();
+    final created = DateTime.tryParse((_profile['created_at'] ?? '').toString());
+    final memberSince = created == null ? '—' : '${created.year}-${created.month.toString().padLeft(2, '0')}-${created.day.toString().padLeft(2, '0')}';
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.all(20),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          Row(children: [
+            CircleAvatar(radius: 28, child: Text(name.isNotEmpty ? name[0].toUpperCase() : 'N')),
+            const SizedBox(width: 14),
+            Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text(name, style: Theme.of(context).textTheme.titleLarge),
+              Text(email, style: Theme.of(context).textTheme.bodySmall),
+            ])),
+          ]),
+          const Divider(height: 28),
+          _profileRow('Account email', email),
+          _profileRow('Member since', memberSince),
+          _profileRow('Subscription', NiraService.instance.plan.toUpperCase()),
+          _profileRow('Saved work', '${_savedItems.length} items'),
+          const SizedBox(height: 16),
+          OutlinedButton.icon(
+            onPressed: _sendProfilePasswordReset,
+            icon: const Icon(Icons.lock_reset_rounded),
+            label: const Text('Send password reset link'),
+          ),
+          const SizedBox(height: 8),
+          const Text('Your NIRA identity and subscription are read from the original NIRA Supabase project. Your NIR Intelligence account remains separate.', style: TextStyle(fontSize: 12)),
+        ]),
+      ),
+    );
+  }
+
+  Widget _profileRow(String label, String value) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 8),
+      child: Row(children: [
+        Expanded(child: Text(label, style: Theme.of(context).textTheme.bodySmall)),
+        Text(value, style: const TextStyle(fontWeight: FontWeight.w600)),
+      ]),
+    );
+  }
+
+  Widget _analyticsPanel(ColorScheme cs) {
+    final tools = _analytics['tools'] is Map ? Map<String, dynamic>.from(_analytics['tools'] as Map) : <String, dynamic>{};
+    final sorted = tools.entries.toList()..sort((a, b) => (b.value as num).compareTo(a.value as num));
+    final total = (_analytics['total'] as num?)?.toInt() ?? 0;
+    final successful = (_analytics['successful'] as num?)?.toInt() ?? 0;
+    final failed = (_analytics['failed'] as num?)?.toInt() ?? 0;
+    final sampled = (_analytics['sampled'] as num?)?.toInt() ?? 0;
+    final rate = sampled == 0 ? 0 : (successful / sampled * 100).round();
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      Text('NIRA Analytics', style: Theme.of(context).textTheme.titleLarge),
+      const SizedBox(height: 14),
+      Wrap(spacing: 12, runSpacing: 12, children: [
+        _statCard('Total requests', '$total', Icons.bolt_rounded, cs),
+        _statCard('Successful (sample)', '$successful', Icons.check_circle_outline, cs),
+        _statCard('Failed (sample)', '$failed', Icons.error_outline, cs),
+        _statCard('Success rate (sample)', '$rate%', Icons.insights_rounded, cs),
+      ]),
+      const SizedBox(height: 18),
+      Text('Most-used tools', style: Theme.of(context).textTheme.titleMedium),
+      const SizedBox(height: 8),
+      if (sorted.isEmpty)
+        const Text('No recorded NIRA activity yet.')
+      else
+        for (final entry in sorted.take(8))
+          ListTile(
+            dense: true,
+            contentPadding: EdgeInsets.zero,
+            title: Text(entry.key.replaceAll('_', ' ')),
+            trailing: Text('${entry.value}'),
+          ),
+      Text('Tool breakdown and success rate use the latest $sampled activity records. Total requests are counted from the original NIRA activity table.', style: Theme.of(context).textTheme.bodySmall),
+    ]);
+  }
+
   Widget _historyPanel(ColorScheme cs) {
     if (_savedBusy) return const Center(child: CircularProgressIndicator());
     if (_historyItems.isEmpty) return const Center(child: Padding(
@@ -1248,9 +1355,36 @@ RESPONSE STANDARDS:
                 icon: const Icon(Icons.history_rounded),
                 label: const Text('Activity History'),
               ),
+              OutlinedButton.icon(
+                onPressed: _savedBusy ? null : () {
+                  setState(() {
+                    _showAnalytics = true;
+                    _showProfile = false;
+                    _showOverview = false;
+                    _showSavedWork = false;
+                    _showHistory = false;
+                  });
+                },
+                icon: const Icon(Icons.insights_rounded),
+                label: const Text('Analytics'),
+              ),
+              OutlinedButton.icon(
+                onPressed: _savedBusy ? null : () {
+                  setState(() {
+                    _showProfile = true;
+                    _showAnalytics = false;
+                    _showOverview = false;
+                    _showSavedWork = false;
+                    _showHistory = false;
+                  });
+                },
+                icon: const Icon(Icons.account_circle_outlined),
+                label: const Text('Profile'),
+              ),
             ]),
             const SizedBox(height: 12),
-            DropdownButtonFormField<_NiraTool>(
+            if (!_showOverview && !_showSavedWork && !_showHistory && !_showAnalytics && !_showProfile)
+              DropdownButtonFormField<_NiraTool>(
               value: _tool,
               isExpanded: true,
               decoration: const InputDecoration(labelText: 'Teacher Intelligence tool', border: OutlineInputBorder()),
@@ -1266,10 +1400,16 @@ RESPONSE STANDARDS:
               }),
             ),
             const SizedBox(height: 14),
-            if (_showSavedWork)
+            if (_showOverview)
+              _overviewPanel(cs)
+            else if (_showSavedWork)
               _savedPanel()
             else if (_showHistory)
               _historyPanel(cs)
+            else if (_showAnalytics)
+              _analyticsPanel(cs)
+            else if (_showProfile)
+              _profilePanel(cs)
             else if (wide)
               Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
                 Expanded(flex: 5, child: form),
