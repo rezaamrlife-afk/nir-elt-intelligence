@@ -29,6 +29,45 @@ class NiraService {
   String? get userId => _userId;
   String get plan => _plan;
 
+
+  Future<bool> signUp({required String email, required String password}) async {
+    final response = await _http.post(
+      Uri.parse('$_supabaseUrl/auth/v1/signup'),
+      headers: {'apikey': _supabaseAnonKey, 'Content-Type': 'application/json'},
+      body: jsonEncode({'email': email.trim(), 'password': password}),
+    ).timeout(const Duration(seconds: 20));
+    final data = _decode(response);
+    if (response.statusCode < 200 || response.statusCode >= 300) {
+      throw NiraException(_errorMessage(data, 'Could not create your NIRA account.'));
+    }
+    final token = data['access_token']?.toString();
+    final refresh = data['refresh_token']?.toString();
+    if (token == null || token.isEmpty || refresh == null || refresh.isEmpty) return false;
+    _accessToken = token;
+    _refreshToken = refresh;
+    final expiresIn = data['expires_in'];
+    _expiresAt = DateTime.now().add(Duration(seconds: expiresIn is num ? expiresIn.toInt() : 3600));
+    final user = data['user'];
+    _email = user is Map ? user['email']?.toString() : email.trim();
+    _userId = user is Map ? user['id']?.toString() : null;
+    final metadata = user is Map && user['app_metadata'] is Map ? user['app_metadata'] as Map : const {};
+    _plan = metadata['plan'] == 'pro' ? 'pro' : 'free';
+    await _persistSession();
+    return true;
+  }
+
+  Future<void> sendPasswordReset(String email) async {
+    if (email.trim().isEmpty) throw const NiraException('Enter your NIRA account email first.');
+    final response = await _http.post(
+      Uri.parse('$_supabaseUrl/auth/v1/recover'),
+      headers: {'apikey': _supabaseAnonKey, 'Content-Type': 'application/json'},
+      body: jsonEncode({'email': email.trim()}),
+    ).timeout(const Duration(seconds: 20));
+    if (response.statusCode < 200 || response.statusCode >= 300) {
+      throw NiraException(_errorMessage(_decode(response), 'Could not send the password reset email.'));
+    }
+  }
+
   Future<void> signIn({required String email, required String password}) async {
     final uri = Uri.parse('$_supabaseUrl/auth/v1/token?grant_type=password');
     final response = await _http
@@ -146,6 +185,7 @@ class NiraService {
   }
 
   Future<List<Map<String, dynamic>>> loadSavedWork() async {
+    await _ensureFreshSession();
     final token = _accessToken;
     final uid = _userId;
     if (token == null || uid == null) throw const NiraException('Sign in to NIRA first.');
@@ -166,6 +206,7 @@ class NiraService {
 
 
   Future<List<Map<String, dynamic>>> loadActivityHistory() async {
+    await _ensureFreshSession();
     final token = _accessToken;
     final uid = _userId;
     if (token == null || uid == null) throw const NiraException('Sign in to NIRA first.');
@@ -185,6 +226,7 @@ class NiraService {
   }
 
   Future<void> saveOutput({required String title, required String output, required String tool}) async {
+    await _ensureFreshSession();
     final token = _accessToken;
     final uid = _userId;
     if (token == null || uid == null) throw const NiraException('Sign in to NIRA first.');
@@ -209,6 +251,7 @@ class NiraService {
   }
 
   Future<void> setSavedStar(String id, bool starred) async {
+    await _ensureFreshSession();
     final token = _accessToken;
     final uid = _userId;
     if (token == null || uid == null) throw const NiraException('Sign in to NIRA first.');
@@ -227,6 +270,7 @@ class NiraService {
   }
 
   Future<void> deleteSavedWork(String id) async {
+    await _ensureFreshSession();
     final token = _accessToken;
     final uid = _userId;
     if (token == null || uid == null) throw const NiraException('Sign in to NIRA first.');
@@ -247,6 +291,7 @@ class NiraService {
       };
 
   Future<void> logRequest({required String tool, required bool success, int? durationMs, String? error}) async {
+    await _ensureFreshSession();
     final token = _accessToken;
     final uid = _userId;
     if (token == null || uid == null) return;
