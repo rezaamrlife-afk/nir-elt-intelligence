@@ -119,6 +119,26 @@ class NiraService {
     return data.whereType<Map>().map((row) => Map<String, dynamic>.from(row)).toList();
   }
 
+
+  Future<List<Map<String, dynamic>>> loadActivityHistory() async {
+    final token = _accessToken;
+    final uid = _userId;
+    if (token == null || uid == null) throw const NiraException('Sign in to NIRA first.');
+    final uri = Uri.parse('$_supabaseUrl/rest/v1/nira_requests').replace(queryParameters: {
+      'select': 'id,user_id,tool,created_at,duration_ms,success,error_msg',
+      'user_id': 'eq.$uid',
+      'order': 'created_at.desc',
+      'limit': '50',
+    });
+    final response = await _http.get(uri, headers: _restHeaders(token)).timeout(const Duration(seconds: 20));
+    if (response.statusCode < 200 || response.statusCode >= 300) {
+      throw NiraException(_errorMessage(_decode(response), 'Could not load NIRA activity history.'));
+    }
+    final data = jsonDecode(response.body);
+    if (data is! List) return [];
+    return data.whereType<Map>().map((row) => Map<String, dynamic>.from(row)).toList();
+  }
+
   Future<void> saveOutput({required String title, required String output, required String tool}) async {
     final token = _accessToken;
     final uid = _userId;
