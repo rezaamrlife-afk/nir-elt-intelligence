@@ -19,10 +19,12 @@ class NiraService {
   String? _accessToken;
   String? _email;
   String? _userId;
+  String _plan = 'free';
 
   bool get isSignedIn => _accessToken != null;
   String? get email => _email;
   String? get userId => _userId;
+  String get plan => _plan;
 
   Future<void> signIn({required String email, required String password}) async {
     final uri = Uri.parse('$_supabaseUrl/auth/v1/token?grant_type=password');
@@ -49,12 +51,15 @@ class NiraService {
     final user = data['user'];
     _email = user is Map ? user['email']?.toString() : email.trim();
     _userId = user is Map ? user['id']?.toString() : null;
+    final metadata = user is Map && user['app_metadata'] is Map ? user['app_metadata'] as Map : const {};
+    _plan = metadata['plan'] == 'pro' ? 'pro' : 'free';
   }
 
   void signOut() {
     _accessToken = null;
     _email = null;
     _userId = null;
+    _plan = 'free';
   }
 
   Future<String> generate(String prompt) async {
@@ -99,6 +104,31 @@ class NiraService {
     throw const NiraException('NIRA returned an empty response.');
   }
 
+
+
+  Future<int> loadTodayUsage() async {
+    final token = _accessToken;
+    final uid = _userId;
+    if (token == null || uid == null) throw const NiraException('Sign in to NIRA first.');
+    final today = DateTime.now().toUtc().toIso8601String().substring(0, 10);
+    final uri = Uri.parse('$_supabaseUrl/rest/v1/usage_daily').replace(queryParameters: {
+      'select': 'usage_count',
+      'user_id': 'eq.$uid',
+      'date': 'eq.$today',
+      'tool': 'eq.general',
+      'limit': '1',
+    });
+    final response = await _http.get(uri, headers: _restHeaders(token)).timeout(const Duration(seconds: 20));
+    if (response.statusCode < 200 || response.statusCode >= 300) {
+      throw NiraException(_errorMessage(_decode(response), 'Could not load NIRA usage.'));
+    }
+    final data = jsonDecode(response.body);
+    if (data is List && data.isNotEmpty && data.first is Map) {
+      final count = (data.first as Map)['usage_count'];
+      return count is num ? count.toInt() : 0;
+    }
+    return 0;
+  }
 
   Future<List<Map<String, dynamic>>> loadSavedWork() async {
     final token = _accessToken;
