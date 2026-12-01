@@ -752,6 +752,40 @@ RESPONSE STANDARDS:
     }
   }
 
+  List<_NiraTool> _suggestedNextTools() => switch (_tool) {
+        _NiraTool.lesson => [_NiraTool.worksheet, _NiraTool.error, _NiraTool.reflection],
+        _NiraTool.ielts => [_NiraTool.error, _NiraTool.worksheet],
+        _NiraTool.worksheet => [_NiraTool.lesson, _NiraTool.error],
+        _NiraTool.error => [_NiraTool.worksheet, _NiraTool.errors],
+        _NiraTool.reflection => [_NiraTool.cpd, _NiraTool.lesson],
+        _NiraTool.errors => [_NiraTool.worksheet, _NiraTool.cpd],
+        _NiraTool.cpd => [_NiraTool.reflection, _NiraTool.lesson],
+        _NiraTool.auditor => [_NiraTool.lesson, _NiraTool.worksheet],
+        _ => const [],
+      };
+
+  void _openNextTool(_NiraTool next) {
+    setState(() {
+      _tool = next;
+      _showOverview = false;
+      _showSavedWork = false;
+      _showHistory = false;
+      _showAnalytics = false;
+      _showProfile = false;
+      _error = null;
+      if (_topic.text.trim().isEmpty) _topic.text = 'General English';
+      if (next == _NiraTool.error && _result.isNotEmpty) {
+        _studentText.text = '';
+      }
+      if (next == _NiraTool.reflection && _result.isNotEmpty) {
+        _unit.text = 'Previous teaching material / lesson output:\n\n$_result';
+      }
+      if (next == _NiraTool.auditor && _result.isNotEmpty) {
+        _unit.text = _result;
+      }
+    });
+  }
+
   Widget _field(
     String label,
     TextEditingController controller, {
@@ -1503,8 +1537,34 @@ RESPONSE STANDARDS:
                   padding: EdgeInsets.symmetric(vertical: 34),
                   child: Text('Your NIRA-generated lesson resource or feedback will appear here.', textAlign: TextAlign.center),
                 )
-              else
+              else ...[
                 SelectableText(_result, style: const TextStyle(height: 1.55)),
+                if (_suggestedNextTools().isNotEmpty) ...[
+                  const Divider(height: 28),
+                  const Text('Continue your teaching workflow', style: TextStyle(fontWeight: FontWeight.w700)),
+                  const SizedBox(height: 8),
+                  Wrap(
+                    spacing: 8,
+                    runSpacing: 8,
+                    children: [
+                      for (final next in _suggestedNextTools())
+                        OutlinedButton.icon(
+                          onPressed: () => _openNextTool(next),
+                          icon: Icon(next.icon, size: 16),
+                          label: Text(switch (next) {
+                            _NiraTool.worksheet => 'Create worksheet',
+                            _NiraTool.error => 'Check student writing',
+                            _NiraTool.reflection => 'Reflect on lesson',
+                            _NiraTool.cpd => 'Build Micro-CPD',
+                            _NiraTool.lesson => 'Plan a lesson',
+                            _NiraTool.errors => 'Analyse error patterns',
+                            _ => next.label,
+                          }),
+                        ),
+                    ],
+                  ),
+                ],
+              ],
             ],
           ),
         ),
