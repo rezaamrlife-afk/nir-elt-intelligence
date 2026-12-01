@@ -61,6 +61,8 @@ class _NiraScreenState extends State<NiraScreen> {
   bool _savedBusy = false;
   bool _showSavedWork = false;
   bool _showHistory = false;
+  bool _showOverview = true;
+  int _usageCount = 0;
   List<Map<String, dynamic>> _savedItems = [];
   List<Map<String, dynamic>> _historyItems = [];
 
@@ -337,6 +339,28 @@ TEACHER REQUEST:
 $question
 
 Respond as an experienced TESOL educator. Prioritise practical classroom applicability, CEFR alignment, communicative learning, inclusion and clear rationale. Ask for essential missing context only when needed. Structure the response with concise headings, concrete steps and examples. Do not invent research citations.''';
+    }
+  }
+
+  Future<void> _loadOverviewData() async {
+    setState(() => _savedBusy = true);
+    try {
+      final values = await Future.wait([
+        NiraService.instance.loadSavedWork(),
+        NiraService.instance.loadActivityHistory(),
+        NiraService.instance.loadTodayUsage(),
+      ]);
+      if (mounted) {
+        setState(() {
+          _savedItems = values[0] as List<Map<String, dynamic>>;
+          _historyItems = values[1] as List<Map<String, dynamic>>;
+          _usageCount = values[2] as int;
+        });
+      }
+    } catch (e) {
+      if (mounted) setState(() => _error = e.toString());
+    } finally {
+      if (mounted) setState(() => _savedBusy = false);
     }
   }
 
@@ -765,6 +789,60 @@ Respond as an experienced TESOL educator. Prioritise practical classroom applica
     );
   }
 
+  Widget _overviewPanel(ColorScheme cs) {
+    if (_savedBusy) return const Center(child: CircularProgressIndicator());
+    final plan = NiraService.instance.plan;
+    final limit = plan == 'pro' ? 100 : 5;
+    final progress = (_usageCount / limit).clamp(0.0, 1.0);
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      Text('NIRA Teacher Intelligence Overview', style: Theme.of(context).textTheme.titleLarge),
+      const SizedBox(height: 14),
+      Wrap(spacing: 12, runSpacing: 12, children: [
+        _statCard('Plan', plan.toUpperCase(), Icons.workspace_premium_outlined, cs),
+        _statCard('Today', '$_usageCount / $limit', Icons.bolt_rounded, cs),
+        _statCard('Saved work', '${_savedItems.length}', Icons.bookmarks_outlined, cs),
+        _statCard('Recent activity', '${_historyItems.length}', Icons.history_rounded, cs),
+      ]),
+      const SizedBox(height: 18),
+      Text('Daily AI usage', style: Theme.of(context).textTheme.titleMedium),
+      const SizedBox(height: 8),
+      LinearProgressIndicator(value: progress, minHeight: 8),
+      const SizedBox(height: 8),
+      Text(
+        plan == 'pro' ? 'Pro allowance: 100 generations per UTC day.' : 'Free allowance: 5 generations per UTC day. Your original NIRA plan and server-side limit remain in control.',
+        style: Theme.of(context).textTheme.bodySmall,
+      ),
+      const SizedBox(height: 18),
+      FilledButton.icon(
+        onPressed: () => setState(() {
+          _showOverview = false;
+          _showSavedWork = false;
+          _showHistory = false;
+          _tool = _NiraTool.lesson;
+        }),
+        icon: const Icon(Icons.menu_book_rounded),
+        label: const Text('Start lesson planning'),
+      ),
+    ]);
+  }
+
+  Widget _statCard(String label, String value, IconData icon, ColorScheme cs) {
+    return SizedBox(
+      width: 160,
+      child: Card(
+        child: Padding(
+          padding: const EdgeInsets.all(14),
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Icon(icon, color: cs.primary),
+            const SizedBox(height: 10),
+            Text(value, style: Theme.of(context).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w800)),
+            Text(label, style: Theme.of(context).textTheme.bodySmall),
+          ]),
+        ),
+      ),
+    );
+  }
+
   Widget _historyPanel(ColorScheme cs) {
     if (_savedBusy) return const Center(child: CircularProgressIndicator());
     if (_historyItems.isEmpty) return const Center(child: Padding(
@@ -883,7 +961,15 @@ Respond as an experienced TESOL educator. Prioritise practical classroom applica
             Wrap(spacing: 8, runSpacing: 8, children: [
               OutlinedButton.icon(
                 onPressed: _savedBusy ? null : () {
-                  setState(() { _showSavedWork = true; _showHistory = false; });
+                  setState(() { _showOverview = true; _showSavedWork = false; _showHistory = false; });
+                  _loadOverviewData();
+                },
+                icon: const Icon(Icons.dashboard_outlined),
+                label: const Text('Overview'),
+              ),
+              OutlinedButton.icon(
+                onPressed: _savedBusy ? null : () {
+                  setState(() { _showSavedWork = true; _showHistory = false; _showOverview = false; });
                   _loadSaved();
                 },
                 icon: const Icon(Icons.bookmarks_outlined),
@@ -891,7 +977,7 @@ Respond as an experienced TESOL educator. Prioritise practical classroom applica
               ),
               OutlinedButton.icon(
                 onPressed: _savedBusy ? null : () {
-                  setState(() { _showHistory = true; _showSavedWork = false; });
+                  setState(() { _showHistory = true; _showSavedWork = false; _showOverview = false; });
                   _loadHistory();
                 },
                 icon: const Icon(Icons.history_rounded),
