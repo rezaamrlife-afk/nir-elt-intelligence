@@ -124,6 +124,13 @@ class _NiraScreenState extends State<NiraScreen> {
         _ => 'Apply appropriate CEFR expectations for this level.',
       };
 
+  String _assistantModeGuidance() => switch (_assistantMode) {
+        'Student Mode' => 'Act as a supportive English language tutor and exam coach. Give clear explanations, scaffold practice and feedback, and adapt language to the learner level.',
+        'Kids Mode' => 'Act as a warm, playful and age-appropriate English teacher for children. Use short instructions, simple language, safe activities and positive encouragement.',
+        'Free Chat' => 'Be a helpful conversational assistant for English learning and general questions. Stay accurate, friendly and clear.',
+        _ => 'Act as an experienced TESOL teacher educator. Prioritise lesson design, classroom management, assessment, CEFR alignment and practical teaching advice.',
+      };
+
   String _buildPrompt() {
     final topic = _topic.text.trim().isEmpty ? 'General English' : _topic.text.trim();
     switch (_tool) {
