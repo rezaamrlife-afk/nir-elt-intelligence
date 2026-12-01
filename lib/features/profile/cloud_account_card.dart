@@ -54,6 +54,7 @@ class _CloudAccountCardState extends State<CloudAccountCard> {
         'preferences': app.prefs,
       },
     );
+    app.restoreCloudProfile(result.profile);
     app.chats
       ..clear()
       ..addAll(result.chats.map((chat) => Chat.fromJson(chat)));
