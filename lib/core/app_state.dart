@@ -8,6 +8,8 @@ import '../data/models.dart';
 import '../data/modes.dart';
 import '../data/samples.dart';
 import '../services/ai_service.dart';
+import '../services/nir_cloud_service.dart';
+import '../services/niron_local_store.dart';
 import '../services/groq_ai_service.dart';
 import 'web_sync.dart' as web;
 
@@ -102,9 +104,53 @@ class AppState extends ChangeNotifier {
   void _saveChats() {
     if (!saveHistory) {
       _p.setString('chats', '[]');
+      _scheduleCloudSync();
       return;
     }
     _p.setString('chats', jsonEncode(chats.map((c) => c.toJson()).toList()));
+    _scheduleCloudSync();
+  }
+
+  /// Debounced, best-effort cloud sync. Local persistence always happens first.
+  void _scheduleCloudSync() {
+    if (_cloudSyncInProgress || NirCloudService.instance.currentUser == null) return;
+    _cloudSyncDebounce?.cancel();
+    _cloudSyncDebounce = Timer(const Duration(seconds: 2), () async {
+      if (_cloudSyncInProgress || NirCloudService.instance.currentUser == null) return;
+      _cloudSyncInProgress = true;
+      try {
+        final result = await NirCloudService.instance.sync(
+          localStore: NironLocalStore(),
+          chats: chats.map((chat) => chat.toJson()).toList(),
+          profile: {
+            'display_name': profileName,
+            'level': profileLevel,
+            'goal': profileGoal,
+            'role': role,
+            'role_fields': pf,
+            'preferences': prefs,
+          },
+        );
+        final remote = <String, Chat>{
+          for (final raw in result.chats)
+            if (raw['id'] is String) raw['id'] as String: Chat.fromJson(raw),
+        };
+        for (final local in chats) {
+          final cloud = remote[local.id];
+          if (cloud == null || local.updated.isAfter(cloud.updated)) remote[local.id] = local;
+        }
+        chats = remote.values.toList()..sort((a, b) => b.updated.compareTo(a.updated));
+        if (activeId != null && !chats.any((chat) => chat.id == activeId)) activeId = null;
+        if (saveHistory) {
+          await _p.setString('chats', jsonEncode(chats.map((chat) => chat.toJson()).toList()));
+        }
+        notifyListeners();
+      } catch (_) {
+        // Offline/auth/cloud failures must never interrupt local app use.
+      } finally {
+        _cloudSyncInProgress = false;
+      }
+    });
   }
 
   Chat get current {
@@ -314,6 +360,8 @@ class AppState extends ChangeNotifier {
   String draftText = '';
   bool _resyncPending = false;
   Timer? _syncDebounce;
+  Timer? _cloudSyncDebounce;
+  bool _cloudSyncInProgress = false;
   final Set<bool Function()> _dirtyProbes = {};
 
   /// Starts browser event listeners (no-op outside the web).
