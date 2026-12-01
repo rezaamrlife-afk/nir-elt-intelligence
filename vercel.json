@@ -1,6 +1,6 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "installCommand": "rm -rf /tmp/flutter && git clone --depth 1 --branch stable https://github.com/flutter/flutter.git /tmp/flutter && /tmp/flutter/bin/flutter precache --web",
-  "buildCommand": "export PATH=/tmp/flutter/bin:$PATH && flutter pub get && flutter build web --release --base-href / --dart-define=NIRON_API_BASE_URL=\"$NIRON_API_BASE_URL\"",
+  "buildCommand": "export PATH=/tmp/flutter/bin:$PATH && bash scripts/vercel-build.sh",
   "outputDirectory": "build/web"
 }
