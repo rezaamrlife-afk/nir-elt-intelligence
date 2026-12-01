@@ -1,6 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 
-import '../lib/services/niron_learning_engine.dart';
+import 'package:nir_academy_ai/services/niron_learning_engine.dart';
 
 void main() {
   group('NironLearningEngine context feedback', () {
