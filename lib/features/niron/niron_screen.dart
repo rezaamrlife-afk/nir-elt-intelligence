@@ -1303,12 +1303,12 @@ class _NironScreenState extends State<NironScreen> {
       try {
         final aiFeedback = await _api.chat(
           systemPrompt: 'You are NIRON Context Practice, an expert ELT writing and grammar tutor. Give accurate, actionable feedback for the learner CEFR target. Do not invent a CEFR or IELTS score, do not claim a formal assessment, and distinguish clear errors from optional style improvements. Keep the original meaning. Use English for the main feedback. If the mother language is fa or tr, add a short, accurate explanation in that language after the English feedback.',
-          userPrompt: 'Learner CEFR target: $_cefr\\nIELTS target: $_ielts (guidance only; do not score).\\nMother language: ${_motherLanguage ?? 'none'}.\\nSaved vocabulary: ${savedTerms.isEmpty ? 'none' : savedTerms}.\\nLearner sentence: $sentence\\nLocal pattern evidence (supporting evidence, not a score):\\n$evidence\\n\\nReturn: 1) corrected version, 2) specific grammar/word-choice/punctuation feedback, 3) one stronger alternative if useful, 4) one short practice task. Do not overcorrect acceptable language.',
+          userPrompt: 'Learner CEFR target: $_cefr\nIELTS target: $_ielts (guidance only; do not score).\nMother language: ${_motherLanguage ?? 'none'}.\nSaved vocabulary: ${savedTerms.isEmpty ? 'none' : savedTerms}.\nLearner sentence: $sentence\nLocal pattern evidence (supporting evidence, not a score):\n$evidence\n\nReturn: 1) corrected version, 2) specific grammar/word-choice/punctuation feedback, 3) one stronger alternative if useful, 4) one short practice task. Do not overcorrect acceptable language.',
         );
-        feedback = 'NIRON AI feedback\\n$aiFeedback\\n\\nLocal learning evidence\\n$evidence';
+        feedback = 'NIRON AI feedback\n$aiFeedback\n\nLocal learning evidence\n$evidence';
         method = 'niron-worker-ai-plus-local-evidence';
       } on NironApiException {
-        feedback = 'NIRON AI feedback is temporarily unavailable. The local pattern review is shown below.\\n\\n$evidence';
+        feedback = 'NIRON AI feedback is temporarily unavailable. The local pattern review is shown below.\n\n$evidence';
       }
       await _localStore.addHistory(
         type: 'NIRON Context Feedback',
@@ -1336,18 +1336,18 @@ class _NironScreenState extends State<NironScreen> {
       }).take(30).map((item) => (item['term'] ?? '').toString()).where((term) => term.isNotEmpty).join(', ');
       final evidenceRows = logs.take(40).map((item) {
         return '${item['kind'] ?? 'practice'} | ${item['category'] ?? 'General'} | correct: ${item['correct'] ?? 'not scored'}';
-      }).join('\\n');
+      }).join('\n');
       String advice;
       var method = 'local-learning-evidence-fallback';
       try {
         final aiAdvice = await _api.chat(
           systemPrompt: 'You are NIRON Adaptive Coach, an evidence-led ELT learning planner. Use only the supplied learner records; never invent progress, scores, weaknesses, or mastery. Do not treat self-ratings as objective scores. Prioritise overdue spaced-repetition vocabulary and demonstrated practice gaps. Do not claim an official CEFR or IELTS result. Write a practical, motivating 7-day plan with measurable daily actions. Main plan in English; if mother language is fa or tr, finish with a concise explanation in that language.',
-          userPrompt: 'CEFR target: $_cefr\\nIELTS target: $_ielts (target only, not a measured score).\\nMother language: ${_motherLanguage ?? 'none'}.\\nSaved vocabulary count: ${vocabulary.length}.\\nDue vocabulary: ${dueWords.isEmpty ? 'none recorded' : dueWords}.\\nRecent practice evidence (up to 40 records, newest first):\\n${evidenceRows.isEmpty ? 'No scored practice records yet.' : evidenceRows}\\n\\nExisting deterministic NIRON recommendation: $localPlan\\n\\nCreate a personalised 7-day plan. Explicitly state when evidence is insufficient. Include vocabulary review, grammar/context production, short retrieval practice, and a weekly reflection. Do not change or claim to sync learner records.',
+          userPrompt: 'CEFR target: $_cefr\nIELTS target: $_ielts (target only, not a measured score).\nMother language: ${_motherLanguage ?? 'none'}.\nSaved vocabulary count: ${vocabulary.length}.\nDue vocabulary: ${dueWords.isEmpty ? 'none recorded' : dueWords}.\nRecent practice evidence (up to 40 records, newest first):\n${evidenceRows.isEmpty ? 'No scored practice records yet.' : evidenceRows}\n\nExisting deterministic NIRON recommendation: $localPlan\n\nCreate a personalised 7-day plan. Explicitly state when evidence is insufficient. Include vocabulary review, grammar/context production, short retrieval practice, and a weekly reflection. Do not change or claim to sync learner records.',
         );
-        advice = '$aiAdvice\\n\\nLocal evidence summary\\n$localPlan';
+        advice = '$aiAdvice\n\nLocal evidence summary\n$localPlan';
         method = 'niron-worker-ai-plus-local-learning-evidence';
       } on NironApiException {
-        advice = 'NIRON AI Coach is temporarily unavailable. The local evidence-based plan is shown below.\\n\\n$localPlan';
+        advice = 'NIRON AI Coach is temporarily unavailable. The local evidence-based plan is shown below.\n\n$localPlan';
       }
       await _localStore.addHistory(
         type: 'NIRON Adaptive Coach',
@@ -1363,7 +1363,7 @@ class _NironScreenState extends State<NironScreen> {
     if (term.isEmpty) return;
     await _run(() async {
       String result;
-      var method = 'niron-worker-ai';
+      var method = 'original-niron-api';
       try {
         // Use the original NIRON Vercel API (/api/grok), just like Core and
         // Grammar explanations. Learning Lab must not depend on the separate
@@ -1396,7 +1396,7 @@ class _NironScreenState extends State<NironScreen> {
             .map((value) => value.toString())
             .where((value) => value.trim().isNotEmpty)
             .take(2)
-            .join('\\n');
+            .join('\n');
         result = [
           'Vocabulary micro-lesson · Original NIRON API',
           'Target word: $term',
@@ -1410,9 +1410,9 @@ class _NironScreenState extends State<NironScreen> {
             'Learning focus: ${analysis['difficulty_note']}',
           if ((application['writing_task2_example'] ?? '').toString().trim().isNotEmpty)
             'IELTS example: ${application['writing_task2_example']}',
-          if (controlled.isNotEmpty) 'Retrieval practice:\\n$controlled',
+          if (controlled.isNotEmpty) 'Retrieval practice:\n$controlled',
           'Your saved vocabulary and review data remain unchanged.',
-        ].join('\\n\\n');
+        ].join('\n\n');
         method = 'original-niron-api';
       } on NironApiException {
         final meaning = (item['meaning'] ?? '').toString().trim();
@@ -1428,7 +1428,7 @@ class _NironScreenState extends State<NironScreen> {
           'Retrieval practice: Write one original sentence using "$term" accurately.',
           'Check your sentence: Does it express the intended meaning and use the word naturally?',
           'AI practice is temporarily unavailable. Your saved vocabulary and review data are unchanged.',
-        ].join('\\n\\n');
+        ].join('\n\n');
         method = 'local-learning-lab-fallback';
       }
       await _localStore.addHistory(
@@ -1437,7 +1437,7 @@ class _NironScreenState extends State<NironScreen> {
         data: {'practice': result, 'word': term, 'cefrTarget': _cefr, 'method': method},
       );
       if (mounted) {
-        setState(() => _error = method == 'niron-worker-ai'
+        setState(() => _error = method == 'original-niron-api'
             ? 'AI practice for "$term" was saved in History.'
             : 'AI is temporarily unavailable. A local practice activity for "$term" was saved in History.');
       }
@@ -1486,9 +1486,9 @@ class _NironScreenState extends State<NironScreen> {
       try {
         final verdict = await _api.chat(
           systemPrompt: 'You are a strict but fair English grammar answer evaluator for NIRON. Determine whether a learner answer is grammatically correct and semantically acceptable in the exact sentence context. Accept valid equivalent wording, contractions, and spelling variants where appropriate. Do not accept answers that change the intended meaning or structure. Reply in exactly two lines: VERDICT: ACCEPT or VERDICT: REJECT; FEEDBACK: a brief reason.',
-          userPrompt: 'CEFR: ${q['level']}\\nGrammar category: ${q['category']}\\nRule: ${q['rule']}\\nOriginal sentence: ${q['source']}\\nCompletion frame: ${q['a']} ____ ${q['b']}\\nAccepted reference answers: ${answers.join(' / ')}\\nLearner answer: ${_grammarAnswer.text.trim()}\\nEvaluate this answer only in this context.',
+          userPrompt: 'CEFR: ${q['level']}\nGrammar category: ${q['category']}\nRule: ${q['rule']}\nOriginal sentence: ${q['source']}\nCompletion frame: ${q['a']} ____ ${q['b']}\nAccepted reference answers: ${answers.join(' / ')}\nLearner answer: ${_grammarAnswer.text.trim()}\nEvaluate this answer only in this context.',
         );
-        final verdictLine = verdict.split('\\n').firstWhere(
+        final verdictLine = verdict.split('\n').firstWhere(
           (line) => line.trim().toUpperCase().startsWith('VERDICT:'),
           orElse: () => '',
         ).toUpperCase();
