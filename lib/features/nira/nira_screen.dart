@@ -79,7 +79,7 @@ class NiraScreen extends StatelessWidget {
                       ),
                       const SizedBox(height: 14),
                       Text(
-                        'A dedicated ELT workspace for teacher-focused planning, materials and pedagogical intelligence.',
+                        'A pedagogy-first ELT platform with six specialised tools for lesson planning, IELTS task generation, corrective feedback, classroom materials and evidence-based prompt design.',
                         style: TextStyle(
                           color: nir.secondaryText,
                           fontSize: 15,
@@ -103,25 +103,49 @@ class NiraScreen extends StatelessWidget {
                 const SizedBox(height: 20),
                 LayoutBuilder(
                   builder: (context, constraints) {
-                    final columns = constraints.maxWidth >= 720 ? 3 : 1;
+                    final columns = constraints.maxWidth >= 720 ? 3 : (constraints.maxWidth >= 420 ? 2 : 1);
                     final cards = [
                       _NiraCapability(
                         icon: Icons.auto_awesome_rounded,
-                        title: 'ELT Expert Mode',
+                        title: 'Prompt Generator',
                         description:
-                            'Specialist teacher workflows with multilingual support.',
-                      ),
-                      _NiraCapability(
-                        icon: Icons.insights_rounded,
-                        title: 'Teaching Intelligence',
-                        description:
-                            'Lesson reflection, error-pattern analysis and micro-CPD support.',
+                            'Build structured, pedagogically sound prompts for professional ELT tasks.',
                       ),
                       _NiraCapability(
                         icon: Icons.menu_book_rounded,
-                        title: 'Teacher Workspace',
+                        title: 'Lesson Planner',
                         description:
-                            'A focused environment for lesson planning, teaching materials and classroom feedback.',
+                            'Create TESOL-aligned lessons with PPP/TBL stages, timings and materials.',
+                      ),
+                      _NiraCapability(
+                        icon: Icons.insights_rounded,
+                        title: 'IELTS Generator',
+                        description:
+                            'Generate band-targeted IELTS tasks for Writing, Reading and Speaking.',
+                      ),
+                      _NiraCapability(
+                        icon: Icons.fact_check_rounded,
+                        title: 'Error Correction',
+                        description:
+                            'Provide detailed corrective feedback with CEFR and linguistic notes.',
+                      ),
+                      _NiraCapability(
+                        icon: Icons.description_rounded,
+                        title: 'Worksheet Builder',
+                        description:
+                            'Create print-ready classroom worksheets with exercises and answer keys.',
+                      ),
+                      _NiraCapability(
+                        icon: Icons.library_books_rounded,
+                        title: 'Prompt Library',
+                        description:
+                            'Browse curated, classroom-ready prompts organised by ELT task and skill.',
+                      ),
+                      _NiraCapability(
+                        icon: Icons.forum_rounded,
+                        title: 'Pedagogical AI Assistant',
+                        description:
+                            'Get teacher-focused support across professional ELT workflows.',
                       ),
                     ];
                     return GridView.count(
@@ -130,7 +154,7 @@ class NiraScreen extends StatelessWidget {
                       physics: const NeverScrollableScrollPhysics(),
                       mainAxisSpacing: 12,
                       crossAxisSpacing: 12,
-                      childAspectRatio: columns == 3 ? 1.22 : 2.8,
+                      childAspectRatio: columns == 1 ? 2.1 : 1.25,
                       children: cards
                           .map((card) => _CapabilityCard(card: card))
                           .toList(),
