@@ -8,33 +8,31 @@ class NiraEmbeddedWorkspace extends StatelessWidget {
 
   final Uri uri;
 
-  static final String _viewType =
-      'nira-original-workspace-${uriHostKey}';
-
-  static String get uriHostKey => 'nir-academy-ai';
-
+  static const String _viewType = 'nira-original-workspace';
   static bool _registered = false;
 
-  static void _registerFactory() {
+  void _registerFactory() {
     if (_registered) return;
+
+    final source = uri.toString();
     ui_web.platformViewRegistry.registerViewFactory(_viewType, (int viewId) {
       final frame = html.IFrameElement()
-        ..src = 'https://nir-academy-ai.vercel.app/'
+        ..src = source
         ..title = 'Original NIRA AI Teacher Assistant'
         ..style.border = '0'
         ..style.width = '100%'
         ..style.height = '100%'
         ..style.display = 'block'
-        ..allow = 'clipboard-write'
-        ..referrerPolicy = 'no-referrer';
+        ..allow = 'clipboard-write';
       return frame;
     });
+
     _registered = true;
   }
 
   @override
   Widget build(BuildContext context) {
     _registerFactory();
-    return const HtmlElementView(viewType: 'nira-original-workspace-nir-academy-ai');
+    return const HtmlElementView(viewType: _viewType);
   }
 }
