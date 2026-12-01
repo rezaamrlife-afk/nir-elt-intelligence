@@ -144,20 +144,7 @@ class AppState extends ChangeNotifier {
           },
         );
         restoreCloudProfile(result.profile);
-        final remote = <String, Chat>{
-          for (final raw in result.chats)
-            if (raw['id'] is String) raw['id'] as String: Chat.fromJson(raw),
-        };
-        for (final local in chats) {
-          final cloud = remote[local.id];
-          if (cloud == null || local.updated.isAfter(cloud.updated)) remote[local.id] = local;
-        }
-        chats = remote.values.toList()..sort((a, b) => b.updated.compareTo(a.updated));
-        if (activeId != null && !chats.any((chat) => chat.id == activeId)) activeId = null;
-        if (saveHistory) {
-          await _p.setString('chats', jsonEncode(chats.map((chat) => chat.toJson()).toList()));
-        }
-        notifyListeners();
+        restoreCloudChats(result.chats);
       } catch (_) {
         // Offline/auth/cloud failures must never interrupt local app use.
       } finally {
@@ -324,6 +311,30 @@ class AppState extends ChangeNotifier {
     _p.setString('p_level', profileLevel);
     _p.setString('p_goal', profileGoal);
     _scheduleCloudSync();
+    notifyListeners();
+  }
+
+  /// Merges cloud chats with local chats by stable ID and persists the
+  /// additive result so a manual restore survives a reload.
+  void restoreCloudChats(List<Map<String, dynamic>> cloudChats) {
+    final merged = <String, Chat>{
+      for (final raw in cloudChats)
+        if (raw['id'] is String) raw['id'] as String: Chat.fromJson(raw),
+    };
+    for (final local in chats) {
+      final cloud = merged[local.id];
+      if (cloud == null || local.updated.isAfter(cloud.updated)) {
+        merged[local.id] = local;
+      }
+    }
+    chats = merged.values.toList()
+      ..sort((a, b) => b.updated.compareTo(a.updated));
+    if (activeId != null && !chats.any((chat) => chat.id == activeId)) {
+      activeId = null;
+    }
+    if (saveHistory) {
+      _p.setString('chats', jsonEncode(chats.map((chat) => chat.toJson()).toList()));
+    }
     notifyListeners();
   }
 
