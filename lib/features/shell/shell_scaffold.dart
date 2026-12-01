@@ -72,6 +72,7 @@ class Sidebar extends StatelessWidget {
       (Section.history, Icons.history_rounded, 'nav_history'),
       (Section.modes, Icons.apps_rounded, 'nav_modes'),
       (Section.niron, Icons.spellcheck_rounded, 'NIRON'),
+      (Section.nira, Icons.school_outlined, 'NIRA AI'),
       (Section.profile, Icons.person_outline_rounded, 'nav_profile'),
       (Section.settings, Icons.settings_outlined, 'nav_settings'),
     ];
