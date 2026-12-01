@@ -131,6 +131,7 @@ class AppState extends ChangeNotifier {
             'preferences': prefs,
           },
         );
+        restoreCloudProfile(result.profile);
         final remote = <String, Chat>{
           for (final raw in result.chats)
             if (raw['id'] is String) raw['id'] as String: Chat.fromJson(raw),
