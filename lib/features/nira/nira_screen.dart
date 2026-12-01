@@ -793,7 +793,7 @@ Respond as an experienced TESOL educator. Prioritise practical classroom applica
     if (_savedBusy) return const Center(child: CircularProgressIndicator());
     final plan = NiraService.instance.plan;
     final limit = plan == 'pro' ? 100 : 5;
-    final progress = (_usageCount / limit).clamp(0.0, 1.0);
+    final progress = (_usageCount / limit).clamp(0.0, 1.0).toDouble();
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       Text('NIRA Teacher Intelligence Overview', style: Theme.of(context).textTheme.titleLarge),
       const SizedBox(height: 14),
