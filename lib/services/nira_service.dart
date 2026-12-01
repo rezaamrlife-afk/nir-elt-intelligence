@@ -167,6 +167,17 @@ class NiraService {
   }
 
   Future<void> signOut() async {
+    final token = _accessToken;
+    if (token != null) {
+      try {
+        await _http.post(
+          Uri.parse('$_supabaseUrl/auth/v1/logout'),
+          headers: {'apikey': _supabaseAnonKey, 'Authorization': 'Bearer $token'},
+        ).timeout(const Duration(seconds: 10));
+      } catch (_) {
+        // Local credentials are cleared even if the remote revoke is unavailable.
+      }
+    }
     _accessToken = null;
     _email = null;
     _userId = null;
