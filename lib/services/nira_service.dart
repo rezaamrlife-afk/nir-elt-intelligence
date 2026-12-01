@@ -359,7 +359,7 @@ class NiraService {
     return data.whereType<Map>().map((row) => Map<String, dynamic>.from(row)).toList();
   }
 
-  Future<void> saveOutput({required String title, required String output, required String tool}) async {
+  Future<void> saveOutput({required String title, required String content, required String output, required String tool}) async {
     await _ensureFreshSession();
     final token = _accessToken;
     final uid = _userId;
@@ -371,7 +371,7 @@ class NiraService {
       body: jsonEncode({
         'user_id': uid,
         'title': title.trim().isEmpty ? output.substring(0, output.length > 80 ? 80 : output.length) : title.trim(),
-        'content': title,
+        'content': content,
         'output': output,
         'tool': tool,
         'folder': tool,
