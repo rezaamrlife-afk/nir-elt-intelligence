@@ -65,7 +65,7 @@ class GroqAiService implements AiService {
             body: jsonEncode({'messages': messages}),
           )
           .timeout(const Duration(seconds: 60));
-    } on Exception catch (error) {
+    } on Exception {
       throw AiServiceException(
         'Could not connect to the AI service. Check your connection and try again.',
       );
