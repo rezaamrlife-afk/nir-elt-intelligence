@@ -499,7 +499,8 @@ class _NironScreenState extends State<NironScreen> {
                 const Text('Vocabulary Hub', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 17)),
                 const SizedBox(height: 6),
                 const Text('Generate vocabulary from a word, phrase, or topic.'),
-                const SizedBox(height: 12),                SegmentedButton<String>(
+                const SizedBox(height: 12),
+                SegmentedButton<String>(
                   segments: const [
                     ButtonSegment(value: 'word', label: Text('Word')),
                     ButtonSegment(value: 'phrase', label: Text('Phrase')),
@@ -1030,7 +1031,8 @@ class _NironScreenState extends State<NironScreen> {
               },
               icon: const Icon(Icons.bookmark_add_outlined),
               label: const Text('Save current dictionary entry'),
-            ),          if (items.isEmpty)
+            ),
+          if (items.isEmpty)
             const Card(child: Padding(padding: EdgeInsets.all(16), child: Text('No saved outputs yet. Save a Core analysis or dictionary entry here.'))),
           for (final item in items)
             Card(child: ExpansionTile(
@@ -1529,7 +1531,8 @@ class _NironScreenState extends State<NironScreen> {
                 icon: const Icon(Icons.fact_check_outlined), label: const Text('Check my practice')),
               if (_practiceFeedback != null) ...[
                 const SizedBox(height: 12),
-                Text(_practiceFeedback!),                const SizedBox(height: 12),
+                Text(_practiceFeedback!),
+                const SizedBox(height: 12),
                 FilledButton.tonalIcon(
                   onPressed: _busy ? null : _reviewSentenceWithAi,
                   icon: const Icon(Icons.auto_awesome),
