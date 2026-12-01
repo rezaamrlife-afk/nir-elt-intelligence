@@ -525,7 +525,7 @@ Respond as an experienced TESOL educator. Prioritise practical classroom applica
           _field('Student writing (maximum 400 words)', _studentText, lines: 7, hint: 'Paste the student text here'),
         ],
         if (_tool == _NiraTool.worksheet) ...[
-          _field('Exercise types', TextEditingController(text: _exerciseTypes)),
+          _field('Exercise types', _exerciseTypesController),
           SwitchListTile(
             contentPadding: EdgeInsets.zero,
             title: const Text('Include answer key'),
