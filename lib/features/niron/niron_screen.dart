@@ -203,7 +203,7 @@ class _NironScreenState extends State<NironScreen> {
         child: ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: 1000),
           child: ListView(
-            padding: const EdgeInsets.all(20),
+            padding: EdgeInsets.all(MediaQuery.sizeOf(context).width < 600 ? 12 : 20),
             children: [
               _header(context),
               const SizedBox(height: 18),
@@ -248,7 +248,7 @@ class _NironScreenState extends State<NironScreen> {
   Widget _header(BuildContext context) {
     final c = Theme.of(context).colorScheme;
     return Container(
-      padding: const EdgeInsets.all(20),
+      padding: EdgeInsets.all(MediaQuery.sizeOf(context).width < 380 ? 14 : 20),
       decoration: BoxDecoration(
         borderRadius: BorderRadius.circular(20),
         gradient: LinearGradient(
@@ -300,6 +300,8 @@ class _NironScreenState extends State<NironScreen> {
     ];
     return SingleChildScrollView(
       scrollDirection: Axis.horizontal,
+      physics: const BouncingScrollPhysics(),
+      padding: const EdgeInsets.symmetric(horizontal: 2),
       child: Row(
         children: [
           for (final item in tabs)
@@ -497,8 +499,7 @@ class _NironScreenState extends State<NironScreen> {
                 const Text('Vocabulary Hub', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 17)),
                 const SizedBox(height: 6),
                 const Text('Generate vocabulary from a word, phrase, or topic.'),
-                const SizedBox(height: 12),
-                SegmentedButton<String>(
+                const SizedBox(height: 12),                SegmentedButton<String>(
                   segments: const [
                     ButtonSegment(value: 'word', label: Text('Word')),
                     ButtonSegment(value: 'phrase', label: Text('Phrase')),
@@ -561,6 +562,7 @@ class _NironScreenState extends State<NironScreen> {
   Widget _vocabularyCard(BuildContext context, Map<String, dynamic> word) {
     final c = Theme.of(context).colorScheme;
     final isActive = _vocabMode == 'active';
+    final compactNavigation = MediaQuery.sizeOf(context).width < 380;
     return Card(
       child: Padding(
         padding: const EdgeInsets.all(18),
@@ -605,27 +607,52 @@ class _NironScreenState extends State<NironScreen> {
               label: const Text('Add to Learning Lab'),
             ),
             const SizedBox(height: 10),
-            Row(
-              children: [
-                OutlinedButton.icon(
-                  onPressed: _wordIndex == 0 ? null : () => setState(() {
-                    _wordIndex--;
-                    _revealed = _vocabMode != 'active';
-                  }),
-                  icon: const Icon(Icons.chevron_left),
-                  label: const Text('Previous'),
-                ),
-                const Spacer(),
-                FilledButton.icon(
-                  onPressed: _wordIndex >= _words.length - 1 ? null : () => setState(() {
-                    _wordIndex++;
-                    _revealed = _vocabMode != 'active';
-                  }),
-                  icon: const Icon(Icons.chevron_right),
-                  label: const Text('Next'),
-                ),
-              ],
-            ),
+            if (compactNavigation)
+              Wrap(
+                alignment: WrapAlignment.spaceBetween,
+                spacing: 8,
+                runSpacing: 8,
+                children: [
+                  OutlinedButton.icon(
+                    onPressed: _wordIndex == 0 ? null : () => setState(() {
+                      _wordIndex--;
+                      _revealed = _vocabMode != 'active';
+                    }),
+                    icon: const Icon(Icons.chevron_left),
+                    label: const Text('Previous'),
+                  ),
+                  FilledButton.icon(
+                    onPressed: _wordIndex >= _words.length - 1 ? null : () => setState(() {
+                      _wordIndex++;
+                      _revealed = _vocabMode != 'active';
+                    }),
+                    icon: const Icon(Icons.chevron_right),
+                    label: const Text('Next'),
+                  ),
+                ],
+              )
+            else
+              Row(
+                children: [
+                  OutlinedButton.icon(
+                    onPressed: _wordIndex == 0 ? null : () => setState(() {
+                      _wordIndex--;
+                      _revealed = _vocabMode != 'active';
+                    }),
+                    icon: const Icon(Icons.chevron_left),
+                    label: const Text('Previous'),
+                  ),
+                  const Spacer(),
+                  FilledButton.icon(
+                    onPressed: _wordIndex >= _words.length - 1 ? null : () => setState(() {
+                      _wordIndex++;
+                      _revealed = _vocabMode != 'active';
+                    }),
+                    icon: const Icon(Icons.chevron_right),
+                    label: const Text('Next'),
+                  ),
+                ],
+              ),
           ],
         ),
       ),
@@ -958,9 +985,15 @@ class _NironScreenState extends State<NironScreen> {
                     context: context,
                     builder: (dialogContext) => AlertDialog(
                       title: Text(item['title']?.toString() ?? 'History item'),
-                      content: SizedBox(width: 520, child: SingleChildScrollView(
-                        child: _renderMap(context, Map<String, dynamic>.from(data), title: item['type']?.toString() ?? 'Saved result'),
-                      )),
+                      content: SizedBox(
+                        width: (MediaQuery.sizeOf(dialogContext).width - 64).clamp(0.0, 520.0),
+                        child: ConstrainedBox(
+                          constraints: BoxConstraints(maxHeight: MediaQuery.sizeOf(dialogContext).height * .65),
+                          child: SingleChildScrollView(
+                            child: _renderMap(context, Map<String, dynamic>.from(data), title: item['type']?.toString() ?? 'Saved result'),
+                          ),
+                        ),
+                      ),
                       actions: [TextButton(onPressed: () => Navigator.pop(dialogContext), child: const Text('Close'))],
                     ),
                   );
@@ -997,8 +1030,7 @@ class _NironScreenState extends State<NironScreen> {
               },
               icon: const Icon(Icons.bookmark_add_outlined),
               label: const Text('Save current dictionary entry'),
-            ),
-          if (items.isEmpty)
+            ),          if (items.isEmpty)
             const Card(child: Padding(padding: EdgeInsets.all(16), child: Text('No saved outputs yet. Save a Core analysis or dictionary entry here.'))),
           for (final item in items)
             Card(child: ExpansionTile(
@@ -1497,8 +1529,7 @@ class _NironScreenState extends State<NironScreen> {
                 icon: const Icon(Icons.fact_check_outlined), label: const Text('Check my practice')),
               if (_practiceFeedback != null) ...[
                 const SizedBox(height: 12),
-                Text(_practiceFeedback!),
-                const SizedBox(height: 12),
+                Text(_practiceFeedback!),                const SizedBox(height: 12),
                 FilledButton.tonalIcon(
                   onPressed: _busy ? null : _reviewSentenceWithAi,
                   icon: const Icon(Icons.auto_awesome),
