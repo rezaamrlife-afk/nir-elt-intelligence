@@ -100,7 +100,7 @@ class NiraService {
 
     final data = _decode(response);
     if (response.statusCode == 401) {
-      signOut();
+      await signOut();
       throw const NiraException('Your NIRA session expired. Please sign in again.');
     }
     if (response.statusCode < 200 || response.statusCode >= 300) {
