@@ -30,6 +30,71 @@ class NiraService {
   String get plan => _plan;
 
 
+  Future<void> _persistSession() async {
+    final prefs = await SharedPreferences.getInstance();
+    final refresh = _refreshToken;
+    if (refresh == null || refresh.isEmpty) return;
+    await prefs.setString('nira_refresh_token', refresh);
+    if (_expiresAt != null) {
+      await prefs.setInt('nira_expires_at', _expiresAt!.millisecondsSinceEpoch);
+    }
+  }
+
+  Future<void> restoreSession() async {
+    final prefs = await SharedPreferences.getInstance();
+    final refresh = prefs.getString('nira_refresh_token');
+    if (refresh == null || refresh.isEmpty) return;
+    _refreshToken = refresh;
+    final expiry = prefs.getInt('nira_expires_at');
+    _expiresAt = expiry == null ? null : DateTime.fromMillisecondsSinceEpoch(expiry);
+    try {
+      await refreshSession();
+    } catch (_) {
+      await signOut();
+    }
+  }
+
+  Future<void> refreshSession() async {
+    final refresh = _refreshToken;
+    if (refresh == null || refresh.isEmpty) {
+      throw const NiraException('Your NIRA session expired. Please sign in again.');
+    }
+    final response = await _http.post(
+      Uri.parse('$_supabaseUrl/auth/v1/token?grant_type=refresh_token'),
+      headers: {'apikey': _supabaseAnonKey, 'Content-Type': 'application/json'},
+      body: jsonEncode({'refresh_token': refresh}),
+    ).timeout(const Duration(seconds: 20));
+    final data = _decode(response);
+    if (response.statusCode < 200 || response.statusCode >= 300) {
+      throw NiraException(_errorMessage(data, 'Your NIRA session expired. Please sign in again.'));
+    }
+    final token = data['access_token']?.toString();
+    final nextRefresh = data['refresh_token']?.toString();
+    if (token == null || token.isEmpty || nextRefresh == null || nextRefresh.isEmpty) {
+      throw const NiraException('NIRA session refresh returned incomplete credentials.');
+    }
+    _accessToken = token;
+    _refreshToken = nextRefresh;
+    final expiresIn = data['expires_in'];
+    _expiresAt = DateTime.now().add(Duration(seconds: expiresIn is num ? expiresIn.toInt() : 3600));
+    final user = data['user'];
+    _email = user is Map ? user['email']?.toString() : _email;
+    _userId = user is Map ? user['id']?.toString() : _userId;
+    final metadata = user is Map && user['app_metadata'] is Map ? user['app_metadata'] as Map : const {};
+    _plan = metadata['plan'] == 'pro' ? 'pro' : 'free';
+    await _persistSession();
+  }
+
+  Future<void> _ensureFreshSession() async {
+    if (_accessToken == null) {
+      throw const NiraException('Sign in to NIRA first.');
+    }
+    final expiry = _expiresAt;
+    if (expiry == null || expiry.isBefore(DateTime.now().add(const Duration(minutes: 2)))) {
+      await refreshSession();
+    }
+  }
+
   Future<bool> signUp({required String email, required String password}) async {
     final response = await _http.post(
       Uri.parse('$_supabaseUrl/auth/v1/signup'),
