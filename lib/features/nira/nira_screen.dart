@@ -9,7 +9,9 @@ enum _NiraTool {
   ielts('IELTS Generator', Icons.edit_note_rounded),
   error('Error Correction', Icons.fact_check_rounded),
   worksheet('Worksheet Builder', Icons.description_rounded),
-  assistant('Pedagogical AI Assistant', Icons.psychology_alt_rounded);
+  assistant('Pedagogical AI Assistant', Icons.psychology_alt_rounded),
+  saved('Saved Work', Icons.bookmarks_outlined),
+  history('Activity History', Icons.history_rounded);
 
   const _NiraTool(this.label, this.icon);
   final String label;
@@ -45,6 +47,9 @@ class _NiraScreenState extends State<NiraScreen> {
   bool _signingIn = false;
   String? _error;
   String _result = '';
+  bool _savedBusy = false;
+  List<Map<String, dynamic>> _savedItems = [];
+  List<Map<String, dynamic>> _historyItems = [];
 
   bool get _signedIn => NiraService.instance.isSignedIn;
 
@@ -201,6 +206,75 @@ TEACHER REQUEST:
 $question
 
 Respond as an experienced TESOL educator. Prioritise practical classroom applicability, CEFR alignment, communicative learning, inclusion and clear rationale. Ask for essential missing context only when needed. Structure the response with concise headings, concrete steps and examples. Do not invent research citations.''';
+    }
+  }
+
+  Future<void> _loadSaved() async {
+    setState(() => _savedBusy = true);
+    try {
+      final rows = await NiraService.instance.loadSavedWork();
+      if (mounted) setState(() => _savedItems = rows);
+    } catch (e) {
+      if (mounted) setState(() => _error = e.toString());
+    } finally {
+      if (mounted) setState(() => _savedBusy = false);
+    }
+  }
+
+  Future<void> _loadHistory() async {
+    setState(() => _savedBusy = true);
+    try {
+      final rows = await NiraService.instance.loadActivityHistory();
+      if (mounted) setState(() => _historyItems = rows);
+    } catch (e) {
+      if (mounted) setState(() => _error = e.toString());
+    } finally {
+      if (mounted) setState(() => _savedBusy = false);
+    }
+  }
+
+  Future<void> _saveCurrentOutput() async {
+    if (_result.isEmpty) return;
+    setState(() => _savedBusy = true);
+    try {
+      final topic = _topic.text.trim();
+      await NiraService.instance.saveOutput(
+        title: topic.isEmpty ? _tool.label : topic,
+        output: _result,
+        tool: _tool.label,
+      );
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Saved to your original NIRA Workspace.')),
+        );
+      }
+    } catch (e) {
+      if (mounted) setState(() => _error = e.toString());
+    } finally {
+      if (mounted) setState(() => _savedBusy = false);
+    }
+  }
+
+  Future<void> _toggleSaved(Map<String, dynamic> item) async {
+    final id = item['id']?.toString();
+    if (id == null) return;
+    final next = !(item['starred'] == true);
+    try {
+      await NiraService.instance.setSavedStar(id, next);
+      if (mounted) setState(() => item['starred'] = next);
+    } catch (e) {
+      if (mounted) setState(() => _error = e.toString());
+    }
+  }
+
+  Future<void> _deleteSaved(Map<String, dynamic> item) async {
+    final id = item['id']?.toString();
+    if (id == null) return;
+    try {
+      await NiraService.instance.deleteSavedWork(id);
+      if (mounted) setState(() => _savedItems.remove(item));
+    } catch (e) {
+      if (mounted) setState(() => _error = e.toString());
     }
   }
 
@@ -416,6 +490,52 @@ Respond as an experienced TESOL educator. Prioritise practical classroom applica
     );
   }
 
+  Widget _savedPanel(ColorScheme cs) {
+    if (_savedBusy) return const Center(child: CircularProgressIndicator());
+    if (_savedItems.isEmpty) return const Center(child: Padding(
+      padding: EdgeInsets.all(28),
+      child: Text('No saved NIRA work found. Save an output from any tool to see it here.', textAlign: TextAlign.center),
+    ));
+    return Column(
+      children: [
+        for (final item in _savedItems)
+          Card(
+            child: Padding(
+              padding: const EdgeInsets.all(14),
+              child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                Row(children: [
+                  Expanded(child: Text((item['title'] ?? 'Saved NIRA work').toString(), style: const TextStyle(fontWeight: FontWeight.w700))),
+                  IconButton(onPressed: () => _toggleSaved(item), icon: Icon(item['starred'] == true ? Icons.star_rounded : Icons.star_border_rounded)),
+                  IconButton(onPressed: () => _deleteSaved(item), icon: const Icon(Icons.delete_outline_rounded)),
+                ]),
+                Text((item['tool'] ?? 'NIRA').toString(), style: Theme.of(context).textTheme.bodySmall),
+                const SizedBox(height: 8),
+                Text((item['output'] ?? item['content'] ?? '').toString(), maxLines: 5, overflow: TextOverflow.ellipsis),
+              ]),
+            ),
+          ),
+      ],
+    );
+  }
+
+  Widget _historyPanel(ColorScheme cs) {
+    if (_savedBusy) return const Center(child: CircularProgressIndicator());
+    if (_historyItems.isEmpty) return const Center(child: Padding(
+      padding: EdgeInsets.all(28),
+      child: Text('No NIRA activity recorded yet.', textAlign: TextAlign.center),
+    ));
+    return Column(children: [
+      for (final item in _historyItems)
+        Card(child: ListTile(
+          leading: Icon(item['success'] == false ? Icons.error_outline_rounded : Icons.check_circle_outline_rounded,
+            color: item['success'] == false ? cs.error : cs.primary),
+          title: Text((item['tool'] ?? 'NIRA tool').toString().replaceAll('_', ' ')),
+          subtitle: Text(item['created_at']?.toString() ?? ''),
+          trailing: item['duration_ms'] == null ? null : Text('${(item['duration_ms'] as num) / 1000}s'),
+        )),
+    ]);
+  }
+
   Widget _workspace(ColorScheme cs) {
     return LayoutBuilder(builder: (context, constraints) {
       final wide = constraints.maxWidth > 850;
@@ -507,11 +627,30 @@ Respond as an experienced TESOL educator. Prioritise practical classroom applica
               ],
             ),
             const SizedBox(height: 14),
+            Wrap(spacing: 8, runSpacing: 8, children: [
+              OutlinedButton.icon(
+                onPressed: _savedBusy ? null : () {
+                  setState(() => _tool = _NiraTool.saved);
+                  _loadSaved();
+                },
+                icon: const Icon(Icons.bookmarks_outlined),
+                label: const Text('Saved Work'),
+              ),
+              OutlinedButton.icon(
+                onPressed: _savedBusy ? null : () {
+                  setState(() => _tool = _NiraTool.history);
+                  _loadHistory();
+                },
+                icon: const Icon(Icons.history_rounded),
+                label: const Text('Activity History'),
+              ),
+            ]),
+            const SizedBox(height: 12),
             DropdownButtonFormField<_NiraTool>(
               value: _tool,
               isExpanded: true,
               decoration: const InputDecoration(labelText: 'Teacher Intelligence tool', border: OutlineInputBorder()),
-              items: _NiraTool.values.map((tool) => DropdownMenuItem(
+              items: _NiraTool.values.where((tool) => tool != _NiraTool.saved && tool != _NiraTool.history).map((tool) => DropdownMenuItem(
                 value: tool,
                 child: Row(children: [Icon(tool.icon, size: 18), const SizedBox(width: 10), Flexible(child: Text(tool.label, overflow: TextOverflow.ellipsis))]),
               )).toList(),
