@@ -1,6 +1,7 @@
 import 'dart:convert';
 
 import 'package:http/http.dart' as http;
+import 'package:shared_preferences/shared_preferences.dart';
 
 /// Native client for the original NIRA AI service.
 ///
@@ -19,6 +20,8 @@ class NiraService {
   String? _accessToken;
   String? _email;
   String? _userId;
+  String? _refreshToken;
+  DateTime? _expiresAt;
   String _plan = 'free';
 
   bool get isSignedIn => _accessToken != null;
@@ -48,18 +51,27 @@ class NiraService {
       throw const NiraException('NIRA did not return a valid session.');
     }
     _accessToken = token;
+    _refreshToken = data['refresh_token']?.toString();
+    final expiresIn = data['expires_in'];
+    _expiresAt = DateTime.now().add(Duration(seconds: expiresIn is num ? expiresIn.toInt() : 3600));
     final user = data['user'];
     _email = user is Map ? user['email']?.toString() : email.trim();
     _userId = user is Map ? user['id']?.toString() : null;
     final metadata = user is Map && user['app_metadata'] is Map ? user['app_metadata'] as Map : const {};
     _plan = metadata['plan'] == 'pro' ? 'pro' : 'free';
+    await _persistSession();
   }
 
-  void signOut() {
+  Future<void> signOut() async {
     _accessToken = null;
     _email = null;
     _userId = null;
     _plan = 'free';
+    _refreshToken = null;
+    _expiresAt = null;
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.remove('nira_refresh_token');
+    await prefs.remove('nira_expires_at');
   }
 
   Future<String> generate(String prompt) => generateMessages([
@@ -67,8 +79,8 @@ class NiraService {
       ]);
 
   Future<String> generateMessages(List<Map<String, String>> messages) async {
-    final token = _accessToken;
-    if (token == null) throw const NiraException('Sign in to NIRA first.');
+    await _ensureFreshSession();
+    final token = _accessToken!;
     if (messages.isEmpty) throw const NiraException('Enter a prompt first.');
 
     final response = await _http
@@ -109,9 +121,10 @@ class NiraService {
 
 
   Future<int> loadTodayUsage() async {
-    final token = _accessToken;
+    await _ensureFreshSession();
+    final token = _accessToken!;
     final uid = _userId;
-    if (token == null || uid == null) throw const NiraException('Sign in to NIRA first.');
+    if (uid == null) throw const NiraException('Sign in to NIRA first.');
     final today = DateTime.now().toUtc().toIso8601String().substring(0, 10);
     final uri = Uri.parse('$_supabaseUrl/rest/v1/usage_daily').replace(queryParameters: {
       'select': 'usage_count',
