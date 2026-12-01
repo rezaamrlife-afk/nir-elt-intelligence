@@ -235,6 +235,24 @@ class NiraService {
   }
 
 
+  Future<Map<String, String>?> searchVocabularyImage(String word) async {
+    final query = word.trim();
+    if (query.isEmpty || query.length > 80) return null;
+    final uri = Uri.parse('https://nir-academy-ai.vercel.app/api/images')
+        .replace(queryParameters: {'q': query});
+    try {
+      final response = await _http.get(uri).timeout(const Duration(seconds: 9));
+      if (response.statusCode < 200 || response.statusCode >= 300) return null;
+      final data = _decode(response);
+      final imageUrl = data['url']?.toString();
+      final pageUrl = data['pageURL']?.toString();
+      if (imageUrl == null || pageUrl == null || data['error'] != null) return null;
+      return {'word': query, 'url': imageUrl, 'pageURL': pageUrl};
+    } catch (_) {
+      return null;
+    }
+  }
+
   Future<int> loadTodayUsage() async {
     await _ensureFreshSession();
     final token = _accessToken!;
