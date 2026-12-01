@@ -54,6 +54,21 @@ class NirCloudService {
     if (_initialized) await client.auth.signOut();
   }
 
+  DateTime _recordTimestamp(Map<String, dynamic>? item) {
+    if (item == null) return DateTime.fromMillisecondsSinceEpoch(0);
+    for (final key in ['updatedAt', 'lastReviewedAt', 'savedAt', 'createdAt', 'ts']) {
+      final value = item[key];
+      if (value is num) {
+        return DateTime.fromMillisecondsSinceEpoch(value.toInt());
+      }
+      if (value is String) {
+        final parsed = DateTime.tryParse(value);
+        if (parsed != null) return parsed;
+      }
+    }
+    return DateTime.fromMillisecondsSinceEpoch(0);
+  }
+
   /// Merge local and cloud records by stable IDs, then write the merged snapshot
   /// back to both stores. Existing local data is never cleared.
   Future<CloudSyncResult> sync({
@@ -140,8 +155,8 @@ class NirCloudService {
         if (id.isEmpty) continue;
         // Keep the newest version of a same-ID record across devices.
         final previous = merged[id];
-        final oldTime = DateTime.tryParse((previous?['updatedAt'] ?? previous?['createdAt'] ?? '').toString()) ?? DateTime.fromMillisecondsSinceEpoch((previous?['ts'] as num?)?.toInt() ?? 0);
-        final newTime = DateTime.tryParse((item['updatedAt'] ?? item['createdAt'] ?? '').toString()) ?? DateTime.fromMillisecondsSinceEpoch((item['ts'] as num?)?.toInt() ?? 0);
+        final oldTime = _recordTimestamp(previous);
+        final newTime = _recordTimestamp(item);
         if (previous == null || !oldTime.isAfter(newTime)) merged[id] = item;
       }
       mergedCount += merged.length;
@@ -167,7 +182,7 @@ class NirCloudService {
         for (final entry in collectionNames.entries)
           if (entry.key != 'chats') entry.value: allLocal[entry.value] ?? [],
       },
-    }));
+    }), notifyCloud: false);
 
     if (writes.isNotEmpty) {
       await client.from('nir_intelligence_records').upsert(
