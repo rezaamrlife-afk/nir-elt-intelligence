@@ -59,6 +59,8 @@ class _NiraScreenState extends State<NiraScreen> {
   bool _includeTeacherNotes = true;
   bool _busy = false;
   bool _signingIn = false;
+  bool _createAccount = false;
+  bool _resetPassword = false;
   String? _error;
   String _result = '';
   bool _savedBusy = false;
@@ -143,11 +145,26 @@ class _NiraScreenState extends State<NiraScreen> {
       _error = null;
     });
     try {
-      await NiraService.instance.signIn(
-        email: _email.text,
-        password: _password.text,
-      );
-      await _loadOverviewData();
+      if (_resetPassword) {
+        await NiraService.instance.sendPasswordReset(_email.text);
+        if (mounted) setState(() => _error = 'Password reset instructions have been sent if the account exists.');
+      } else if (_createAccount) {
+        final signedIn = await NiraService.instance.signUp(
+          email: _email.text,
+          password: _password.text,
+        );
+        if (signedIn) {
+          await _loadOverviewData();
+        } else if (mounted) {
+          setState(() => _error = 'Account request received. Check your email to confirm your NIRA account, then sign in.');
+        }
+      } else {
+        await NiraService.instance.signIn(
+          email: _email.text,
+          password: _password.text,
+        );
+        await _loadOverviewData();
+      }
       if (mounted) setState(() {});
     } catch (e) {
       if (mounted) setState(() => _error = e.toString());
@@ -878,16 +895,26 @@ RESPONSE STANDARDS:
               children: [
                 Icon(Icons.school_rounded, size: 42, color: cs.primary),
                 const SizedBox(height: 12),
-                Text('Sign in to NIRA AI', style: Theme.of(context).textTheme.headlineSmall, textAlign: TextAlign.center),
+                Text(
+                  _resetPassword ? 'Reset NIRA password' : _createAccount ? 'Create NIRA account' : 'Sign in to NIRA AI',
+                  style: Theme.of(context).textTheme.headlineSmall,
+                  textAlign: TextAlign.center,
+                ),
                 const SizedBox(height: 8),
-                const Text('Use your existing NIRA account. Your NIR Intelligence account remains separate.', textAlign: TextAlign.center),
+                Text(
+                  _resetPassword
+                      ? 'Enter your NIRA account email to receive a password reset link.'
+                      : 'Use your existing NIRA account. Your NIR Intelligence account remains separate.',
+                  textAlign: TextAlign.center,
+                ),
                 const SizedBox(height: 20),
                 _field('NIRA account email', _email),
-                TextField(
-                  controller: _password,
-                  obscureText: true,
-                  decoration: const InputDecoration(labelText: 'Password', border: OutlineInputBorder()),
-                ),
+                if (!_resetPassword)
+                  TextField(
+                    controller: _password,
+                    obscureText: true,
+                    decoration: const InputDecoration(labelText: 'Password', border: OutlineInputBorder()),
+                  ),
                 if (_error != null) ...[
                   const SizedBox(height: 12),
                   Text(_error!, style: TextStyle(color: cs.error)),
@@ -897,9 +924,25 @@ RESPONSE STANDARDS:
                   onPressed: _signingIn ? null : _signIn,
                   child: _signingIn
                       ? const SizedBox(height: 18, width: 18, child: CircularProgressIndicator(strokeWidth: 2))
-                      : const Text('Sign in securely'),
+                      : Text(_resetPassword ? 'Send reset link' : _createAccount ? 'Create account' : 'Sign in securely'),
                 ),
-                const SizedBox(height: 10),
+                const SizedBox(height: 8),
+                if (!_resetPassword)
+                  TextButton(
+                    onPressed: () => setState(() {
+                      _createAccount = !_createAccount;
+                      _error = null;
+                    }),
+                    child: Text(_createAccount ? 'Already have an account? Sign in' : 'Create a NIRA account'),
+                  ),
+                TextButton(
+                  onPressed: () => setState(() {
+                    _resetPassword = !_resetPassword;
+                    _createAccount = false;
+                    _error = null;
+                  }),
+                  child: Text(_resetPassword ? 'Back to sign in' : 'Forgot password?'),
+                ),
                 TextButton(
                   onPressed: _signOut,
                   child: const Text('Clear local NIRA session'),
