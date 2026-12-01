@@ -1,87 +1,102 @@
 # NIR Intelligence
 
-One unified Flutter app for all NIR Academy ELT tools, with a ChatGPT-style experience.
-**Prototype v0.1.0**: real navigation, theming, localization, RTL and local storage;
-**no AI backend is connected** (see "Not implemented").
+NIR Intelligence is a unified, responsive Flutter web/PWA and Android app for NIR Academy's ELT tools. It combines a multi-mode AI chat workspace with a dedicated NIRON grammar and vocabulary workspace.
 
-This is a new, independent project. It does not read, modify or depend on any existing
-NIR Academy app, repository, Supabase project or credential.
+**Production web app:** https://nir-elt-intelligence.vercel.app/
 
-## Get the APK and the web preview (no local setup)
+The project is active and has a live AI backend. It is not a prototype-only chat app. Some capabilities remain local or are represented by interface elements only; see **Current capabilities and limitations** below.
 
-1. Create a new empty GitHub repository (e.g. `nir-academy-ai`) and push this folder to `main`.
-2. In the repo: **Settings → Pages → Source: GitHub Actions**.
-3. The **Build NIR Intelligence** workflow runs automatically (or run it from the Actions tab).
-4. When it finishes:
-   - **APK**: open the run → Artifacts → `nir-academy-ai-debug-apk` → install `app-debug.apk` on Android
-     (allow "install unknown apps").
-   - **Web preview**: `https://<your-user>.github.io/<repo>/`
+## Product structure
 
-## Run locally
+### Unified AI workspace
 
-Requires Flutter stable (3.22+) and, for Android, Android Studio / SDK.
+The chat workspace includes nine modes:
+
+- General AI
+- NIRON — Grammar & Vocabulary
+- NIRVO — Speaking practice
+- NIRVE — Writing
+- NIREV — Assessment
+- NIRAS — Exam authoring
+- NIRA AI — Teacher assistant
+- NIR SIM — Scenario simulation
+- NIR CEFR Checker — Text-level analysis
+
+The modes use the shared Groq-backed chat service with mode-specific system guidance and selected options. They are not currently separate integrations with each standalone NIR product's dedicated backend.
+
+### NIRON workspace
+
+The NIRON section includes Core analysis, Vocabulary, Dictionary, Dictionary+, Learning Lab, Grammar Lab, Context Practice, Word Network, Adaptive Coach, History, Saved Outputs, Progress and Backup.
+
+- Core analysis, vocabulary generation and dictionary lookup use the existing NIRON API through the Cloudflare Worker bridge.
+- Grammar Lab uses the configured AI chat route for explanations and practice support.
+- Learning Lab stores vocabulary and review progress locally, including a spaced-repetition schedule.
+- Context Practice and Adaptive Coach use local rule/data-based logic adapted inside NIR Intelligence. They do not call an AI model and do not modify the standalone NIRON app.
+- NIRON learning records, saved outputs, history and backup data belong to NIR Intelligence; they are not shared with the standalone NIRON app or its database.
+
+## AI and API architecture
+
+- The unified chat uses `GroqAiService` and the Cloudflare Worker route `/api/chat`.
+- The Worker calls Groq server-side. The Groq credential is a Worker secret named `GROQ_API_KEY`; it must never be placed in client code.
+- NIRON API requests are routed by the Worker to the existing NIRON service:
+  - `/api/grok`
+  - `/api/vocab`
+  - `/api/dictionary`
+- The Flutter client receives its Worker base URL through the build-time setting `NIRON_API_BASE_URL`.
+- For GitHub Actions builds, configure `NIRON_API_BASE_URL` as a repository Actions variable. For Vercel builds, configure the same variable in the project's Production environment.
+- The Worker restricts browser origins and validates chat request size and message structure.
+
+Worker endpoint: https://niron-api-bridge.reza-amrlife.workers.dev
+
+## Current capabilities and limitations
+
+### Implemented
+
+- Responsive web/mobile layout, navigation, themes and five UI languages: English, Persian, Turkish, Arabic and Chinese; Persian and Arabic layouts support RTL.
+- Nine selectable AI modes with mode-specific instructions, option groups and suggested prompts.
+- Live Groq-backed chat, chat history, saved conversations, profile/settings and local persistence.
+- NIRON API integration for Core analysis, vocabulary and dictionary functions.
+- NIRON Learning Lab, local spaced repetition, grammar notes, practice history, saved outputs, progress and local backup/restore.
+- Local Context Practice and Adaptive Coach logic.
+- Web update handling and synchronization between tabs in the same browser storage context.
+- Flutter analysis and automated tests in the GitHub Actions workflow.
+
+### Not yet implemented or not equivalent to a dedicated product integration
+
+- No user account authentication, subscription/payment system or cross-device cloud sync.
+- Chat history and NIRON learning data are stored locally on the device/browser. Browser-tab synchronization is not cloud synchronization.
+- NIRVO's microphone/speaking panel and voice sheet are interface elements; live recording, speech recognition and spoken AI responses are not connected.
+- Attachment controls are interface elements; file/image capture and upload are not connected.
+- NIRVO, NIRVE, NIREV, NIRAS, NIRA AI, NIR SIM and CEFR Checker currently use the shared Groq chat service with mode-specific prompts, not each standalone product's own dedicated API/workflow.
+- Context Practice and Adaptive Coach are deterministic local checks and recommendations, not model-generated assessments. They must not be treated as official CEFR or IELTS scoring.
+- Some mode labels and suggested prompts may remain English while the app chrome is localized.
+- iOS packaging has not been configured.
+
+## Build, test and deployment
+
+The GitHub Actions workflow is `.github/workflows/build.yml`. It runs Flutter analysis and tests, builds a web release and a debug Android APK, and publishes GitHub Pages on pushes to `main`. The connected Vercel project also deploys the web app.
+
+For local development, install Flutter stable and run:
 
 ```bash
-flutter create --org academy.nir --project-name nir_academy_ai --platforms android,web .
-rm -f test/widget_test.dart      # generated test refers to a template app
 flutter pub get
-flutter run -d chrome            # web preview
-flutter run                      # connected Android device / emulator
-flutter build apk --debug        # build/app/outputs/flutter-apk/app-debug.apk
-flutter build web --release      # build/web
+flutter analyze --no-fatal-infos
+flutter test
+flutter run -d chrome
 ```
 
-`flutter create .` only adds the `android/` and `web/` folders; it keeps `lib/` and `pubspec.yaml`.
-Add `ios` to `--platforms` later; nothing in `lib/` is platform specific.
+To build locally:
 
-## Architecture
-
-```
-lib/
-  main.dart                 app entry, MaterialApp, localization delegates
-  core/                     theme (light/dark tokens), l10n (5 languages), app state, shared widgets
-  data/                     models, the 9 learning modes (options, prompts, layout), sample chats
-  services/ai_service.dart  AiService interface + PrototypeAiService (the integration seam)
-  features/                 shell (sidebar/drawer), chat, history, modes, profile, settings
+```bash
+flutter build web --release --dart-define=NIRON_API_BASE_URL=https://niron-api-bridge.reza-amrlife.workers.dev
+flutter build apk --debug
 ```
 
-State: a single `ChangeNotifier` (`AppState`) exposed through an `InheritedNotifier`
-(no extra packages). Persistence: `shared_preferences` (theme, language, profile, chats).
+The GitHub Actions workflow generates the Android and web platform folders during CI, so they do not need to be generated manually for the normal hosted build.
 
-### Connecting real AI later
-Implement `AiService.send(AiRequest)` (for example a `SupabaseAiService` that calls an Edge
-Function) and assign it to `AppState.ai`. `AiRequest` already carries `modeId`, the learner's
-prompt, the selected options (level, skill, ...) and chat history. Return `AiReply(prototype: false)`
-and the UI renders it as a normal assistant message and hides the prototype banner.
+## Data and safety boundaries
 
-## Implemented
-
-- Responsive shell: permanent sidebar ≥ 900 px, drawer on phones; Android back returns to Chat
-- Sections: Chat, History (search, grouped, delete), Learning Modes, Profile, Settings
-- 9 modes, each with identity colour/icon, localized description, suggested prompts and its own interface:
-  - option chips per mode (e.g. NIRAS: skill / item type / item count / level)
-  - NIRVO: voice-first speaking panel; NIR CEFR Checker: large paste-friendly composer
-- Chat: bubbles, new chat, suggested prompts, mode selector, attachment sheet, voice sheet,
-  typing indicator, copy, animated messages, Enter-to-send on desktop/web
-- Light and Dark themes (+ system), exact dark palette from the brief
-- English, Persian, Turkish, Arabic, Chinese UI; correct RTL for Persian and Arabic
-- Local persistence of chats, theme, language and profile; sample chats (clearly labelled)
-
-## Not implemented (by design or pending)
-
-- Any real AI response: replies are labelled **Prototype response** and only echo the captured request
-- Sample conversations are hand-written and labelled **Sample**
-- Voice: UI + animation only (no recording / speech recognition / TTS)
-- Attachments: UI only (nothing is picked or uploaded)
-- Supabase, authentication, cloud sync, subscriptions
-- Mode option labels and the suggested prompts are English only (UI chrome and mode descriptions are localized)
-- Persian/Arabic/Chinese use platform fallback fonts; bundle a font (e.g. Vazirmatn, Noto) for a branded look
-- Markdown rendering for future AI answers
-- iOS project (architecture is ready; add `ios` to `--platforms`)
-- Automated tests
-
-## Verification status
-
-The source was written without being compiled (the authoring environment could not reach
-Flutter's SDK servers). The CI workflow performs the first real compile. If it reports errors,
-paste the log and they can be fixed quickly.
+- The standalone NIRON repository and its database are separate from this project.
+- NIR Intelligence uses its own local storage keys for its NIRON learning records.
+- Do not copy provider credentials into Flutter/Dart, JavaScript shipped to browsers, or repository files.
+- Before adding cloud sync or authentication, define a separate data migration and privacy plan; do not silently replace local records.
