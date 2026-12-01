@@ -18,9 +18,11 @@ class NiraService {
   final http.Client _http = http.Client();
   String? _accessToken;
   String? _email;
+  String? _userId;
 
   bool get isSignedIn => _accessToken != null;
   String? get email => _email;
+  String? get userId => _userId;
 
   Future<void> signIn({required String email, required String password}) async {
     final uri = Uri.parse('$_supabaseUrl/auth/v1/token?grant_type=password');
@@ -44,14 +46,15 @@ class NiraService {
       throw const NiraException('NIRA did not return a valid session.');
     }
     _accessToken = token;
-    _email = data['user'] is Map
-        ? (data['user'] as Map)['email']?.toString()
-        : email.trim();
+    final user = data['user'];
+    _email = user is Map ? user['email']?.toString() : email.trim();
+    _userId = user is Map ? user['id']?.toString() : null;
   }
 
   void signOut() {
     _accessToken = null;
     _email = null;
+    _userId = null;
   }
 
   Future<String> generate(String prompt) async {
@@ -94,6 +97,109 @@ class NiraService {
       if (text.isNotEmpty) return text;
     }
     throw const NiraException('NIRA returned an empty response.');
+  }
+
+
+  Future<List<Map<String, dynamic>>> loadSavedWork() async {
+    final token = _accessToken;
+    final uid = _userId;
+    if (token == null || uid == null) throw const NiraException('Sign in to NIRA first.');
+    final uri = Uri.parse('$_supabaseUrl/rest/v1/saved_prompts').replace(queryParameters: {
+      'select': 'id,user_id,content,tool,created_at,title,output,starred,folder',
+      'user_id': 'eq.$uid',
+      'order': 'created_at.desc',
+      'limit': '100',
+    });
+    final response = await _http.get(uri, headers: _restHeaders(token)).timeout(const Duration(seconds: 20));
+    if (response.statusCode < 200 || response.statusCode >= 300) {
+      throw NiraException(_errorMessage(_decode(response), 'Could not load saved NIRA work.'));
+    }
+    final data = jsonDecode(response.body);
+    if (data is! List) return [];
+    return data.whereType<Map>().map((row) => Map<String, dynamic>.from(row)).toList();
+  }
+
+  Future<void> saveOutput({required String title, required String output, required String tool}) async {
+    final token = _accessToken;
+    final uid = _userId;
+    if (token == null || uid == null) throw const NiraException('Sign in to NIRA first.');
+    final now = DateTime.now().toUtc().toIso8601String();
+    final response = await _http.post(
+      Uri.parse('$_supabaseUrl/rest/v1/saved_prompts'),
+      headers: {..._restHeaders(token), 'Prefer': 'return=minimal'},
+      body: jsonEncode({
+        'user_id': uid,
+        'title': title.trim().isEmpty ? output.substring(0, output.length > 80 ? 80 : output.length) : title.trim(),
+        'content': title,
+        'output': output,
+        'tool': tool,
+        'folder': tool,
+        'starred': false,
+        'created_at': now,
+      }),
+    ).timeout(const Duration(seconds: 20));
+    if (response.statusCode < 200 || response.statusCode >= 300) {
+      throw NiraException(_errorMessage(_decode(response), 'Could not save to NIRA Workspace.'));
+    }
+  }
+
+  Future<void> setSavedStar(String id, bool starred) async {
+    final token = _accessToken;
+    final uid = _userId;
+    if (token == null || uid == null) throw const NiraException('Sign in to NIRA first.');
+    final uri = Uri.parse('$_supabaseUrl/rest/v1/saved_prompts').replace(queryParameters: {
+      'id': 'eq.$id',
+      'user_id': 'eq.$uid',
+    });
+    final response = await _http.patch(
+      uri,
+      headers: {..._restHeaders(token), 'Prefer': 'return=minimal'},
+      body: jsonEncode({'starred': starred}),
+    ).timeout(const Duration(seconds: 20));
+    if (response.statusCode < 200 || response.statusCode >= 300) {
+      throw NiraException(_errorMessage(_decode(response), 'Could not update saved item.'));
+    }
+  }
+
+  Future<void> deleteSavedWork(String id) async {
+    final token = _accessToken;
+    final uid = _userId;
+    if (token == null || uid == null) throw const NiraException('Sign in to NIRA first.');
+    final uri = Uri.parse('$_supabaseUrl/rest/v1/saved_prompts').replace(queryParameters: {
+      'id': 'eq.$id',
+      'user_id': 'eq.$uid',
+    });
+    final response = await _http.delete(uri, headers: _restHeaders(token)).timeout(const Duration(seconds: 20));
+    if (response.statusCode < 200 || response.statusCode >= 300) {
+      throw NiraException(_errorMessage(_decode(response), 'Could not delete saved item.'));
+    }
+  }
+
+  Map<String, String> _restHeaders(String token) => {
+        'apikey': _supabaseAnonKey,
+        'Authorization': 'Bearer $token',
+        'Content-Type': 'application/json',
+      };
+
+  Future<void> logRequest({required String tool, required bool success, int? durationMs, String? error}) async {
+    final token = _accessToken;
+    final uid = _userId;
+    if (token == null || uid == null) return;
+    final response = await _http.post(
+      Uri.parse('$_supabaseUrl/rest/v1/nira_requests'),
+      headers: {..._restHeaders(token), 'Prefer': 'return=minimal'},
+      body: jsonEncode({
+        'user_id': uid,
+        'tool': tool,
+        'created_at': DateTime.now().toUtc().toIso8601String(),
+        'duration_ms': durationMs,
+        'success': success,
+        'error_msg': error,
+      }),
+    ).timeout(const Duration(seconds: 15));
+    if (response.statusCode < 200 || response.statusCode >= 300) {
+      throw NiraException(_errorMessage(_decode(response), 'Could not update NIRA activity history.'));
+    }
   }
 
   Map<String, dynamic> _decode(http.Response response) {
