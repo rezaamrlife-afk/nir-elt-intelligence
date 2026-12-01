@@ -13,7 +13,7 @@ import '../services/niron_local_store.dart';
 import '../services/groq_ai_service.dart';
 import 'web_sync.dart' as web;
 
-enum Section { chat, history, modes, niron, profile, settings }
+enum Section { chat, history, modes, niron, nira, profile, settings }
 
 class AppScope extends InheritedNotifier<AppState> {
   const AppScope({super.key, required AppState notifier, required super.child})
