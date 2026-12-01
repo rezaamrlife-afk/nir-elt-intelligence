@@ -9,7 +9,11 @@ enum _NiraTool {
   ielts('IELTS Generator', Icons.edit_note_rounded),
   error('Error Correction', Icons.fact_check_rounded),
   worksheet('Worksheet Builder', Icons.description_rounded),
-  assistant('Pedagogical AI Assistant', Icons.psychology_alt_rounded);
+  assistant('Pedagogical AI Assistant', Icons.psychology_alt_rounded),
+  reflection('Lesson Reflection', Icons.self_improvement_rounded),
+  errors('Error Patterns', Icons.account_tree_outlined),
+  cpd('Micro-CPD', Icons.school_outlined),
+  auditor('Pedagogical Quality Auditor', Icons.verified_outlined);
 
   const _NiraTool(this.label, this.icon);
   final String label;
@@ -30,6 +34,8 @@ class _NiraScreenState extends State<NiraScreen> {
   final _studentText = TextEditingController();
   final _assistantText = TextEditingController();
   final _unit = TextEditingController();
+  final _challenge = TextEditingController();
+  final _objective = TextEditingController();
   final _exerciseTypesController = TextEditingController(text: 'Gap-fill, Multiple Choice');
 
   _NiraTool _tool = _NiraTool.prompt;
@@ -39,6 +45,11 @@ class _NiraScreenState extends State<NiraScreen> {
   String _band = '7.0';
   String _ieltsType = 'Academic Writing Task 2';
   String _feedback = 'Detailed written feedback';
+  String _assistantMode = 'Teacher Mode';
+  String _framework = 'PPP';
+  String _teacherExperience = '0–2 years';
+  String _teacherContext = 'General ELT';
+  String _auditType = 'Lesson Plan';
   bool _includeAnswerKey = true;
   bool _includeTeacherNotes = true;
   bool _busy = false;
@@ -61,6 +72,8 @@ class _NiraScreenState extends State<NiraScreen> {
     _studentText.dispose();
     _assistantText.dispose();
     _unit.dispose();
+    _challenge.dispose();
+    _objective.dispose();
     _exerciseTypesController.dispose();
     super.dispose();
   }
