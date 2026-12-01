@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 import '../../services/nira_service.dart';
 import '../shell/shell_scaffold.dart';
@@ -559,7 +560,15 @@ Respond as an experienced TESOL educator. Prioritise practical classroom applica
     final sub = _assistantSubmode.isEmpty ? '' : '\nCURRENT SPECIALISM: $_assistantSubmode';
     final detail = _assistantDetail.isEmpty ? '' : '\nSPECIFIC FOCUS: $_assistantDetail';
     final expert = _assistantExpert == 'None' ? '' : '\n\nSPECIALIST EXPERT LAYER: ${_assistantExpertPrompts[_assistantExpert]}\nACADEMIC INTEGRITY: Never fabricate sources, quotations, statistics or descriptors. Separate evidence from interpretation, label uncertainty and keep advice practical.';
-    return '''$modeGuidance$sub$detail$expert
+    final language = switch (Localizations.localeOf(context).languageCode) {
+      'tr' => 'Turkish',
+      'fa' => 'Persian (Farsi)',
+      'ar' => 'Arabic',
+      'zh' => 'Simplified Chinese',
+      _ => 'English',
+    };
+    final languageRule = '\nOUTPUT LANGUAGE: Write explanations and advice in $language. Keep all English-learning examples, exam tasks, learner-facing activities and model English text in English.';
+    return '''$modeGuidance$sub$detail$expert$languageRule
 
 RESPONSE STANDARDS:
 - Match language and task difficulty to CEFR A1–C2; if unknown, assume B1.
@@ -1256,7 +1265,7 @@ RESPONSE STANDARDS:
                 icon: _busy
                     ? const SizedBox(height: 18, width: 18, child: CircularProgressIndicator(strokeWidth: 2))
                     : const Icon(Icons.auto_awesome_rounded),
-                label: Text(_busy ? 'Generating…' : 'Generate with NIRA AI'),
+                label: Text(_busy ? 'Working…' : _tool == _NiraTool.assistant ? 'Send Message' : 'Generate with NIRA AI'),
               ),
               if (_error != null) ...[
                 const SizedBox(height: 12),
@@ -1282,6 +1291,19 @@ RESPONSE STANDARDS:
                       tooltip: 'Save to original NIRA Workspace',
                       onPressed: _savedBusy ? null : _saveCurrentOutput,
                       icon: const Icon(Icons.bookmark_add_outlined),
+                    ),
+                  if (_result.isNotEmpty)
+                    IconButton(
+                      tooltip: 'Copy output',
+                      onPressed: () async {
+                        await Clipboard.setData(ClipboardData(text: _result));
+                        if (mounted) {
+                          ScaffoldMessenger.of(context).showSnackBar(
+                            const SnackBar(content: Text('Output copied.')),
+                          );
+                        }
+                      },
+                      icon: const Icon(Icons.copy_all_rounded),
                     ),
                   if (_result.isNotEmpty)
                     IconButton(
