@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 
+import 'services/nir_cloud_service.dart';
+
 import 'core/app_state.dart';
 import 'core/l10n.dart';
 import 'core/sync_banner.dart';
@@ -9,6 +11,11 @@ import 'features/shell/home_router.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  try {
+    await NirCloudService.instance.initialize();
+  } catch (_) {
+    // Cloud auth is optional: the app must remain usable with local storage.
+  }
   final state = await AppState.load();
   state.initWebSync();
   runApp(AppScope(notifier: state, child: const NirApp()));
