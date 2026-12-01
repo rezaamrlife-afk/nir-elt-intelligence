@@ -832,6 +832,11 @@ class _NironScreenState extends State<NironScreen> {
                             child: const Text('Reveal meaning & example'),
                           ),
                         ],
+                        OutlinedButton.icon(
+                          onPressed: _busy ? null : () => _createVocabularyAiPractice(item),
+                          icon: const Icon(Icons.auto_awesome),
+                          label: const Text('Create AI practice'),
+                        ),
                         Align(
                           alignment: AlignmentDirectional.centerEnd,
                           child: IconButton(
@@ -1252,15 +1257,32 @@ class _NironScreenState extends State<NironScreen> {
     }
     await _run(() async {
       final vocabulary = await _localStore.getItems();
-      final feedback = NironLearningEngine.contextFeedback(
+      final evidence = NironLearningEngine.contextFeedback(
         sentence: sentence,
         cefrLevel: _cefr,
         vocabulary: vocabulary,
       );
+      final savedTerms = vocabulary
+          .take(30)
+          .map((item) => (item['term'] ?? '').toString().trim())
+          .where((term) => term.isNotEmpty)
+          .join(', ');
+      String feedback;
+      var method = 'local-pattern-analysis-fallback';
+      try {
+        final aiFeedback = await _api.chat(
+          systemPrompt: 'You are NIRON Context Practice, an expert ELT writing and grammar tutor. Give accurate, actionable feedback for the learner CEFR target. Do not invent a CEFR or IELTS score, do not claim a formal assessment, and distinguish clear errors from optional style improvements. Keep the original meaning. Use English for the main feedback. If the mother language is fa or tr, add a short, accurate explanation in that language after the English feedback.',
+          userPrompt: 'Learner CEFR target: $_cefr\\nIELTS target: $_ielts (guidance only; do not score).\\nMother language: ${_motherLanguage ?? 'none'}.\\nSaved vocabulary: ${savedTerms.isEmpty ? 'none' : savedTerms}.\\nLearner sentence: $sentence\\nLocal pattern evidence (supporting evidence, not a score):\\n$evidence\\n\\nReturn: 1) corrected version, 2) specific grammar/word-choice/punctuation feedback, 3) one stronger alternative if useful, 4) one short practice task. Do not overcorrect acceptable language.',
+        );
+        feedback = 'NIRON AI feedback\\n$aiFeedback\\n\\nLocal learning evidence\\n$evidence';
+        method = 'niron-worker-ai-plus-local-evidence';
+      } on NironApiException {
+        feedback = 'NIRON AI feedback is temporarily unavailable. The local pattern review is shown below.\\n\\n$evidence';
+      }
       await _localStore.addHistory(
         type: 'NIRON Context Feedback',
         title: sentence.length > 42 ? '${sentence.substring(0, 42)}…' : sentence,
-        data: {'feedback': feedback, 'cefrTarget': _cefr, 'ieltsTarget': _ielts, 'original': sentence, 'method': 'local-pattern-analysis'},
+        data: {'feedback': feedback, 'cefrTarget': _cefr, 'ieltsTarget': _ielts, 'original': sentence, 'method': method},
       );
       if (mounted) setState(() => _contextAiFeedback = feedback);
     });
@@ -1270,18 +1292,55 @@ class _NironScreenState extends State<NironScreen> {
     await _run(() async {
       final vocabulary = await _localStore.getItems();
       final logs = await _localStore.getPracticeLog();
-      final advice = NironLearningEngine.adaptiveCoachAdvice(
+      final localPlan = NironLearningEngine.adaptiveCoachAdvice(
         vocabulary: vocabulary,
         practiceLog: logs,
         cefrTarget: _cefr,
         ieltsTarget: _ielts,
       );
+      final now = DateTime.now();
+      final dueWords = vocabulary.where((item) {
+        final dueAt = DateTime.tryParse((item['dueAt'] ?? '').toString());
+        return dueAt == null || !dueAt.isAfter(now);
+      }).take(30).map((item) => (item['term'] ?? '').toString()).where((term) => term.isNotEmpty).join(', ');
+      final evidenceRows = logs.take(40).map((item) {
+        return '${item['kind'] ?? 'practice'} | ${item['category'] ?? 'General'} | correct: ${item['correct'] ?? 'not scored'}';
+      }).join('\\n');
+      String advice;
+      var method = 'local-learning-evidence-fallback';
+      try {
+        final aiAdvice = await _api.chat(
+          systemPrompt: 'You are NIRON Adaptive Coach, an evidence-led ELT learning planner. Use only the supplied learner records; never invent progress, scores, weaknesses, or mastery. Do not treat self-ratings as objective scores. Prioritise overdue spaced-repetition vocabulary and demonstrated practice gaps. Do not claim an official CEFR or IELTS result. Write a practical, motivating 7-day plan with measurable daily actions. Main plan in English; if mother language is fa or tr, finish with a concise explanation in that language.',
+          userPrompt: 'CEFR target: $_cefr\\nIELTS target: $_ielts (target only, not a measured score).\\nMother language: ${_motherLanguage ?? 'none'}.\\nSaved vocabulary count: ${vocabulary.length}.\\nDue vocabulary: ${dueWords.isEmpty ? 'none recorded' : dueWords}.\\nRecent practice evidence (up to 40 records, newest first):\\n${evidenceRows.isEmpty ? 'No scored practice records yet.' : evidenceRows}\\n\\nExisting deterministic NIRON recommendation: $localPlan\\n\\nCreate a personalised 7-day plan. Explicitly state when evidence is insufficient. Include vocabulary review, grammar/context production, short retrieval practice, and a weekly reflection. Do not change or claim to sync learner records.',
+        );
+        advice = '$aiAdvice\\n\\nLocal evidence summary\\n$localPlan';
+        method = 'niron-worker-ai-plus-local-learning-evidence';
+      } on NironApiException {
+        advice = 'NIRON AI Coach is temporarily unavailable. The local evidence-based plan is shown below.\\n\\n$localPlan';
+      }
       await _localStore.addHistory(
         type: 'NIRON Adaptive Coach',
         title: 'Learning recommendation · ${DateTime.now().toIso8601String().split('T').first}',
-        data: {'advice': advice, 'cefrTarget': _cefr, 'ieltsTarget': _ielts, 'method': 'local-learning-evidence'},
+        data: {'advice': advice, 'cefrTarget': _cefr, 'ieltsTarget': _ielts, 'method': method},
       );
       if (mounted) setState(() => _coachAiAdvice = advice);
+    });
+  }
+
+  Future<void> _createVocabularyAiPractice(Map<String, dynamic> item) async {
+    final term = (item['term'] ?? '').toString().trim();
+    if (term.isEmpty) return;
+    await _run(() async {
+      final result = await _api.chat(
+        systemPrompt: 'You are NIRON Vocabulary Learning Lab. Create a concise CEFR-aligned micro lesson using only the supplied target word and learner data. Include meaning confirmation, collocations, one natural example, a short gap-fill question, and its answer hidden under a clearly labelled answer line. If mother language is fa or tr, add a brief translation. Never claim a score or modify learner records.',
+        userPrompt: 'Target word: $term\\nCEFR: $_cefr\\nSaved meaning: ${item['meaning'] ?? 'not saved'}\\nSaved example: ${item['example'] ?? 'not saved'}\\nSaved translation: ${item['translation'] ?? 'not saved'}\\nLearner language: ${_motherLanguage ?? 'English only'}. Create a useful micro lesson and one retrieval question.',
+      );
+      await _localStore.addHistory(
+        type: 'NIRON Learning Lab AI Practice',
+        title: term,
+        data: {'practice': result, 'word': term, 'cefrTarget': _cefr, 'method': 'niron-worker-ai'},
+      );
+      if (mounted) setState(() => _error = 'AI practice for "$term" was saved in History.');
     });
   }
 
@@ -1320,11 +1379,34 @@ class _NironScreenState extends State<NironScreen> {
     final given = _normalisePractice(_grammarAnswer.text);
     if (given.isEmpty) return;
     final answers = (q['answers'] as List).cast<String>();
-    final correct = answers.any((answer) => _normalisePractice(answer) == given);
+    var correct = answers.any((answer) => _normalisePractice(answer) == given);
+    String? aiNote;
+    var method = 'local-answer-key';
+    if (!correct) {
+      try {
+        final verdict = await _api.chat(
+          systemPrompt: 'You are a strict but fair English grammar answer evaluator for NIRON. Determine whether a learner answer is grammatically correct and semantically acceptable in the exact sentence context. Accept valid equivalent wording, contractions, and spelling variants where appropriate. Do not accept answers that change the intended meaning or structure. Reply in exactly two lines: VERDICT: ACCEPT or VERDICT: REJECT; FEEDBACK: a brief reason.',
+          userPrompt: 'CEFR: ${q['level']}\\nGrammar category: ${q['category']}\\nRule: ${q['rule']}\\nOriginal sentence: ${q['source']}\\nCompletion frame: ${q['a']} ____ ${q['b']}\\nAccepted reference answers: ${answers.join(' / ')}\\nLearner answer: ${_grammarAnswer.text.trim()}\\nEvaluate this answer only in this context.',
+        );
+        final verdictLine = verdict.split('\\n').firstWhere(
+          (line) => line.trim().toUpperCase().startsWith('VERDICT:'),
+          orElse: () => '',
+        ).toUpperCase();
+        if (verdictLine.contains('ACCEPT') && !verdictLine.contains('REJECT')) {
+          correct = true;
+          method = 'niron-ai-equivalence-check';
+        } else {
+          method = 'local-answer-key-plus-ai-review';
+        }
+        aiNote = verdict;
+      } on NironApiException {
+        method = 'local-answer-key-fallback';
+      }
+    }
     await _localStore.recordPractice(kind: 'grammar', itemId: q['id'] as String,
       category: q['category'] as String, correct: correct, answer: _grammarAnswer.text.trim());
     if (!mounted) return;
-    setState(() => _grammarResult = {'correct': correct, 'rule': q['rule']});
+    setState(() => _grammarResult = {'correct': correct, 'rule': q['rule'], 'aiNote': aiNote, 'method': method});
   }
 
   Widget _grammarLabPanel(BuildContext context) {
@@ -1372,6 +1454,11 @@ class _NironScreenState extends State<NironScreen> {
                   style: TextStyle(fontWeight: FontWeight.w800, color: _grammarResult!['correct'] == true ? Colors.green : Theme.of(context).colorScheme.error)),
                 if (_grammarResult!['correct'] != true) Text('Accepted answer: ' + (q['answers'] as List).join(' / ')),
                 Text(q['rule'] as String),
+                if ((_grammarResult!['aiNote'] ?? '').toString().isNotEmpty)
+                  Padding(
+                    padding: const EdgeInsets.only(top: 8),
+                    child: Text(_grammarResult!['aiNote'].toString()),
+                  ),
                 const SizedBox(height: 12),
                 FilledButton.icon(onPressed: _nextGrammar, icon: const Icon(Icons.skip_next), label: const Text('Next adaptive item')),
               ],
