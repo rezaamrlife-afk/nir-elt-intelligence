@@ -1,5 +1,3 @@
-import 'dart:math' as math;
-
 /// Trend and forecast calculations used by NIRVE's native progress dashboard.
 /// Predictions are descriptive estimates from the learner's own history.
 class NirveBandProgress {
@@ -49,8 +47,10 @@ class NirveBandProgress {
     }
     if (bands.length < 2) return null;
 
-    final first = bands.take(math.min(3, bands.length)).toList();
-    final recent = bands.skip(math.max(0, bands.length - 5)).toList();
+    final firstCount = bands.length < 3 ? bands.length : 3;
+    final recentStart = bands.length > 5 ? bands.length - 5 : 0;
+    final first = bands.take(firstCount).toList();
+    final recent = bands.skip(recentStart).toList();
     final firstAverage = _average(first);
     final currentAverage = _average(recent);
     final delta = currentAverage - firstAverage;
@@ -80,7 +80,7 @@ class NirveBandProgress {
               : 'Low',
       prediction10: bands.length >= 3 ? _predict(regression, bands.length, 10) : null,
       prediction20: bands.length >= 3 ? _predict(regression, bands.length, 20) : null,
-      recentBands: bands.skip(math.max(0, bands.length - 12)).toList(),
+      recentBands: bands.skip(bands.length > 12 ? bands.length - 12 : 0).toList(),
     );
   }
 
