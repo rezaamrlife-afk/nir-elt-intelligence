@@ -129,13 +129,21 @@ class _NirveScreenState extends State<NirveScreen> {
     final essay = _editor.text.trim();
     if (_words < 30 || _busy) return;
     if (!_api.isSignedIn) { await _auth(); return; }
-    setState(() { _busy = true; _error = null; _tab = 1; });
+    setState(() { _busy = true; _error = null; _result = null; _analyzedEssay = null; _analyzedWordCount = null; _analyzedModeLabel = null; _analyzedTask = null; _tab = 1; });
     try {
       final result = await _api.analyze(prompt: _prompt(essay), idempotencyKey: _uuid());
       // Preserve the complete essay and report locally before attempting cloud sync.
       await _api.saveEssayArchive(essay: essay, context: _mode.id, wordCount: _words, analysis: result);
-      try { await _api.saveSession(result: result.result, wordCount: _words, context: _mode.id, essay: essay); } catch (_) {}
-      try { await _api.saveLearningProfile(result.result); } catch (_) {}
+      try {
+        await _api.saveSession(result: result.result, wordCount: _words, context: _mode.id, essay: essay);
+      } catch (_) {
+        if (mounted) setState(() => _error = 'Analysis completed and saved on this device, but cloud history could not be synced.');
+      }
+      try {
+        await _api.saveLearningProfile(result.result);
+      } catch (_) {
+        if (mounted && _error == null) setState(() => _error = 'Analysis completed, but Writing DNA could not be synced. Your local report is safe.');
+      }
       if (mounted) setState(() { _result = result; _analyzedEssay = essay; _analyzedWordCount = _words; _analyzedModeLabel = _mode.label; _analyzedTask = _task.text.trim(); _evolution = null; _proofread = null; _exercises = []; _answers.clear(); _exerciseIndex = 0; });
     } on NirveException catch (e) {
       if (mounted) setState(() => _error = e.message);
