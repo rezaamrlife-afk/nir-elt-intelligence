@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
 import 'package:shared_preferences/shared_preferences.dart';
+import '../../services/nir_cloud_service.dart';
 
 /// Isolated NIRVE identity and API client. It deliberately does not read or
 /// write NIR Intelligence's Supabase session.
@@ -429,6 +430,54 @@ class NirveService {
     if (raw == null) return [];
     try { return (jsonDecode(raw) as List).map((e)=>Map<String,dynamic>.from(e as Map)).toList(); }
     catch (_) { return []; }
+  }
+
+  /// Sync full essay reports only to the signed-in NIR Intelligence account.
+  /// The standalone NIRVE Supabase identity and backend are never used here.
+  Future<List<Map<String, dynamic>>> syncEssayArchive() async {
+    final cloud = NirCloudService.instance;
+    if (!cloud.isInitialized) await cloud.initialize();
+    final intelligenceUser = cloud.currentUser;
+    if (intelligenceUser == null) return await loadEssayArchive();
+
+    final local = await loadEssayArchive();
+    final remoteRows = await cloud.client
+        .from('nirve_writing_archive')
+        .select('record_key,payload')
+        .eq('user_id', intelligenceUser.id);
+    final merged = <String, Map<String, dynamic>>{};
+    for (final row in remoteRows) {
+      final key = row['record_key']?.toString() ?? '';
+      final payload = row['payload'];
+      if (key.isNotEmpty && payload is Map) {
+        merged[key] = Map<String, dynamic>.from(payload);
+      }
+    }
+    for (final item in local) {
+      final key = item['id']?.toString() ?? '';
+      if (key.isEmpty) continue;
+      // A local item is the recovery source; preserve it on same-ID conflicts.
+      merged[key] = item;
+    }
+    final records = merged.values.toList()
+      ..sort((a, b) => (DateTime.tryParse(b['created_at']?.toString() ?? '') ?? DateTime.fromMillisecondsSinceEpoch(0))
+          .compareTo(DateTime.tryParse(a['created_at']?.toString() ?? '') ?? DateTime.fromMillisecondsSinceEpoch(0)));
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString(_archiveKey, jsonEncode(records.take(100).toList()));
+
+    final writes = records.take(100).map((item) => {
+      'user_id': intelligenceUser.id,
+      'record_key': item['id'].toString(),
+      'payload': item,
+      'updated_at': DateTime.now().toUtc().toIso8601String(),
+    }).toList();
+    if (writes.isNotEmpty) {
+      await cloud.client.from('nirve_writing_archive').upsert(
+        writes,
+        onConflict: 'user_id,record_key',
+      );
+    }
+    return records.take(100).toList();
   }
 
   Future<void> saveSession({required Map<String, dynamic> result, required int wordCount, required String context, required String essay}) async {
