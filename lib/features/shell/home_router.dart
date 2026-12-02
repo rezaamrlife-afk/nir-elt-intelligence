@@ -33,10 +33,7 @@ class HomeRouter extends StatelessWidget {
       onPopInvokedWithResult: (didPop, _) {
         if (!didPop) app.setSection(Section.chat);
       },
-      child: AnimatedSwitcher(
-        duration: const Duration(milliseconds: 180),
-        child: KeyedSubtree(key: ValueKey(s), child: screen),
-      ),
+      child: KeyedSubtree(key: ValueKey(s), child: screen),
     );
   }
 }
