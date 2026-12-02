@@ -22,6 +22,8 @@ void main() {
       expect(progress.currentBand, 6.8);
       expect(progress.trendDirection, 'improving');
       expect(progress.trendDelta, closeTo(0.2, 0.0001));
+      expect(progress.trendRate, closeTo(0.2, 0.0001));
+      expect(progress.predictionTrend, 'improving');
       expect(progress.prediction10, 9.0);
       expect(progress.prediction20, 9.0);
       expect(progress.confidence, 'Medium');
@@ -35,6 +37,7 @@ void main() {
 
       expect(progress, isNotNull);
       expect(progress!.trendDirection, 'stable');
+      expect(progress.predictionTrend, 'improving');
       expect(progress.prediction10, isNull);
       expect(progress.prediction20, isNull);
     });
