@@ -75,6 +75,8 @@ class _NiraScreenState extends State<NiraScreen> {
   final Set<String> _ieltsIncludes = {
     'Model Answer',
     'Band Notes',
+    'Examiner Tips',
+    'Assessment Criteria',
   };
   final Set<String> _worksheetExerciseTypes = {
     'Gap-fill',
