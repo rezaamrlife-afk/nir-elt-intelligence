@@ -714,7 +714,7 @@ class _NirveScreenState extends State<NirveScreen> {
   );
 
   Future<List<Map<String,dynamic>>> _loadCombinedHistory() async {
-    final local = await _api.loadEssayArchive();
+    final local = await _api.syncEssayArchive();
     final cloud = await _api.loadHistory();
     final items = <Map<String,dynamic>>[];
     for (final row in local) {
