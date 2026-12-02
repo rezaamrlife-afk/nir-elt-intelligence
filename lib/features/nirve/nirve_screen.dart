@@ -549,129 +549,52 @@ class _NirveScreenState extends State<NirveScreen> {
 
   Widget _nirveHeader(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
-    final width = MediaQuery.sizeOf(context).width;
     return Container(
       width: double.infinity,
-      padding: EdgeInsets.all(width < 420 ? 18 : 28),
+      padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 13),
       decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(24),
+        borderRadius: BorderRadius.circular(16),
         gradient: LinearGradient(
           begin: AlignmentDirectional.topStart,
           end: AlignmentDirectional.bottomEnd,
-          colors: [
-            const Color(0xFF102B26),
-            colors.primary.withOpacity(.28),
-            const Color(0xFF172321),
-          ],
+          colors: [const Color(0xFF102B26), colors.primary.withOpacity(.20), const Color(0xFF172321)],
         ),
-        border: Border.all(color: colors.primary.withOpacity(.35)),
-        boxShadow: [
-          BoxShadow(
-            color: colors.primary.withOpacity(.08),
-            blurRadius: 28,
-            offset: const Offset(0, 12),
-          ),
-        ],
+        border: Border.all(color: colors.primary.withOpacity(.30)),
       ),
-      child: Stack(
+      child: Row(
         children: [
-          PositionedDirectional(
-            end: -12,
-            top: -20,
-            child: Icon(
-              Icons.account_balance_rounded,
-              size: width < 420 ? 104 : 190,
-              color: Colors.white.withOpacity(.055),
+          Container(
+            width: 38,
+            height: 38,
+            decoration: BoxDecoration(
+              color: colors.primary.withOpacity(.16),
+              borderRadius: BorderRadius.circular(11),
+            ),
+            child: Icon(Icons.edit_note_rounded, color: colors.primary, size: 23),
+          ),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                const Text('NIRVE', style: TextStyle(color: Colors.white, fontSize: 19, height: 1.05, fontWeight: FontWeight.w800, fontFamily: 'Georgia', letterSpacing: 1)),
+                const SizedBox(height: 3),
+                Text('Academic Writing Intelligence', maxLines: 1, overflow: TextOverflow.ellipsis,
+                  style: TextStyle(color: Colors.white.withOpacity(.82), fontSize: 12, fontWeight: FontWeight.w500)),
+              ],
             ),
           ),
-          Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Row(
-                children: [
-                  Icon(Icons.auto_awesome_rounded, color: colors.primary, size: 16),
-                  const SizedBox(width: 8),
-                  Text(
-                    'NIR INTELLIGENCE ECOSYSTEM',
-                    style: TextStyle(
-                      color: Colors.white.withOpacity(.82),
-                      fontSize: 11,
-                      letterSpacing: 1.7,
-                      fontWeight: FontWeight.w700,
-                    ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 18),
-              const Text(
-                'NIRVE',
-                style: TextStyle(
-                  color: Colors.white,
-                  fontSize: 38,
-                  height: 1,
-                  fontWeight: FontWeight.w800,
-                  fontFamily: 'Georgia',
-                  letterSpacing: 1.1,
-                ),
-              ),
-              const SizedBox(height: 8),
-              Wrap(
-                crossAxisAlignment: WrapCrossAlignment.center,
-                children: [
-                  const Text(
-                    'Academic Writing ',
-                    style: TextStyle(
-                      color: Colors.white,
-                      fontSize: 22,
-                      fontWeight: FontWeight.w600,
-                      fontFamily: 'Georgia',
-                    ),
-                  ),
-                  Text(
-                    'Intelligence',
-                    style: TextStyle(
-                      color: colors.primary,
-                      fontSize: 22,
-                      fontWeight: FontWeight.w700,
-                      fontFamily: 'Georgia',
-                    ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 8),
-              Text(
-                'Write. Think. Improve.',
-                style: TextStyle(
-                  color: Colors.white.withOpacity(.96),
-                  fontSize: 16,
-                  fontWeight: FontWeight.w700,
-                ),
-              ),
-              const SizedBox(height: 6),
-              ConstrainedBox(
-                constraints: const BoxConstraints(maxWidth: 560),
-                child: Text(
-                  'Advanced writing assessment, cognitive insights and personalised academic feedback.',
-                  style: TextStyle(
-                    color: Colors.white.withOpacity(.76),
-                    height: 1.5,
-                    fontSize: 13,
-                  ),
-                ),
-              ),
-              const SizedBox(height: 18),
-              FilledButton.icon(
-                onPressed: _busy ? null : () => setState(() => _tab = 0),
-                icon: const Icon(Icons.edit_note_rounded),
-                label: const Text('Start New Analysis'),
-                style: FilledButton.styleFrom(
-                  backgroundColor: colors.primary,
-                  foregroundColor: Colors.white,
-                  padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 14),
-                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
-                ),
-              ),
-            ],
+          const SizedBox(width: 8),
+          FilledButton.tonalIcon(
+            onPressed: _busy ? null : () => setState(() => _tab = 0),
+            icon: const Icon(Icons.add_rounded, size: 17),
+            label: const Text('New analysis'),
+            style: FilledButton.styleFrom(
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+              visualDensity: VisualDensity.compact,
+              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(11)),
+            ),
           ),
         ],
       ),
@@ -679,53 +602,32 @@ class _NirveScreenState extends State<NirveScreen> {
   }
 
   Widget _featureStrip() {
-    final items = <(IconData, String, String)>[
-      (Icons.edit_note_rounded, 'Writing Analysis', 'IELTS & Academic'),
-      (Icons.psychology_alt_rounded, 'Cognitive Insight', 'Think Deeper'),
-      (Icons.trending_up_rounded, 'Progress Tracking', 'Measure Growth'),
-      (Icons.menu_book_rounded, 'Expert Feedback', 'Improve Faster'),
+    final items = <(IconData, String)>[
+      (Icons.edit_note_rounded, 'Writing Analysis'),
+      (Icons.psychology_alt_rounded, 'Cognitive Insight'),
+      (Icons.trending_up_rounded, 'Progress Tracking'),
+      (Icons.menu_book_rounded, 'Expert Feedback'),
     ];
-    return LayoutBuilder(builder: (context, constraints) {
-      final itemWidth = constraints.maxWidth >= 900
-          ? (constraints.maxWidth - 36) / 4
-          : constraints.maxWidth >= 560
-              ? (constraints.maxWidth - 12) / 2
-              : constraints.maxWidth;
-      return Wrap(
-        spacing: 12,
-        runSpacing: 12,
-        children: [
-          for (final item in items)
-            SizedBox(
-              width: itemWidth,
-              child: _panel(Row(
-                children: [
-                  Container(
-                    width: 44,
-                    height: 44,
-                    decoration: BoxDecoration(
-                      color: Theme.of(context).colorScheme.primary.withOpacity(.12),
-                      borderRadius: BorderRadius.circular(13),
-                    ),
-                    child: Icon(item.$1, color: Theme.of(context).colorScheme.primary, size: 24),
-                  ),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(item.$2, style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 13)),
-                        const SizedBox(height: 3),
-                        Text(item.$3, style: Theme.of(context).textTheme.bodySmall),
-                      ],
-                    ),
-                  ),
-                ],
-              )),
+    return Wrap(
+      spacing: 8,
+      runSpacing: 6,
+      children: [
+        for (final item in items)
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+            decoration: BoxDecoration(
+              color: Theme.of(context).colorScheme.surfaceContainerHighest.withOpacity(.55),
+              borderRadius: BorderRadius.circular(20),
+              border: Border.all(color: Theme.of(context).dividerColor.withOpacity(.45)),
             ),
-        ],
-      );
-    });
+            child: Row(mainAxisSize: MainAxisSize.min, children: [
+              Icon(item.$1, size: 15, color: Theme.of(context).colorScheme.primary),
+              const SizedBox(width: 6),
+              Text(item.$2, style: Theme.of(context).textTheme.labelSmall),
+            ]),
+          ),
+      ],
+    );
   }
 
   Widget _performanceOverview() {
@@ -838,14 +740,14 @@ class _NirveScreenState extends State<NirveScreen> {
           constraints: const BoxConstraints(maxWidth: 1280),
           child: Column(children: [
             Padding(
-              padding: const EdgeInsets.fromLTRB(16, 14, 16, 10),
+              padding: const EdgeInsets.fromLTRB(16, 8, 16, 4),
               child: _nirveHeader(context),
             ),
             if (_tab == 0)
               const SizedBox(height: 2),
             if (_tab == 0)
               Padding(
-                padding: const EdgeInsets.fromLTRB(16, 0, 16, 10),
+                padding: const EdgeInsets.fromLTRB(16, 0, 16, 4),
                 child: _featureStrip(),
               ),
             Padding(
