@@ -86,7 +86,7 @@ class _NirveScreenState extends State<NirveScreen> {
     final minutes = _examRemaining.inMinutes.remainder(60).toString().padLeft(2, '0');
     final seconds = _examRemaining.inSeconds.remainder(60).toString().padLeft(2, '0');
     final hours = _examRemaining.inHours;
-    return hours > 0 ? '\u0024hours:\u0024minutes:\u0024seconds' : '\u0024minutes:\u0024seconds';
+    return hours > 0 ? '$hours:$minutes:$seconds' : '$minutes:$seconds';
   }
 
   void _startExamTimer() {
