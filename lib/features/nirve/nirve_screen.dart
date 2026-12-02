@@ -722,7 +722,7 @@ class _NirveScreenState extends State<NirveScreen> {
       if(_mode.min>0) Text('$_words / ${_mode.min} words',style:Theme.of(context).textTheme.labelSmall),
     ])),
     Row(children:[
-      OutlinedButton.icon(onPressed:_busy?null:(){_editor.clear();setState(()=>{_result=null;_analyzedEssay=null;_analyzedWordCount=null;_analyzedModeLabel=null;_analyzedTask=null;});},icon:const Icon(Icons.delete_outline),label:const Text('Clear')),
+      OutlinedButton.icon(onPressed:_busy?null:(){_editor.clear();setState((){_result=null;_analyzedEssay=null;_analyzedWordCount=null;_analyzedModeLabel=null;_analyzedTask=null;});},icon:const Icon(Icons.delete_outline),label:const Text('Clear')),
       const Spacer(),
       FilledButton.icon(onPressed:_busy||_words<30?null:_analyze,icon:_busy?const SizedBox(width:16,height:16,child:CircularProgressIndicator(strokeWidth:2)):const Icon(Icons.auto_awesome),label:Text(_busy?'Analysing…':'Analyse writing')),
     ]),
