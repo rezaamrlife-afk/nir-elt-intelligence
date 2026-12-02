@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:math';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -46,6 +47,9 @@ class _NirveScreenState extends State<NirveScreen> {
   int _exerciseIndex = 0;
   final _answer = TextEditingController();
   bool _busy = false, _authBusy = false, _followBusy = false;
+  Timer? _examTicker;
+  Duration _examRemaining = const Duration(minutes: 40);
+  bool _examTimerRunning = false;
   String? _error;
   int _tab = 0;
   final Set<String> _compareIds = <String>{};
@@ -68,7 +72,50 @@ class _NirveScreenState extends State<NirveScreen> {
     SharedPreferences.getInstance().then((p) => p.setString(_draftKey, _editor.text));
   }
   @override
-  void dispose() { _editor.removeListener(_onEdit); _editor.dispose(); _task.dispose(); _answer.dispose(); super.dispose(); }
+  void dispose() { _examTicker?.cancel(); _editor.removeListener(_onEdit); _editor.dispose(); _task.dispose(); _answer.dispose(); super.dispose(); }
+
+  Duration _examDurationForMode(_Mode mode) => switch (mode.id) {
+    'ielts_t2' => const Duration(minutes: 40),
+    'ielts_t1' || 'ielts_gt1' => const Duration(minutes: 20),
+    'toefl' => const Duration(minutes: 30),
+    'toefl_integrated' || 'toefl_discussion' => const Duration(minutes: 20),
+    _ => const Duration(minutes: 30),
+  };
+
+  String get _examClock {
+    final minutes = _examRemaining.inMinutes.remainder(60).toString().padLeft(2, '0');
+    final seconds = _examRemaining.inSeconds.remainder(60).toString().padLeft(2, '0');
+    final hours = _examRemaining.inHours;
+    return hours > 0 ? '\u0024hours:\u0024minutes:\u0024seconds' : '\u0024minutes:\u0024seconds';
+  }
+
+  void _startExamTimer() {
+    if (_examTimerRunning || _examRemaining == Duration.zero) return;
+    _examTicker?.cancel();
+    setState(() => _examTimerRunning = true);
+    _examTicker = Timer.periodic(const Duration(seconds: 1), (timer) {
+      if (!mounted) { timer.cancel(); return; }
+      if (_examRemaining <= const Duration(seconds: 1)) {
+        timer.cancel();
+        setState(() { _examRemaining = Duration.zero; _examTimerRunning = false; });
+      } else {
+        setState(() => _examRemaining -= const Duration(seconds: 1));
+      }
+    });
+  }
+
+  void _pauseExamTimer() {
+    _examTicker?.cancel();
+    if (mounted) setState(() => _examTimerRunning = false);
+  }
+
+  void _resetExamTimer() {
+    _examTicker?.cancel();
+    if (mounted) setState(() {
+      _examTimerRunning = false;
+      _examRemaining = _examDurationForMode(_mode);
+    });
+  }
 
   String _uuid() {
     final r = Random.secure();
@@ -586,6 +633,9 @@ class _NirveScreenState extends State<NirveScreen> {
                   tooltip: 'Writing mode',
                   onSelected: _busy ? null : (m) => setState(() {
                     _mode = m;
+                    _examTicker?.cancel();
+                    _examTimerRunning = false;
+                    _examRemaining = _examDurationForMode(m);
                     _result = null;
                     _analyzedEssay = null;
                     _analyzedWordCount = null;
@@ -823,12 +873,25 @@ class _NirveScreenState extends State<NirveScreen> {
     },
   );
 
+  Widget _examTimerPanel() => _panel(Row(children:[
+    const Icon(Icons.timer_outlined),
+    const SizedBox(width:10),
+    Expanded(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+      const Text('Exam timer',style:TextStyle(fontWeight:FontWeight.w700)),
+      Text(_examClock,style:Theme.of(context).textTheme.titleLarge?.copyWith(fontFeatures: const [FontFeature.tabularFigures()])),
+      Text(_examRemaining == Duration.zero ? 'Time is up' : (_examTimerRunning ? 'Countdown running' : 'Ready · ${_examDurationForMode(_mode).inMinutes} min suggested time'),style:Theme.of(context).textTheme.bodySmall),
+    ])),
+    IconButton(tooltip:_examTimerRunning?'Pause timer':'Start timer',onPressed:_examRemaining==Duration.zero?null:(_examTimerRunning?_pauseExamTimer:_startExamTimer),icon:Icon(_examTimerRunning?Icons.pause_rounded:Icons.play_arrow_rounded)),
+    IconButton(tooltip:'Reset timer',onPressed:_resetExamTimer,icon:const Icon(Icons.restart_alt_rounded)),
+  ]));
+
   Widget _writing() => ListView(padding:const EdgeInsets.all(16),children:[
     _panel(Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
       Row(children:[Expanded(child:Text(_mode.label,style:Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight:FontWeight.w700))),Text(_mode.min>0?'Min. ${_mode.min} words':'Open writing',style:Theme.of(context).textTheme.labelSmall)]),
       const SizedBox(height:8),Text(_mode.prompt),
       const SizedBox(height:8),TextField(controller:_task,maxLines:2,readOnly:_busy,decoration:const InputDecoration(labelText:'Task prompt (editable)',border:OutlineInputBorder())),
     ])),
+    _examTimerPanel(),
     _panel(Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
       const Text('Writing workspace',style:TextStyle(fontWeight:FontWeight.w700)),const SizedBox(height:10),
       TextField(controller:_editor,minLines:14,maxLines:null,readOnly:_busy,keyboardType:TextInputType.multiline,decoration:const InputDecoration(hintText:'Start writing here…',alignLabelWithHint:true,border:OutlineInputBorder())),
