@@ -92,6 +92,7 @@ class _NiraScreenState extends State<NiraScreen> {
   bool _resetPassword = false;
   String? _error;
   String _result = '';
+  final Map<_NiraTool, String> _toolResults = {};
   bool _savedBusy = false;
   bool _showSavedWork = false;
   bool _showHistory = false;
@@ -168,6 +169,7 @@ class _NiraScreenState extends State<NiraScreen> {
     if (!mounted) return;
     setState(() {
       _result = '';
+      _toolResults.clear();
       _error = null;
       _assistantHistory.clear();
       _savedItems.clear();
@@ -609,6 +611,7 @@ Respond as an experienced TESOL educator. Prioritise practical classroom applica
     setState(() {
       if (tool != null) _tool = tool;
       _result = (item['output'] ?? item['content'] ?? '').toString();
+      if (tool != null) _toolResults[tool] = _result;
       _showSavedWork = false;
       _showHistory = false;
       _error = null;
@@ -759,6 +762,7 @@ RESPONSE STANDARDS:
       }
       if (mounted) setState(() {
         _result = result;
+        _toolResults[_tool] = result;
         _usageCount++;
       });
     } catch (e) {
@@ -828,8 +832,12 @@ RESPONSE STANDARDS:
       };
 
   void _openNextTool(_NiraTool next) {
+    final previousTool = _tool;
+    final previousResult = _result;
     setState(() {
+      _toolResults[previousTool] = previousResult;
       _tool = next;
+      _result = _toolResults[next] ?? '';
       _showOverview = false;
       _showSavedWork = false;
       _showHistory = false;
@@ -837,14 +845,26 @@ RESPONSE STANDARDS:
       _showProfile = false;
       _error = null;
       if (_topic.text.trim().isEmpty) _topic.text = 'General English';
-      if (next == _NiraTool.error && _result.isNotEmpty) {
-        _studentText.text = '';
+      if (next == _NiraTool.error && previousTool == _NiraTool.ielts) {
+        _level = 'IELTS';
+        _feedback = 'IELTS Writing assessment';
+        _studentText.clear();
+      } else if (next == _NiraTool.error && previousTool != _NiraTool.error) {
+        _studentText.clear();
       }
-      if (next == _NiraTool.reflection && _result.isNotEmpty) {
-        _unit.text = 'Previous teaching material / lesson output:\n\n$_result';
+      if (next == _NiraTool.worksheet) {
+        if (previousTool == _NiraTool.error) _focus = 'Writing';
+        if (previousTool == _NiraTool.ielts) {
+          _focus = _ieltsType.contains('Reading') ? 'Reading'
+              : _ieltsType.contains('Speaking') ? 'Speaking'
+              : _ieltsType.contains('Listening') ? 'Listening' : 'Writing';
+        }
       }
-      if (next == _NiraTool.auditor && _result.isNotEmpty) {
-        _unit.text = _result;
+      if (next == _NiraTool.reflection && previousResult.isNotEmpty) {
+        _unit.text = 'Previous teaching material / lesson output:\n\n$previousResult';
+      }
+      if (next == _NiraTool.auditor && previousResult.isNotEmpty) {
+        _unit.text = previousResult;
       }
     });
   }
@@ -1939,7 +1959,9 @@ RESPONSE STANDARDS:
             onSelected: _busy ? null : (selected) {
               if (!selected) return;
               setState(() {
+                _toolResults[_tool] = _result;
                 _tool = tool;
+                _result = _toolResults[tool] ?? '';
                 _showOverview = false;
                 _showSavedWork = false;
                 _showHistory = false;
@@ -2105,6 +2127,7 @@ RESPONSE STANDARDS:
                           tooltip: 'Clear output',
                           onPressed: () => setState(() {
                             _result = '';
+                            _toolResults.remove(_tool);
                             _worksheetImages = [];
                           }),
                           icon: const Icon(Icons.delete_outline_rounded),
