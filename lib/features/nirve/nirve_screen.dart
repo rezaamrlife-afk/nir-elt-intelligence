@@ -1,7 +1,6 @@
 import 'dart:math';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:url_launcher/url_launcher.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:pdf/pdf.dart' show PdfPageFormat;
 import 'package:pdf/widgets.dart' as pw;
@@ -52,16 +51,6 @@ class _NirveScreenState extends State<NirveScreen> {
   final Set<String> _compareIds = <String>{};
   String? _analyzedEssay, _analyzedModeLabel, _analyzedTask;
   int? _analyzedWordCount;
-  Future<void> _openOriginalStudio() async {
-    final uri = Uri.base.resolve('/nirve/');
-    final opened = await launchUrl(uri, webOnlyWindowName: '_self');
-    if (!opened && mounted) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Could not open the original NIRVE Studio.')),
-      );
-    }
-  }
-
   NirveService get _api => NirveService.instance;
   int get _words => _editor.text.trim().isEmpty ? 0 : _editor.text.trim().split(RegExp(r'\s+')).length;
 
@@ -494,28 +483,142 @@ class _NirveScreenState extends State<NirveScreen> {
 
   Widget _metric(String title,dynamic value) => Column(crossAxisAlignment: CrossAxisAlignment.start,children:[Text(title,style:Theme.of(context).textTheme.labelSmall),Text(value?.toString()??'—',style:Theme.of(context).textTheme.headlineMedium?.copyWith(fontWeight:FontWeight.w800))]);
 
+  Widget _nirveHeader(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
+    return Container(
+      padding: EdgeInsets.all(MediaQuery.sizeOf(context).width < 380 ? 14 : 20),
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(20),
+        gradient: LinearGradient(
+          colors: [colors.primary.withOpacity(.16), colors.secondary.withOpacity(.08)],
+        ),
+        border: Border.all(color: colors.primary.withOpacity(.18)),
+      ),
+      child: Row(children: [
+        Container(
+          width: 48, height: 48,
+          decoration: BoxDecoration(
+            color: colors.primary.withOpacity(.14),
+            borderRadius: BorderRadius.circular(14),
+          ),
+          child: Icon(Icons.edit_note_rounded, color: colors.primary, size: 29),
+        ),
+        const SizedBox(width: 14),
+        const Expanded(child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text('NIRVE', style: TextStyle(fontSize: 22, fontWeight: FontWeight.w800)),
+            SizedBox(height: 4),
+            Text('Writing Intelligence Workspace', style: TextStyle(fontSize: 13)),
+          ],
+        )),
+        Icon(Icons.auto_awesome_rounded, color: colors.primary, size: 22),
+      ]),
+    );
+  }
+
+  Widget _nirveTabs() {
+    const tabs = [
+      (0, 'Write', Icons.edit_note_outlined),
+      (1, 'Results', Icons.analytics_outlined),
+      (2, 'Archive', Icons.history_rounded),
+      (3, 'Writing DNA', Icons.psychology_alt_outlined),
+      (4, 'Profile', Icons.person_outline_rounded),
+    ];
+    return SingleChildScrollView(
+      scrollDirection: Axis.horizontal,
+      physics: const BouncingScrollPhysics(),
+      padding: const EdgeInsets.symmetric(horizontal: 2),
+      child: Row(children: [
+        for (final item in tabs)
+          Padding(
+            padding: const EdgeInsetsDirectional.only(end: 8),
+            child: ChoiceChip(
+              selected: _tab == item.$1,
+              avatar: Icon(item.$3, size: 17),
+              label: Text(item.$2),
+              onSelected: _busy ? null : (_) => setState(() => _tab = item.$1),
+            ),
+          ),
+      ]),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     return ShellScaffold(
-      title: 'NIRVE · Writing Intelligence',
+      title: 'NIR Intelligence · NIRVE Workspace',
       actions: [
-        IconButton(tooltip:'Open original NIRVE Studio',onPressed:_openOriginalStudio,icon:const Icon(Icons.open_in_new_rounded)),
-        if (_api.isSignedIn) IconButton(tooltip:'Sign out of NIRVE',onPressed:() async {await _api.signOut();if(mounted)setState((){});},icon:const Icon(Icons.logout_rounded))
-        else TextButton(onPressed:_auth,child:const Text('Sign in')),
-        const SizedBox(width:8),
+        if (_api.isSignedIn)
+          IconButton(
+            tooltip: 'Sign out of NIRVE',
+            onPressed: () async { await _api.signOut(); if (mounted) setState(() {}); },
+            icon: const Icon(Icons.logout_rounded),
+          )
+        else
+          TextButton(onPressed: _auth, child: const Text('Sign in')),
+        const SizedBox(width: 8),
       ],
-      body: Column(children: [
-        Padding(padding:const EdgeInsets.fromLTRB(16,10,16,4),child:Row(children:[
-          Expanded(child:Text(_api.isSignedIn?'NIRVE account · ${_api.email??'Signed in'}':'Sign in for secure analysis',style:Theme.of(context).textTheme.bodySmall)),
-          Text('$_words words',style:const TextStyle(fontWeight:FontWeight.w700)),
-        ])),
-        Padding(padding:const EdgeInsets.symmetric(horizontal:12),child:Row(children:[
-          Expanded(child:SegmentedButton<int>(segments:const[ButtonSegment(value:0,label:Text('Write')),ButtonSegment(value:1,label:Text('Results')),ButtonSegment(value:2,label:Text('History')),ButtonSegment(value:3,label:Text('Memory')),ButtonSegment(value:4,label:Text('Profile'))],selected:{_tab},onSelectionChanged:(v)=>setState(()=>_tab=v.first))),
-          const SizedBox(width:8),
-          PopupMenuButton<_Mode>(tooltip:'Writing mode',onSelected:_busy?null:(m)=>setState((){_mode=m;_result=null;_analyzedEssay=null;_analyzedWordCount=null;_analyzedModeLabel=null;_analyzedTask=null;}),itemBuilder:(_)=>_modes.map((m)=>PopupMenuItem(value:m,child:Text(m.label))).toList(),child:Chip(avatar:const Icon(Icons.tune_rounded,size:16),label:Text(_mode.label))),
-        ])),
-        Expanded(child:_tab==0?_writing():_tab==1?SingleChildScrollView(padding:const EdgeInsets.all(16),child:_results()):_tab==2?_history():_tab==3?_dna():_profile()),
-      ]),
+      body: Center(
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 1000),
+          child: Column(children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 14, 16, 4),
+              child: _nirveHeader(context),
+            ),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 4, 16, 2),
+              child: Row(children: [
+                Expanded(
+                  child: Text(
+                    _api.isSignedIn
+                      ? 'NIRVE account · ${_api.email ?? 'Signed in'}'
+                      : 'Sign in for secure writing analysis',
+                    style: Theme.of(context).textTheme.bodySmall,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                ),
+                Text('$_words words', style: const TextStyle(fontWeight: FontWeight.w700)),
+                const SizedBox(width: 8),
+                PopupMenuButton<_Mode>(
+                  tooltip: 'Writing mode',
+                  onSelected: _busy ? null : (m) => setState(() {
+                    _mode = m;
+                    _result = null;
+                    _analyzedEssay = null;
+                    _analyzedWordCount = null;
+                    _analyzedModeLabel = null;
+                    _analyzedTask = null;
+                    _tab = 0;
+                  }),
+                  itemBuilder: (_) => _modes.map((m) => PopupMenuItem(value: m, child: Text(m.label))).toList(),
+                  child: Chip(
+                    avatar: const Icon(Icons.tune_rounded, size: 16),
+                    label: Text(_mode.label),
+                  ),
+                ),
+              ]),
+            ),
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
+              child: _nirveTabs(),
+            ),
+            Expanded(
+              child: _tab == 0
+                ? _writing()
+                : _tab == 1
+                  ? SingleChildScrollView(padding: const EdgeInsets.all(16), child: _results())
+                  : _tab == 2
+                    ? _history()
+                    : _tab == 3
+                      ? _dna()
+                      : _profile(),
+            ),
+          ]),
+        ),
+      ),
     );
   }
 
