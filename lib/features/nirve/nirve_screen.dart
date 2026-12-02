@@ -240,7 +240,19 @@ class _NirveScreenState extends State<NirveScreen> {
     email.dispose(); pass.dispose();
   }
 
-  Widget _panel(Widget child) => Card(child: Padding(padding: const EdgeInsets.all(16), child: child));
+  Widget _panel(Widget child) => Card(
+    margin: EdgeInsets.zero,
+    elevation: 0,
+    clipBehavior: Clip.antiAlias,
+    shape: RoundedRectangleBorder(
+      borderRadius: BorderRadius.circular(20),
+      side: BorderSide(
+        color: Theme.of(context).dividerColor.withOpacity(.8),
+        width: 1,
+      ),
+    ),
+    child: Padding(padding: const EdgeInsets.all(18), child: child),
+  );
   Widget _feedback(String title, dynamic raw) {
     if (raw is! Map) return const SizedBox.shrink();
     return _panel(Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -537,36 +549,246 @@ class _NirveScreenState extends State<NirveScreen> {
 
   Widget _nirveHeader(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
+    final width = MediaQuery.sizeOf(context).width;
     return Container(
-      padding: EdgeInsets.all(MediaQuery.sizeOf(context).width < 380 ? 14 : 20),
+      width: double.infinity,
+      padding: EdgeInsets.all(width < 420 ? 18 : 28),
       decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(20),
+        borderRadius: BorderRadius.circular(24),
         gradient: LinearGradient(
-          colors: [colors.primary.withOpacity(.16), colors.secondary.withOpacity(.08)],
-        ),
-        border: Border.all(color: colors.primary.withOpacity(.18)),
-      ),
-      child: Row(children: [
-        Container(
-          width: 48, height: 48,
-          decoration: BoxDecoration(
-            color: colors.primary.withOpacity(.14),
-            borderRadius: BorderRadius.circular(14),
-          ),
-          child: Icon(Icons.edit_note_rounded, color: colors.primary, size: 29),
-        ),
-        const SizedBox(width: 14),
-        const Expanded(child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text('NIRVE', style: TextStyle(fontSize: 22, fontWeight: FontWeight.w800)),
-            SizedBox(height: 4),
-            Text('Writing Intelligence Workspace', style: TextStyle(fontSize: 13)),
+          begin: AlignmentDirectional.topStart,
+          end: AlignmentDirectional.bottomEnd,
+          colors: [
+            const Color(0xFF102B26),
+            colors.primary.withOpacity(.28),
+            const Color(0xFF172321),
           ],
-        )),
-        Icon(Icons.auto_awesome_rounded, color: colors.primary, size: 22),
-      ]),
+        ),
+        border: Border.all(color: colors.primary.withOpacity(.35)),
+        boxShadow: [
+          BoxShadow(
+            color: colors.primary.withOpacity(.08),
+            blurRadius: 28,
+            offset: const Offset(0, 12),
+          ),
+        ],
+      ),
+      child: Stack(
+        children: [
+          PositionedDirectional(
+            end: -12,
+            top: -20,
+            child: Icon(
+              Icons.account_balance_rounded,
+              size: width < 420 ? 104 : 190,
+              color: Colors.white.withOpacity(.055),
+            ),
+          ),
+          Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                children: [
+                  Icon(Icons.auto_awesome_rounded, color: colors.primary, size: 16),
+                  const SizedBox(width: 8),
+                  Text(
+                    'NIR INTELLIGENCE ECOSYSTEM',
+                    style: TextStyle(
+                      color: Colors.white.withOpacity(.82),
+                      fontSize: 11,
+                      letterSpacing: 1.7,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 18),
+              const Text(
+                'NIRVE',
+                style: TextStyle(
+                  color: Colors.white,
+                  fontSize: 38,
+                  height: 1,
+                  fontWeight: FontWeight.w800,
+                  fontFamily: 'Georgia',
+                  letterSpacing: 1.1,
+                ),
+              ),
+              const SizedBox(height: 8),
+              Wrap(
+                crossAxisAlignment: WrapCrossAlignment.center,
+                children: [
+                  const Text(
+                    'Academic Writing ',
+                    style: TextStyle(
+                      color: Colors.white,
+                      fontSize: 22,
+                      fontWeight: FontWeight.w600,
+                      fontFamily: 'Georgia',
+                    ),
+                  ),
+                  Text(
+                    'Intelligence',
+                    style: TextStyle(
+                      color: colors.primary,
+                      fontSize: 22,
+                      fontWeight: FontWeight.w700,
+                      fontFamily: 'Georgia',
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 8),
+              Text(
+                'Write. Think. Improve.',
+                style: TextStyle(
+                  color: Colors.white.withOpacity(.96),
+                  fontSize: 16,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+              const SizedBox(height: 6),
+              ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 560),
+                child: Text(
+                  'Advanced writing assessment, cognitive insights and personalised academic feedback.',
+                  style: TextStyle(
+                    color: Colors.white.withOpacity(.76),
+                    height: 1.5,
+                    fontSize: 13,
+                  ),
+                ),
+              ),
+              const SizedBox(height: 18),
+              FilledButton.icon(
+                onPressed: _busy ? null : () => setState(() => _tab = 0),
+                icon: const Icon(Icons.edit_note_rounded),
+                label: const Text('Start New Analysis'),
+                style: FilledButton.styleFrom(
+                  backgroundColor: colors.primary,
+                  foregroundColor: Colors.white,
+                  padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 14),
+                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+                ),
+              ),
+            ],
+          ),
+        ],
+      ),
     );
+  }
+
+  Widget _featureStrip() {
+    final items = <(IconData, String, String)>[
+      (Icons.edit_note_rounded, 'Writing Analysis', 'IELTS & Academic'),
+      (Icons.psychology_alt_rounded, 'Cognitive Insight', 'Think Deeper'),
+      (Icons.trending_up_rounded, 'Progress Tracking', 'Measure Growth'),
+      (Icons.menu_book_rounded, 'Expert Feedback', 'Improve Faster'),
+    ];
+    return LayoutBuilder(builder: (context, constraints) {
+      final itemWidth = constraints.maxWidth >= 900
+          ? (constraints.maxWidth - 36) / 4
+          : constraints.maxWidth >= 560
+              ? (constraints.maxWidth - 12) / 2
+              : constraints.maxWidth;
+      return Wrap(
+        spacing: 12,
+        runSpacing: 12,
+        children: [
+          for (final item in items)
+            SizedBox(
+              width: itemWidth,
+              child: _panel(Row(
+                children: [
+                  Container(
+                    width: 44,
+                    height: 44,
+                    decoration: BoxDecoration(
+                      color: Theme.of(context).colorScheme.primary.withOpacity(.12),
+                      borderRadius: BorderRadius.circular(13),
+                    ),
+                    child: Icon(item.$1, color: Theme.of(context).colorScheme.primary, size: 24),
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(item.$2, style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 13)),
+                        const SizedBox(height: 3),
+                        Text(item.$3, style: Theme.of(context).textTheme.bodySmall),
+                      ],
+                    ),
+                  ),
+                ],
+              )),
+            ),
+        ],
+      );
+    });
+  }
+
+  Widget _performanceOverview() {
+    final result = _result?.result;
+    final scores = result?['scores'] is Map ? result!['scores'] as Map : const {};
+    final band = result?['band'];
+    return _panel(Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Row(children: [
+          Icon(Icons.query_stats_rounded, color: Theme.of(context).colorScheme.primary),
+          const SizedBox(width: 9),
+          const Expanded(child: Text('Performance Overview', style: TextStyle(fontWeight: FontWeight.w800))),
+        ]),
+        const SizedBox(height: 18),
+        if (result == null) ...[
+          Center(
+            child: Container(
+              width: 112,
+              height: 112,
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                border: Border.all(
+                  color: Theme.of(context).colorScheme.primary.withOpacity(.35),
+                  width: 7,
+                ),
+              ),
+              child: Icon(Icons.analytics_outlined, size: 42, color: Theme.of(context).colorScheme.primary),
+            ),
+          ),
+          const SizedBox(height: 14),
+          const Text(
+            'Your writing profile will appear here after your first analysis.',
+            textAlign: TextAlign.center,
+          ),
+          const SizedBox(height: 8),
+          Text(
+            'Writing quality and thinking quality are assessed independently.',
+            textAlign: TextAlign.center,
+            style: Theme.of(context).textTheme.bodySmall,
+          ),
+        ] else ...[
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.center,
+            children: [
+              Expanded(child: _metric('OVERALL', band)),
+              Expanded(child: _metric('WRITING', result['writing_score'])),
+              Expanded(child: _metric('THINKING', result['thinking_score'])),
+            ],
+          ),
+          const Divider(height: 26),
+          for (final entry in scores.entries)
+            Padding(
+              padding: const EdgeInsets.symmetric(vertical: 5),
+              child: Row(children: [
+                Expanded(child: Text(entry.key.toString(), style: const TextStyle(fontSize: 12))),
+                const SizedBox(width: 8),
+                Text(entry.value.toString(), style: const TextStyle(fontWeight: FontWeight.w800)),
+              ]),
+            ),
+        ],
+      ],
+    ));
   }
 
   Widget _nirveTabs() {
@@ -613,12 +835,19 @@ class _NirveScreenState extends State<NirveScreen> {
       ],
       body: Center(
         child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 1000),
+          constraints: const BoxConstraints(maxWidth: 1280),
           child: Column(children: [
             Padding(
-              padding: const EdgeInsets.fromLTRB(16, 14, 16, 4),
+              padding: const EdgeInsets.fromLTRB(16, 14, 16, 10),
               child: _nirveHeader(context),
             ),
+            if (_tab == 0)
+              const SizedBox(height: 2),
+            if (_tab == 0)
+              Padding(
+                padding: const EdgeInsets.fromLTRB(16, 0, 16, 10),
+                child: _featureStrip(),
+              ),
             Padding(
               padding: const EdgeInsets.fromLTRB(16, 4, 16, 2),
               child: Row(children: [
@@ -890,27 +1119,133 @@ class _NirveScreenState extends State<NirveScreen> {
     IconButton(tooltip:'Reset timer',onPressed:_resetExamTimer,icon:const Icon(Icons.restart_alt_rounded)),
   ]));
 
-  Widget _writing() => ListView(padding:const EdgeInsets.all(16),children:[
-    _panel(Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
-      Row(children:[Expanded(child:Text(_mode.label,style:Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight:FontWeight.w700))),Text(_mode.min>0?'Min. ${_mode.min} words':'Open writing',style:Theme.of(context).textTheme.labelSmall)]),
-      const SizedBox(height:8),Text(_mode.prompt),
-      const SizedBox(height:8),TextField(controller:_task,maxLines:2,readOnly:_busy,decoration:const InputDecoration(labelText:'Task prompt (editable)',border:OutlineInputBorder())),
-    ])),
-    _examTimerPanel(),
-    _panel(Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
-      const Text('Writing workspace',style:TextStyle(fontWeight:FontWeight.w700)),const SizedBox(height:10),
-      TextField(controller:_editor,minLines:14,maxLines:null,readOnly:_busy,keyboardType:TextInputType.multiline,decoration:const InputDecoration(hintText:'Start writing here…',alignLabelWithHint:true,border:OutlineInputBorder())),
-      const SizedBox(height:8),
-      if(_mode.min>0) LinearProgressIndicator(value:(_words/_mode.min).clamp(0.0,1.0)),
-      if(_mode.min>0) Text('$_words / ${_mode.min} words',style:Theme.of(context).textTheme.labelSmall),
-    ])),
-    Row(children:[
-      OutlinedButton.icon(onPressed:_busy?null:(){_editor.clear();setState((){_result=null;_analyzedEssay=null;_analyzedWordCount=null;_analyzedModeLabel=null;_analyzedTask=null;});},icon:const Icon(Icons.delete_outline),label:const Text('Clear')),
-      const Spacer(),
-      FilledButton.icon(onPressed:_busy||_words<30?null:_analyze,icon:_busy?const SizedBox(width:16,height:16,child:CircularProgressIndicator(strokeWidth:2)):const Icon(Icons.auto_awesome),label:Text(_busy?'Analysing…':'Analyse writing')),
-    ]),
-    if(_error!=null) Padding(padding:const EdgeInsets.only(top:8),child:Text(_error!,style:TextStyle(color:Theme.of(context).colorScheme.error))),
-  ]);
+  Widget _writing() => ListView(
+    padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
+    children: [
+      _panel(Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Expanded(
+                child: Text(
+                  _mode.label,
+                  style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w800),
+                ),
+              ),
+              Text(
+                _mode.min > 0 ? 'Min. ${_mode.min} words' : 'Open writing',
+                style: Theme.of(context).textTheme.labelSmall,
+              ),
+            ],
+          ),
+          const SizedBox(height: 8),
+          Text(_mode.prompt, style: Theme.of(context).textTheme.bodySmall),
+          const SizedBox(height: 12),
+          TextField(
+            controller: _task,
+            maxLines: 2,
+            readOnly: _busy,
+            decoration: const InputDecoration(
+              labelText: 'Task prompt (editable)',
+              border: OutlineInputBorder(),
+            ),
+          ),
+        ],
+      )),
+      const SizedBox(height: 12),
+      _examTimerPanel(),
+      const SizedBox(height: 12),
+      LayoutBuilder(builder: (context, constraints) {
+        final editor = _panel(Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(children: [
+              Icon(Icons.edit_note_rounded, color: Theme.of(context).colorScheme.primary),
+              const SizedBox(width: 8),
+              const Expanded(child: Text('Your Writing Workspace', style: TextStyle(fontWeight: FontWeight.w800))),
+              Text('$_words words', style: Theme.of(context).textTheme.labelSmall),
+            ]),
+            const SizedBox(height: 14),
+            TextField(
+              controller: _editor,
+              minLines: 14,
+              maxLines: null,
+              readOnly: _busy,
+              keyboardType: TextInputType.multiline,
+              decoration: const InputDecoration(
+                hintText: 'Paste your essay or start writing...',
+                alignLabelWithHint: true,
+                border: OutlineInputBorder(),
+              ),
+            ),
+            if (_mode.min > 0) ...[
+              const SizedBox(height: 12),
+              LinearProgressIndicator(value: (_words / _mode.min).clamp(0.0, 1.0), minHeight: 6),
+              const SizedBox(height: 6),
+              Text('$_words / ${_mode.min} words', style: Theme.of(context).textTheme.labelSmall),
+            ],
+            const SizedBox(height: 16),
+            Wrap(
+              alignment: WrapAlignment.spaceBetween,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              spacing: 10,
+              runSpacing: 10,
+              children: [
+                OutlinedButton.icon(
+                  onPressed: _busy ? null : () {
+                    _editor.clear();
+                    setState(() {
+                      _result = null;
+                      _analyzedEssay = null;
+                      _analyzedWordCount = null;
+                      _analyzedModeLabel = null;
+                      _analyzedTask = null;
+                    });
+                  },
+                  icon: const Icon(Icons.delete_outline),
+                  label: const Text('Clear'),
+                ),
+                FilledButton.icon(
+                  onPressed: _busy || _words < 30 ? null : _analyze,
+                  icon: _busy
+                      ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2))
+                      : const Icon(Icons.auto_awesome),
+                  label: Text(_busy ? 'Analysing…' : 'Analyse My Writing'),
+                  style: FilledButton.styleFrom(
+                    padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 14),
+                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(13)),
+                  ),
+                ),
+              ],
+            ),
+          ],
+        ));
+        if (constraints.maxWidth >= 940) {
+          return Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Expanded(flex: 7, child: editor),
+              const SizedBox(width: 14),
+              Expanded(flex: 4, child: _performanceOverview()),
+            ],
+          );
+        }
+        return Column(
+          children: [
+            editor,
+            const SizedBox(height: 12),
+            _performanceOverview(),
+          ],
+        );
+      }),
+      if (_error != null)
+        Padding(
+          padding: const EdgeInsets.only(top: 10),
+          child: Text(_error!, style: TextStyle(color: Theme.of(context).colorScheme.error)),
+        ),
+    ],
+  );
 }
 
 class _Mode {
