@@ -12,7 +12,7 @@ class NirveService {
   static const _supabase = 'https://jfsypzizwfxxsxvvjicf.supabase.co';
   static const _anonKey = 'sb_publishable_KIROxSkPNHRr-r6DDCRaaQ_QLiXi-kU';
   static String get _api => kIsWeb ? '/nirve-api/analyze' : 'https://nirve-nir-academy-ai.vercel.app/api/analyze';
-  static Uri get _apiUri => kIsWeb ? Uri.base.resolve(_api) : Uri.parse(_api);
+  static Uri get _apiUri => kIsWeb ? Uri.base.resolve(_api) : _apiUri;
   static const _sessionKey = 'nirve_native_session_v1';
 
   Map<String, dynamic>? _session;
@@ -126,7 +126,7 @@ class NirveService {
     if (!isSignedIn) throw NirveException('Please sign in to use NIRVE learning tools.');
     if (runId.isEmpty) throw NirveException('Run a writing analysis first.');
     await _refreshIfNeeded();
-    final response = await http.post(Uri.parse(_api), headers: {
+    final response = await http.post(_apiUri, headers: {
       'Content-Type': 'application/json',
       'Authorization': 'Bearer ${_session!['access_token']}',
       'x-nirve-run': runId,
@@ -174,7 +174,7 @@ class NirveService {
       '}',
       '',
       'Identify the weakest paragraph.'
-    ].join('\\n');
+    ].join('\n');
     return _followup('evolution', prompt, runId);
   }
 
@@ -197,7 +197,7 @@ class NirveService {
       '  ]',
       '}',
       ''
-    ].join('\\n');
+    ].join('\n');
     final data = await _followup('training_generate', prompt, runId);
     final exercises = data['exercises'];
     if (exercises is! List) throw NirveException('No thinking exercises were returned.');
@@ -226,13 +226,13 @@ class NirveService {
       '}',
       '',
       'Evaluate the quality of critical thinking in this answer.'
-    ].join('\\n');
+    ].join('\n');
     return _followup('training_evaluate', prompt, runId);
   }
 
   Future<Map<String,dynamic>> proofread({required String essay, required String runId}) {
-    final sentences = essay.split(RegExp(r'(?<=[.!?])\\s+')).where((s)=>s.trim().isNotEmpty).toList();
-    final numbered = [for(var i=0;i<sentences.length;i++) '[${i+1}] ${sentences[i]}'].join('\\n');
+    final sentences = essay.split(RegExp(r'(?<=[.!?])\s+')).where((s)=>s.trim().isNotEmpty).toList();
+    final numbered = [for(var i=0;i<sentences.length;i++) '[${i+1}] ${sentences[i]}'].join('\n');
     final prompt = [
       'You are a careful English proofreader for second-language writers.',
       'Identify grammar and spelling errors only when they are genuine. Preserve the writer’s intended meaning.',
@@ -244,7 +244,7 @@ class NirveService {
       '{"errors":[{"sentence":1,"text":"<exact original phrase>","correction":"<corrected phrase>","type":"grammar|spelling","explanation":"<brief explanation>"}]}',
       '',
       'Return ONLY valid JSON, compact, in exactly this shape:'
-    ].join('\\n');
+    ].join('\n');
     return _followup('proofread', prompt, runId);
   }
 
@@ -299,7 +299,7 @@ class NirveService {
     if (!isSignedIn) throw NirveException('Please sign in to analyze your writing.');
     await _refreshIfNeeded();
     final response = await http.post(
-      Uri.parse(_api),
+      _apiUri,
       headers: {
         'Content-Type': 'application/json',
         'Authorization': 'Bearer ${_session!['access_token']}',
