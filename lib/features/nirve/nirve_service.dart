@@ -109,6 +109,50 @@ class NirveService {
     await _persist();
   }
 
+  Future<void> saveSession({required Map<String, dynamic> result, required int wordCount, required String context, required String essay}) async {
+    if (!isSignedIn) return;
+    await _refreshIfNeeded();
+    final response = await http.post(
+      Uri.parse('$_supabase/rest/v1/sessions'),
+      headers: {
+        'apikey': _anonKey,
+        'Authorization': 'Bearer ${_session!['access_token']}',
+        'Content-Type': 'application/json',
+        'Prefer': 'return=minimal',
+      },
+      body: jsonEncode({
+        'user_id': user?['id'],
+        'ctx': context,
+        'band': result['band'],
+        'writing_score': result['writing_score'],
+        'thinking_score': result['thinking_score'],
+        'word_count': wordCount,
+        'essay_preview': essay.substring(0, essay.length > 200 ? 200 : essay.length),
+      }),
+    );
+    if (response.statusCode < 200 || response.statusCode >= 300) {
+      throw NirveException('Analysis completed, but cloud history could not be saved.');
+    }
+  }
+
+  Future<List<Map<String, dynamic>>> loadHistory() async {
+    if (!isSignedIn) return [];
+    await _refreshIfNeeded();
+    final uri = Uri.parse('$_supabase/rest/v1/sessions').replace(queryParameters: {
+      'select': 'id,ctx,band,writing_score,thinking_score,word_count,essay_preview,created_at',
+      'user_id': 'eq.${user?['id']}',
+      'order': 'created_at.desc',
+      'limit': '50',
+    });
+    final response = await http.get(uri, headers: {
+      'apikey': _anonKey,
+      'Authorization': 'Bearer ${_session!['access_token']}',
+    });
+    if (response.statusCode < 200 || response.statusCode >= 300) return [];
+    final data = jsonDecode(response.body);
+    return data is List ? data.map((e) => Map<String, dynamic>.from(e as Map)).toList() : [];
+  }
+
   Future<NirveAnalysis> analyze({
     required String prompt,
     required String idempotencyKey,
