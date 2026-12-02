@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -11,6 +12,7 @@ class NirveService {
   static const _supabase = 'https://jfsypzizwfxxsxvvjicf.supabase.co';
   static const _anonKey = 'sb_publishable_KIROxSkPNHRr-r6DDCRaaQ_QLiXi-kU';
   static String get _api => kIsWeb ? '/nirve-api/analyze' : 'https://nirve-nir-academy-ai.vercel.app/api/analyze';
+  static Uri get _apiUri => kIsWeb ? Uri.base.resolve(_api) : Uri.parse(_api);
   static const _sessionKey = 'nirve_native_session_v1';
 
   Map<String, dynamic>? _session;
