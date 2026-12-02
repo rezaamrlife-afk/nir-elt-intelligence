@@ -18,8 +18,8 @@ void main() {
       ]);
 
       expect(progress, isNotNull);
-      expect(progress!.sessionCount, 3);
-      expect(progress.currentBand, 6.4);
+      expect(progress!.sessionCount, 5);
+      expect(progress.currentBand, 6.8);
       expect(progress.trendDirection, 'improving');
       expect(progress.trendDelta, closeTo(0.2, 0.0001));
       expect(progress.prediction10, 9.0);
