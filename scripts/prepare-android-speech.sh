@@ -14,7 +14,7 @@ for permission in ("android.permission.RECORD_AUDIO", "android.permission.INTERN
     if permission not in xml:
         xml = xml.replace(
             "    <application",
-            f'    <uses-permission android:name="{permission}" />\\n    <application',
+            f'    <uses-permission android:name="{permission}" />\n    <application',
             1,
         )
 
