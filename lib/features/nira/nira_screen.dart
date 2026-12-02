@@ -145,7 +145,7 @@ class _NiraScreenState extends State<NiraScreen> {
 
   int get _studentWordCount {
     final text = _studentText.text.trim();
-    return text.isEmpty ? 0 : text.split(RegExp(r'\\s+')).length;
+    return text.isEmpty ? 0 : text.split(RegExp(r'\s+')).length;
   }
 
   @override
@@ -322,7 +322,6 @@ Ensure stage timings add up to $_duration. Keep it immediately teachable and con
           'Listening Practice (Transcript + Questions)' => 'Create a listening-practice script (not an audio recording), natural speaker turns, exam-style questions and a complete answer key. Label it clearly as a transcript-based practice task.',
           'Speaking Part 1' => 'Create 3 familiar topic areas with 3–4 natural examiner questions each and band-appropriate sample answers with brief examiner commentary.',
           'Speaking Part 2' => 'Create a realistic cue card with What/When/Where/Who/How and Explain why. Include 1-minute preparation, a 2-minute model answer and criterion-based commentary.',
-          'Listening Practice (Transcript + Questions)' => 'Create a natural listening-practice transcript with clearly labelled speakers, realistic spoken language, exam-style questions across suitable IELTS question types, clear instructions and a complete answer key. State explicitly that this is transcript-based practice and not an audio recording.',
           _ => 'Create 6 abstract Part 3 discussion questions with band-targeted sample answers, examiner commentary and probing follow-up questions.',
         };
         return '''You are an experienced IELTS examiner and trainer for NIR Academy.
@@ -1927,7 +1926,7 @@ RESPONSE STANDARDS:
         _NiraTool.library => 'Start from a curated collection of ready-to-use ELT prompts.',
       };
 
-  Widget _toolNavigation(ColorScheme cs) {
+  Widget _toolNavigation() {
     return Wrap(
       spacing: 8,
       runSpacing: 8,
@@ -1957,7 +1956,6 @@ RESPONSE STANDARDS:
   Widget _workspace(ColorScheme cs) {
     return LayoutBuilder(builder: (context, constraints) {
       final wide = constraints.maxWidth > 900;
-      final currentTool = !_showOverview && !_showSavedWork && !_showHistory && !_showAnalytics && !_showProfile;
       final form = Card(
         clipBehavior: Clip.antiAlias,
         child: Padding(
@@ -2390,7 +2388,7 @@ RESPONSE STANDARDS:
               const SizedBox(height: 12),
               Text('NIRA tools', style: Theme.of(context).textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w800)),
               const SizedBox(height: 8),
-              _toolNavigation(cs),
+              _toolNavigation(),
             ],
             const SizedBox(height: 14),
             if (_showOverview)
