@@ -737,8 +737,10 @@ class _NirveScreenState extends State<NirveScreen> {
       ],
       body: Center(
         child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 1280),
-          child: Column(children: [
+          constraints: const BoxConstraints(maxWidth: 1000),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 4),
+            child: Column(children: [
             Padding(
               padding: const EdgeInsets.fromLTRB(16, 8, 16, 4),
               child: _nirveHeader(context),
@@ -802,7 +804,8 @@ class _NirveScreenState extends State<NirveScreen> {
                       ? _dna()
                       : _profile(),
             ),
-          ]),
+            ]),
+          ),
         ),
       ),
     );
