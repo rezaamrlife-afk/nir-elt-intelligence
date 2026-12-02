@@ -869,9 +869,10 @@ RESPONSE STANDARDS:
       _showAnalytics = false;
       _showProfile = false;
       _error = null;
+      _errorContextNote = '';
 
-      // Keep each tool's own draft, while deliberately carrying context
-      // across the same workflows offered by the original NIRA workspace.
+      // Preserve each tool's draft and transfer context only for intentional
+      // workflows that are also available in the original NIRA workspace.
       if (previousTool == _NiraTool.lesson &&
           (next == _NiraTool.worksheet || next == _NiraTool.error)) {
         _topic.text = previousTopic;
@@ -880,23 +881,48 @@ RESPONSE STANDARDS:
       }
 
       if (previousTool == _NiraTool.ielts && next == _NiraTool.error) {
+        _topic.text = previousTopic;
         _level = 'IELTS';
         _feedback = 'IELTS Writing assessment';
       } else if (previousTool == _NiraTool.ielts && next == _NiraTool.worksheet) {
         final bandNumber = double.tryParse(_band.split(RegExp(r'[^0-9.]')).first) ?? 6.0;
+        _topic.text = previousTopic;
         _level = bandNumber >= 7 ? 'C1' : 'B2';
         _focus = _ieltsType.contains('Reading') ? 'Reading'
             : _ieltsType.contains('Speaking') ? 'Speaking'
             : _ieltsType.contains('Listening') ? 'Listening' : 'Writing';
-        _topic.text = previousTopic;
       }
 
       if (previousTool == _NiraTool.error && next == _NiraTool.worksheet) {
         final studentText = _studentText.text.trim();
-        _topic.text = studentText.isEmpty
-            ? 'Feedback practice'
-            : studentText.substring(0, studentText.length > 60 ? 60 : studentText.length)
-                .replaceAll(RegExp(r'\\s+\\S*
+        final excerpt = studentText.length > 60 ? studentText.substring(0, 60) : studentText;
+        _topic.text = excerpt.isEmpty ? 'Feedback practice' : excerpt;
+        _level = previousLevel == 'IELTS' ? 'B2' : previousLevel;
+        _focus = 'Grammar';
+        _worksheetExerciseTypes.add('Feedback Practice');
+        _exerciseTypesController.text = _worksheetExerciseTypes.join(', ');
+      }
+
+      if (previousTool == _NiraTool.worksheet && next == _NiraTool.lesson) {
+        _topic.text = previousTopic;
+        _level = previousLevel;
+        _focus = previousFocus;
+      }
+      if (previousTool == _NiraTool.worksheet && next == _NiraTool.error) {
+        _level = previousLevel;
+        if (_studentText.text.trim().isEmpty) {
+          _errorContextNote = 'Worksheet context: $previousTopic · $previousFocus · $previousLevel';
+        }
+      }
+
+      if (next == _NiraTool.reflection && previousResult.isNotEmpty) {
+        _unit.text = 'Previous teaching material / lesson output:\n\n$previousResult';
+      }
+      if (next == _NiraTool.auditor && previousResult.isNotEmpty) {
+        _unit.text = previousResult;
+      }
+    });
+  }
 
   Widget _field(
     String label,
