@@ -346,9 +346,9 @@ class _NirveScreenState extends State<NirveScreen> {
     final result = _result?.result;
     if (result == null) return;
     String section(String title, dynamic value) {
-      if (value is Map) return '$title\\n${value.entries.map((e) => '${e.key}: ${e.value}').join('\\n')}';
-      if (value is List) return '$title\\n${value.map((e) => '- $e').join('\\n')}';
-      return '$title\\n${value ?? '—'}';
+      if (value is Map) return '$title\n${value.entries.map((e) => '${e.key}: ${e.value}').join('\n')}';
+      if (value is List) return '$title\n${value.map((e) => '- $e').join('\n')}';
+      return '$title\n${value ?? '—'}';
     }
     final report = [
       'NIRVE - WRITING INTELLIGENCE REPORT',
@@ -367,7 +367,7 @@ class _NirveScreenState extends State<NirveScreen> {
       section('SUGGESTED REWRITE', result['rewrite']),
       section('PERSONAL INSIGHT', result['insight']),
       section('ORIGINAL WRITING', _editor.text),
-    ].join('\\n\\n');
+    ].join('\n\n');
     final document = pw.Document();
     document.addPage(pw.MultiPage(
       pageFormat: PdfPageFormat.a4,
