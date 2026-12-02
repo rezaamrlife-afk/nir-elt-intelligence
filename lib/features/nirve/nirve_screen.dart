@@ -615,6 +615,62 @@ class _NirveScreenState extends State<NirveScreen> {
     ]));
   }
 
+  List<String> _weaknessesFromResult(Map<String, dynamic>? result) {
+    if (result == null) return [];
+    final values = <String>[];
+    final gaps = result['thinking_gaps'];
+    if (gaps is List) values.addAll(gaps.map((e) => e.toString().trim()).where((e) => e.isNotEmpty));
+    final examiner = result['examiner'];
+    if (examiner is Map) {
+      final weakness = examiner['weakness']?.toString().trim() ?? '';
+      if (weakness.isNotEmpty) values.add(weakness);
+    }
+    final seen = <String>{};
+    return values.where((value) {
+      final key = value.toLowerCase().replaceAll(RegExp(r'[^a-z0-9]+'), ' ').trim();
+      return key.isNotEmpty && seen.add(key);
+    }).toList();
+  }
+
+  String _normaliseWeakness(String value) =>
+      value.toLowerCase().replaceAll(RegExp(r'[^a-z0-9]+'), ' ').trim();
+
+  Widget _progressValidationPanel() {
+    final current = _weaknessesFromResult(_result?.result);
+    if (!_hasPreviousReport) {
+      return _panel(Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        const Text('Progress Validation', style: TextStyle(fontWeight: FontWeight.w800)),
+        const SizedBox(height: 6),
+        const Text('This is your baseline report. Your next analysis will show which recorded weaknesses are resolved, recurring or new.'),
+      ]));
+    }
+    final previousKeys = _previousWeaknesses.map(_normaliseWeakness).where((e) => e.isNotEmpty).toSet();
+    final currentKeys = current.map(_normaliseWeakness).where((e) => e.isNotEmpty).toSet();
+    final recurring = current.where((e) => previousKeys.contains(_normaliseWeakness(e))).toList();
+    final newItems = current.where((e) => !previousKeys.contains(_normaliseWeakness(e))).toList();
+    final resolved = _previousWeaknesses.where((e) => !currentKeys.contains(_normaliseWeakness(e))).toList();
+    Widget group(String title, List<String> items, IconData icon) => items.isEmpty
+        ? const SizedBox.shrink()
+        : Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            const SizedBox(height: 8),
+            Text('$title (\${items.length})', style: const TextStyle(fontWeight: FontWeight.w700)),
+            for (final item in items) ListTile(dense: true, leading: Icon(icon), title: Text(item)),
+          ]);
+    return _panel(Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      const Text('Progress Validation', style: TextStyle(fontWeight: FontWeight.w800)),
+      const SizedBox(height: 6),
+      Text('Compared with your previous saved report: \${resolved.length} resolved · \${recurring.length} recurring · \${newItems.length} new'),
+      group('Resolved', resolved, Icons.check_circle_outline),
+      group('Recurring', recurring, Icons.repeat_rounded),
+      group('New', newItems, Icons.fiber_new_rounded),
+      if (current.isEmpty && _previousWeaknesses.isEmpty)
+        const Text('No recorded weaknesses were found in either report.'),
+      const SizedBox(height: 4),
+      Text('Comparison uses the recorded weakness wording; similar phrases may be counted separately.',
+        style: Theme.of(context).textTheme.labelSmall),
+    ]));
+  }
+
   Widget _results() {
     final r = _result?.result;
     if (r == null) return _panel(Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -640,10 +696,12 @@ class _NirveScreenState extends State<NirveScreen> {
       _feedback('Examiner feedback',r['examiner']),
       _feedback('Teacher feedback',r['teacher']),
       _feedback('Coach feedback',r['coach']),
+      _nextPracticePanel(),
       if (r['thinking_gaps'] is List) _panel(Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         const Text('Thinking gaps', style: TextStyle(fontWeight: FontWeight.w700)),
         for (final g in r['thinking_gaps'] as List) ListTile(dense: true, leading: const Icon(Icons.psychology_alt_outlined), title: Text(g.toString())),
       ])),
+      _progressValidationPanel(),
       if (r['insight'] != null) _panel(Column(crossAxisAlignment: CrossAxisAlignment.start, children: [const Text('Personal insight',style:TextStyle(fontWeight:FontWeight.w700)),const SizedBox(height:8),Text(r['insight'].toString())])),
       if (r['rewrite'] != null) _panel(Column(crossAxisAlignment: CrossAxisAlignment.start, children: [const Text('Suggested rewrite',style:TextStyle(fontWeight:FontWeight.w700)),const SizedBox(height:8),SelectableText(r['rewrite'].toString())])),
       if (map['nodes'] is List) _panel(Column(crossAxisAlignment: CrossAxisAlignment.start, children: [const Text('Cognitive map',style:TextStyle(fontWeight:FontWeight.w700)),for(final n in map['nodes'] as List) if(n is Map) ListTile(dense:true,leading:const Icon(Icons.account_tree_outlined),title:Text(n['label']?.toString()??''),subtitle:Text('Quality: ${n['quality']??'—'}'))])),
@@ -654,6 +712,63 @@ class _NirveScreenState extends State<NirveScreen> {
       if (_error != null) Text(_error!,style:TextStyle(color:Theme.of(context).colorScheme.error)),
       if (_result?.used != null) Text('Daily usage: ${_result!.used}/${_result!.limit ?? '—'}'),
     ]);
+  }
+
+  Widget _nextPracticePanel() {
+    final coach = _result?.result['coach'];
+    if (coach is! Map) return const SizedBox.shrink();
+    final focus = coach['focus']?.toString().trim() ?? '';
+    final action = coach['action']?.toString().trim() ?? '';
+    if (focus.isEmpty && action.isEmpty) return const SizedBox.shrink();
+    return _panel(Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      const Text('Next Practice', style: TextStyle(fontWeight: FontWeight.w800)),
+      if (focus.isNotEmpty) ListTile(dense: true, leading: const Icon(Icons.track_changes_outlined), title: const Text('Focus'), subtitle: Text(focus)),
+      if (action.isNotEmpty) ListTile(dense: true, leading: const Icon(Icons.fitness_center_rounded), title: const Text('Suggested exercise'), subtitle: Text(action)),
+      FilledButton.icon(
+        onPressed: _busy ? null : _startNextPractice,
+        icon: const Icon(Icons.play_arrow_rounded),
+        label: const Text('Start this exercise'),
+      ),
+      Text('Your completed report remains saved in Archive.',
+        style: Theme.of(context).textTheme.labelSmall),
+    ]));
+  }
+
+  Future<void> _startNextPractice() async {
+    final coach = _result?.result['coach'];
+    if (coach is! Map) return;
+    final focus = coach['focus']?.toString().trim() ?? '';
+    final action = coach['action']?.toString().trim() ?? '';
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Start targeted practice?'),
+        content: const Text('Your current report is already saved in Archive. The writing editor will be cleared for a fresh exercise.'),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Keep writing')),
+          FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Start practice')),
+        ],
+      ),
+    );
+    if (confirmed != true || !mounted) return;
+    _editor.clear();
+    setState(() {
+      _task.text = 'NEXT PRACTICE · Focus: $focus\${action.isEmpty ? '' : ' · Exercise: $action'}';
+      _result = null;
+      _analyzedEssay = null;
+      _analyzedWordCount = null;
+      _analyzedModeLabel = null;
+      _analyzedTask = null;
+      _evolution = null;
+      _proofread = null;
+      _exercises = [];
+      _answers.clear();
+      _exerciseIndex = 0;
+      _tab = 0;
+      _error = null;
+      _hasPreviousReport = false;
+      _previousWeaknesses = [];
+    });
   }
 
   Future<void> _exportPdf() async {
@@ -739,9 +854,10 @@ class _NirveScreenState extends State<NirveScreen> {
     future:_loadCombinedHistory(),
     builder:(context,snapshot){
       final rows=snapshot.data??const <Map<String,dynamic>>[];
-      final bands=rows.map((e)=>e['band']).whereType<num>().toList();
+      final bands=rows.map((e)=>double.tryParse(e['band']?.toString() ?? '')).whereType<double>().toList();
       final best=bands.isEmpty?null:bands.reduce((a,b)=>a>b?a:b);
       final current=bands.isEmpty?null:bands.first;
+      final bandProgress=NirveBandProgress.fromRows(rows);
       final week=DateTime.now().toUtc().subtract(const Duration(days:7));
       final recent=rows.where((e){
         final raw=e['created_at'];
@@ -766,6 +882,7 @@ class _NirveScreenState extends State<NirveScreen> {
             _metric('LAST 7 DAYS',recent),
           ]),
         ])),
+        if(bandProgress!=null)_bandProgressPanel(bandProgress),
         _panel(Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
           const Text('Daily analysis allowance',style:TextStyle(fontWeight:FontWeight.w700)),
           Text('Plan: '+(_result?.plan?.toUpperCase()??'Sign in to check')),
@@ -779,6 +896,45 @@ class _NirveScreenState extends State<NirveScreen> {
       ]);
     },
   );
+
+  Widget _bandProgressPanel(NirveBandProgress progress) {
+    final delta = progress.trendDelta;
+    final direction = progress.trendDirection;
+    final icon = direction == 'improving'
+        ? Icons.trending_up_rounded
+        : direction == 'declining'
+            ? Icons.trending_down_rounded
+            : Icons.trending_flat_rounded;
+    final deltaText = '\${delta > 0 ? '+' : ''}\${delta.toStringAsFixed(1)}';
+    return _panel(Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      Row(children: [
+        const Expanded(child: Text('Band Prediction', style: TextStyle(fontWeight: FontWeight.w800))),
+        Text('\${progress.confidence} confidence', style: Theme.of(context).textTheme.labelSmall),
+      ]),
+      const SizedBox(height: 10),
+      Wrap(spacing: 22, runSpacing: 14, children: [
+        _metric('CURRENT AVERAGE', progress.currentAverage.toStringAsFixed(1)),
+        _metric('BAND TREND', '$deltaText · $direction'),
+        _metric('SESSIONS', progress.sessionCount),
+      ]),
+      if (progress.prediction10 != null || progress.prediction20 != null) ...[
+        const Divider(height: 24),
+        const Text('Predicted band · trend-based estimate', style: TextStyle(fontWeight: FontWeight.w700)),
+        Wrap(spacing: 22, runSpacing: 14, children: [
+          if (progress.prediction10 != null) _metric('AFTER 10 ESSAYS', progress.prediction10!.toStringAsFixed(1)),
+          if (progress.prediction20 != null) _metric('AFTER 20 ESSAYS', progress.prediction20!.toStringAsFixed(1)),
+        ]),
+      ] else
+        const Padding(padding: EdgeInsets.only(top: 8), child: Text('Complete one more analysis to unlock band predictions.')),
+      const SizedBox(height: 8),
+      Row(children: [
+        Icon(icon, size: 18),
+        const SizedBox(width: 6),
+        Expanded(child: Text('Estimates use your saved band history and are not guaranteed exam scores.',
+          style: Theme.of(context).textTheme.labelSmall)),
+      ]),
+    ]));
+  }
 
   Widget _metric(String title,dynamic value) => Column(crossAxisAlignment: CrossAxisAlignment.start,children:[Text(title,style:Theme.of(context).textTheme.labelSmall),Text(value?.toString()??'—',style:Theme.of(context).textTheme.headlineMedium?.copyWith(fontWeight:FontWeight.w800))]);
 
@@ -1130,6 +1286,8 @@ class _NirveScreenState extends State<NirveScreen> {
     setState(() {
       _editor.text = essay;
       _mode = mode;
+      _hasPreviousReport = false;
+      _previousWeaknesses = [];
       _analyzedEssay = essay;
       _analyzedWordCount = (row['word_count'] as num?)?.toInt();
       _analyzedModeLabel = mode.label;
@@ -1306,6 +1464,7 @@ class _NirveScreenState extends State<NirveScreen> {
             const SizedBox(height: 14),
             TextField(
               controller: _editor,
+              style: TextStyle(fontSize: _editorFontSize),
               minLines: 14,
               maxLines: null,
               readOnly: _busy,
@@ -1316,6 +1475,8 @@ class _NirveScreenState extends State<NirveScreen> {
                 border: OutlineInputBorder(),
               ),
             ),
+            const SizedBox(height: 12),
+            _voiceToolsPanel(),
             if (_mode.min > 0) ...[
               const SizedBox(height: 12),
               LinearProgressIndicator(value: (_words / _mode.min).clamp(0.0, 1.0), minHeight: 6),
