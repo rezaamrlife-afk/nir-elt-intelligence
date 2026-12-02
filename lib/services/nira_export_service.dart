@@ -67,7 +67,7 @@ class NiraExportService {
         ));
       } else if (line.startsWith('- ') || line.startsWith('* ')) {
         widgets.add(pw.Padding(padding: const pw.EdgeInsets.only(left: 12, bottom: 3),
-            child: pw.Text('• \${line.substring(2)}', style: const pw.TextStyle(fontSize: 10))));
+            child: pw.Text('• ${line.substring(2)}', style: const pw.TextStyle(fontSize: 10))));
       } else if (RegExp(r'^\d+\. ').hasMatch(line)) {
         widgets.add(pw.Padding(padding: const pw.EdgeInsets.only(left: 12, bottom: 3),
             child: pw.Text(line, style: const pw.TextStyle(fontSize: 10))));
@@ -84,12 +84,12 @@ class NiraExportService {
       pageFormat: PdfPageFormat.a4,
       margin: const pw.EdgeInsets.all(42),
       footer: (ctx) => pw.Align(alignment: pw.Alignment.centerRight,
-          child: pw.Text('Page \${ctx.pageNumber} of \${ctx.pagesCount}',
+          child: pw.Text('Page ${ctx.pageNumber} of ${ctx.pagesCount}',
               style: const pw.TextStyle(fontSize: 8, color: PdfColors.grey600))),
       build: (_) => widgets,
     ));
     final bytes = await pdf.save();
-    await Printing.layoutPdf(name: '\${_base(title)}.pdf', onLayout: (_) async => bytes);
+    await Printing.layoutPdf(name: '${_base(title)}.pdf', onLayout: (_) async => bytes);
   }
 
   static Future<void> exportWord({required String title, required String content}) async {
@@ -119,7 +119,7 @@ class NiraExportService {
       } else if (line.startsWith('# ')) {
         body.write(_paragraph(line.substring(2), 'Heading1'));
       } else if (line.startsWith('- ') || line.startsWith('* ')) {
-        body.write(_paragraph('• \${line.substring(2)}'));
+        body.write(_paragraph('• ${line.substring(2)}'));
       } else if (line == '---' || line == '***') {
         body.write(_paragraph('────────────────────────────────────'));
       } else {
@@ -128,7 +128,7 @@ class NiraExportService {
     }
     final documentXml = '''<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body>
-\${body.toString()}
+${body.toString()}
 <w:sectPr><w:pgSz w:w="11906" w:h="16838"/><w:pgMar w:top="1134" w:right="1134" w:bottom="1134" w:left="1134"/></w:sectPr>
 </w:body></w:document>''';
     final stylesXml = '''<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
@@ -150,7 +150,7 @@ class NiraExportService {
       ..addFile(_zipFile('word/document.xml', documentXml))
       ..addFile(_zipFile('word/styles.xml', stylesXml));
     final bytes = Uint8List.fromList(ZipEncoder().encode(archive) ?? <int>[]);
-    _download(bytes, '\${_base(title)}.docx',
+    _download(bytes, '${_base(title)}.docx',
         'application/vnd.openxmlformats-officedocument.wordprocessingml.document');
   }
 
@@ -161,7 +161,7 @@ class NiraExportService {
       for (final cell in rows[r]) {
         final bold = r == 0 ? '<w:rPr><w:b/></w:rPr>' : '';
         out.write('<w:tc><w:tcPr><w:tcW w:w="0" w:type="auto"/></w:tcPr>'
-            '<w:p><w:r>$bold<w:t xml:space="preserve">\${_xml(cell)}</w:t></w:r></w:p></w:tc>');
+            '<w:p><w:r>$bold<w:t xml:space="preserve">${_xml(cell)}</w:t></w:r></w:p></w:tc>');
       }
       out.write('</w:tr>');
     }
@@ -172,7 +172,7 @@ class NiraExportService {
         '<w:right w:val="single" w:sz="4" w:color="AAAAAA"/>'
         '<w:insideH w:val="single" w:sz="4" w:color="AAAAAA"/>'
         '<w:insideV w:val="single" w:sz="4" w:color="AAAAAA"/></w:tblBorders>'
-        '</w:tblPr>\${out.toString()}</w:tbl>';
+        '</w:tblPr>${out.toString()}</w:tbl>';
   }
 
   static ArchiveFile _zipFile(String name, String value) {
@@ -182,7 +182,7 @@ class NiraExportService {
 
   static String _paragraph(String value, [String? style]) {
     final p = style == null ? '' : '<w:pPr><w:pStyle w:val="$style"/></w:pPr>';
-    return '<w:p>$p<w:r><w:t xml:space="preserve">\${_xml(value)}</w:t></w:r></w:p>';
+    return '<w:p>$p<w:r><w:t xml:space="preserve">${_xml(value)}</w:t></w:r></w:p>';
   }
 
   static String _xml(String value) => value.replaceAll('&', '&amp;')
@@ -192,7 +192,9 @@ class NiraExportService {
   static String _base(String title) {
     final safe = title.toLowerCase().replaceAll(RegExp(r'[^a-z0-9]+'), '_')
         .replaceAll(RegExp(r'^_+|_+$'), '');
-    return '\${safe.isEmpty ? 'nira_output' : safe}_\${DateTime.now().toIso8601String().substring(0, 10)}';
+    final stem = safe.isEmpty ? 'nira_output' : safe;
+    final date = DateTime.now().toIso8601String().substring(0, 10);
+    return '${stem}_$date';
   }
 
   static void _download(Uint8List bytes, String filename, String mime) {
