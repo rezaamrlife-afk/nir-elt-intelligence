@@ -380,7 +380,7 @@ class _NirveScreenState extends State<NirveScreen> {
   }
 
   Widget _profile() => FutureBuilder<List<Map<String,dynamic>>>(
-    future:_api.loadHistory(),
+    future:_loadCombinedHistory(),
     builder:(context,snapshot){
       final rows=snapshot.data??const <Map<String,dynamic>>[];
       final bands=rows.map((e)=>e['band']).whereType<num>().toList();
