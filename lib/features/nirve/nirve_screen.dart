@@ -50,7 +50,6 @@ class _NirveScreenState extends State<NirveScreen> {
   final _answer = TextEditingController();
   double _editorFontSize = 15;
   bool _hasPreviousReport = false;
-  bool _isRestoredArchive = false;
   List<String> _previousWeaknesses = [];
   List<Map<String, dynamic>> _weaknessHistory = [];
   bool _busy = false, _authBusy = false, _followBusy = false;
@@ -223,7 +222,7 @@ class _NirveScreenState extends State<NirveScreen> {
       } catch (_) {
         if (mounted && _error == null) setState(() => _error = 'Analysis completed, but Writing DNA could not be synced. Your local report is safe.');
       }
-      if (mounted) setState(() { _result = result; _analyzedEssay = essay; _analyzedWordCount = wordCount; _analyzedModeLabel = analysisMode.label; _analyzedTask = analysisTask; _previousWeaknesses = previousWeaknesses; _weaknessHistory = previousWeaknessHistory; _hasPreviousReport = previousArchive.isNotEmpty || previousWeaknessHistory.isNotEmpty; _isRestoredArchive = false; _evolution = null; _proofread = null; _exercises = []; _answers.clear(); _exerciseIndex = 0; });
+      if (mounted) setState(() { _result = result; _analyzedEssay = essay; _analyzedWordCount = wordCount; _analyzedModeLabel = analysisMode.label; _analyzedTask = analysisTask; _previousWeaknesses = previousWeaknesses; _weaknessHistory = previousWeaknessHistory; _hasPreviousReport = previousArchive.isNotEmpty || previousWeaknessHistory.isNotEmpty; _evolution = null; _proofread = null; _exercises = []; _answers.clear(); _exerciseIndex = 0; });
     } on NirveException catch (e) {
       if (mounted) setState(() => _error = e.message);
     } catch (_) {
@@ -461,10 +460,12 @@ class _NirveScreenState extends State<NirveScreen> {
       _feedback('Examiner feedback',r['examiner']),
       _feedback('Teacher feedback',r['teacher']),
       _feedback('Coach feedback',r['coach']),
+      _nextPracticePanel(),
       if (r['thinking_gaps'] is List) _panel(Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         const Text('Thinking gaps', style: TextStyle(fontWeight: FontWeight.w700)),
         for (final g in r['thinking_gaps'] as List) ListTile(dense: true, leading: const Icon(Icons.psychology_alt_outlined), title: Text(g.toString())),
       ])),
+      _progressValidationPanel(),
       if (r['insight'] != null) _panel(Column(crossAxisAlignment: CrossAxisAlignment.start, children: [const Text('Personal insight',style:TextStyle(fontWeight:FontWeight.w700)),const SizedBox(height:8),Text(r['insight'].toString())])),
       if (r['rewrite'] != null) _panel(Column(crossAxisAlignment: CrossAxisAlignment.start, children: [const Text('Suggested rewrite',style:TextStyle(fontWeight:FontWeight.w700)),const SizedBox(height:8),SelectableText(r['rewrite'].toString())])),
       if (map['nodes'] is List) _panel(Column(crossAxisAlignment: CrossAxisAlignment.start, children: [const Text('Cognitive map',style:TextStyle(fontWeight:FontWeight.w700)),for(final n in map['nodes'] as List) if(n is Map) ListTile(dense:true,leading:const Icon(Icons.account_tree_outlined),title:Text(n['label']?.toString()??''),subtitle:Text('Quality: ${n['quality']??'—'}'))])),
@@ -482,7 +483,7 @@ class _NirveScreenState extends State<NirveScreen> {
     if (coach is! Map) return const SizedBox.shrink();
     final focus = coach['focus']?.toString().trim() ?? '';
     final action = coach['action']?.toString().trim() ?? '';
-    final aim = _isRestoredArchive ? <String>[] : _recurringWeaknessesFor(_weaknessesFromResult(_result?.result))
+    final aim = _recurringWeaknessesFor(_weaknessesFromResult(_result?.result))
         .map((item) => item['label'].toString()).take(3).toList();
     if (focus.isEmpty && action.isEmpty) return const SizedBox.shrink();
     return _panel(Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -502,7 +503,7 @@ class _NirveScreenState extends State<NirveScreen> {
     if (coach is! Map) return;
     final focus = coach['focus']?.toString().trim() ?? '';
     final action = coach['action']?.toString().trim() ?? '';
-    final aim = _isRestoredArchive ? <String>[] : _recurringWeaknessesFor(_weaknessesFromResult(_result?.result))
+    final aim = _recurringWeaknessesFor(_weaknessesFromResult(_result?.result))
         .map((item) => item['label'].toString()).take(3).toList();
     final confirmed = await showDialog<bool>(
       context: context,
@@ -531,7 +532,6 @@ class _NirveScreenState extends State<NirveScreen> {
       _exerciseIndex = 0;
       _tab = 0;
       _error = null;
-      _isRestoredArchive = false;
     });
   }
 
@@ -1042,8 +1042,6 @@ class _NirveScreenState extends State<NirveScreen> {
       setState(() {
         _editor.text = essay;
         _mode = mode;
-      _isRestoredArchive = true;
-        _isRestoredArchive = true;
         _analyzedEssay = essay;
         _analyzedWordCount = (row['word_count'] as num?)?.toInt();
         _analyzedModeLabel = mode.label;
@@ -1060,6 +1058,9 @@ class _NirveScreenState extends State<NirveScreen> {
       _analyzedWordCount = (row['word_count'] as num?)?.toInt();
       _analyzedModeLabel = mode.label;
       _analyzedTask = '';
+      _hasPreviousReport = false;
+      _previousWeaknesses = [];
+      _weaknessHistory = [];
       _result = NirveAnalysis(
         result: Map<String,dynamic>.from(rawResult),
         runId: row['run_id']?.toString(),
@@ -1350,9 +1351,6 @@ class _Mode {
   }
 
   Widget _progressValidationPanel() {
-    if (_isRestoredArchive) {
-      return _panel(const Text('Archived report restored. Run a new analysis to compare progress against your latest writing.'));
-    }
     final current = _weaknessesFromResult(_result?.result);
     final recurring = _recurringWeaknessesFor(current);
     final recurringLabels = recurring.map((item) => item['label'].toString()).toSet();
@@ -1417,12 +1415,10 @@ class _Mode {
       _feedback('Examiner feedback',r['examiner']),
       _feedback('Teacher feedback',r['teacher']),
       _feedback('Coach feedback',r['coach']),
-      _nextPracticePanel(),
       if (r['thinking_gaps'] is List) _panel(Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         const Text('Thinking gaps', style: TextStyle(fontWeight: FontWeight.w700)),
         for (final g in r['thinking_gaps'] as List) ListTile(dense: true, leading: const Icon(Icons.psychology_alt_outlined), title: Text(g.toString())),
       ])),
-      _progressValidationPanel(),
       if (r['insight'] != null) _panel(Column(crossAxisAlignment: CrossAxisAlignment.start, children: [const Text('Personal insight',style:TextStyle(fontWeight:FontWeight.w700)),const SizedBox(height:8),Text(r['insight'].toString())])),
       if (r['rewrite'] != null) _panel(Column(crossAxisAlignment: CrossAxisAlignment.start, children: [const Text('Suggested rewrite',style:TextStyle(fontWeight:FontWeight.w700)),const SizedBox(height:8),SelectableText(r['rewrite'].toString())])),
       if (map['nodes'] is List) _panel(Column(crossAxisAlignment: CrossAxisAlignment.start, children: [const Text('Cognitive map',style:TextStyle(fontWeight:FontWeight.w700)),for(final n in map['nodes'] as List) if(n is Map) ListTile(dense:true,leading:const Icon(Icons.account_tree_outlined),title:Text(n['label']?.toString()??''),subtitle:Text('Quality: ${n['quality']??'—'}'))])),
