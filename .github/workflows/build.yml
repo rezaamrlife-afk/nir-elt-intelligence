@@ -2,7 +2,7 @@ name: Build NIR Intelligence
 
 on:
   push:
-    branches: [main, feature/niron-parity-phase1]
+    branches: [main, feature/niron-parity-phase1, integrate/nirve-native-workspace]
   pull_request:
     branches: [main]
   workflow_dispatch:
