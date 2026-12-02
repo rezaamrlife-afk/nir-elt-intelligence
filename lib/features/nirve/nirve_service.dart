@@ -248,6 +248,138 @@ class NirveService {
     return _followup('proofread', prompt, runId);
   }
 
+
+  double _profileNum(dynamic value, [double fallback = 5]) =>
+      value is num ? value.toDouble() : double.tryParse(value?.toString() ?? '') ?? fallback;
+
+  Map<String, int> _buildWritingDna(Map<String, dynamic> result) {
+    final cognitive = result['cognitive'] is Map ? Map<String,dynamic>.from(result['cognitive']) : <String,dynamic>{};
+    final scores = result['scores'] is Map ? Map<String,dynamic>.from(result['scores']) : <String,dynamic>{};
+    final thinking = _profileNum(result['thinking_score']);
+    final writing = _profileNum(result['writing_score']);
+    final band = _profileNum(result['band']);
+    final gaps = result['thinking_gaps'] is List ? result['thinking_gaps'] as List : const [];
+    final register = _profileNum(scores['Register'] ?? scores['LR'] ?? scores['GA'], 6);
+    final argument = _profileNum(scores['TR'] ?? scores['TA'] ?? scores['Argument'] ?? scores['Task Response'], band);
+    final structure = _profileNum(scores['CC'] ?? scores['Structure'] ?? scores['Organisation'], band);
+    final vocabulary = _profileNum(scores['LR'] ?? scores['Lexical Resource'] ?? scores['Vocabulary'], band);
+    int pct(double value) => value.clamp(0, 100).round();
+    return {
+      'analytical': pct(thinking * 6 + _profileNum(cognitive['reasoning']) * 4),
+      'academic': pct(writing * 5 + register / 9 * 50),
+      'persuasive': pct(argument / 9 * 60 + _profileNum(cognitive['reasoning']) * 4),
+      'structural': pct(structure / 9 * 55 + _profileNum(cognitive['structure']) * 4.5),
+      'evidence': pct(_profileNum(cognitive['idea_quality']) * 8 + 20 - gaps.length.clamp(0, 3) * 8),
+      'vocabulary': pct(vocabulary / 9 * 100),
+    };
+  }
+
+  Future<Map<String, dynamic>> loadLearningProfile() async {
+    final prefs = await SharedPreferences.getInstance();
+    Map<String, dynamic> dna = {};
+    List<Map<String, dynamic>> weaknesses = [];
+    final rawDna = prefs.getString('nirve_native_dna_v1');
+    final rawWeak = prefs.getString('nirve_native_weaknesses_v1');
+    if (rawDna != null) { try { dna = Map<String,dynamic>.from(jsonDecode(rawDna) as Map); } catch (_) {} }
+    if (rawWeak != null) { try { weaknesses = (jsonDecode(rawWeak) as List).map((e)=>Map<String,dynamic>.from(e as Map)).toList(); } catch (_) {} }
+    if (!isSignedIn) return {'dna':dna,'weaknesses':weaknesses};
+    await _refreshIfNeeded();
+    final headers = {'apikey':_anonKey,'Authorization':'Bearer ' + _session!['access_token'].toString()};
+    try {
+      final uri = Uri.parse(_supabase + '/rest/v1/dna_profiles').replace(queryParameters:{
+        'select':'analytical,academic,persuasive,structural,evidence,vocabulary,updated_at',
+        'user_id':'eq.' + user!['id'].toString(),'limit':'1',
+      });
+      final response = await http.get(uri,headers:headers);
+      if (response.statusCode >= 200 && response.statusCode < 300) {
+        final rows = jsonDecode(response.body);
+        if (rows is List && rows.isNotEmpty) {
+          dna = Map<String,dynamic>.from(rows.first as Map);
+          await prefs.setString('nirve_native_dna_v1',jsonEncode(dna));
+        }
+      }
+    } catch (_) {}
+    try {
+      final uri = Uri.parse(_supabase + '/rest/v1/weaknesses').replace(queryParameters:{
+        'select':'id,key_hash,label,count,last_seen',
+        'user_id':'eq.' + user!['id'].toString(),'order':'count.desc,last_seen.desc','limit':'50',
+      });
+      final response = await http.get(uri,headers:headers);
+      if (response.statusCode >= 200 && response.statusCode < 300) {
+        final rows = jsonDecode(response.body);
+        if (rows is List) {
+          weaknesses = rows.map((e)=>Map<String,dynamic>.from(e as Map)).toList();
+          await prefs.setString('nirve_native_weaknesses_v1',jsonEncode(weaknesses));
+        }
+      }
+    } catch (_) {}
+    return {'dna':dna,'weaknesses':weaknesses};
+  }
+
+  Future<void> saveLearningProfile(Map<String, dynamic> result) async {
+    final prefs = await SharedPreferences.getInstance();
+    final incoming = _buildWritingDna(result);
+    Map<String,dynamic> old = {};
+    final raw = prefs.getString('nirve_native_dna_v1');
+    if (raw != null) { try { old = Map<String,dynamic>.from(jsonDecode(raw) as Map); } catch (_) {} }
+    final dna = <String,int>{};
+    for (final key in incoming.keys) {
+      final previous = old[key];
+      dna[key] = previous is num ? (previous * .7 + incoming[key]! * .3).round() : incoming[key]!;
+    }
+    await prefs.setString('nirve_native_dna_v1',jsonEncode(dna));
+    final gaps = result['thinking_gaps'] is List ? (result['thinking_gaps'] as List).map((e)=>e.toString()).toList() : <String>[];
+    final examiner = result['examiner'];
+    final weak = examiner is Map ? examiner['weakness']?.toString() : null;
+    if (weak != null && weak.trim().isNotEmpty) gaps.add(weak.trim());
+    List<Map<String,dynamic>> local = [];
+    final rawWeak = prefs.getString('nirve_native_weaknesses_v1');
+    if (rawWeak != null) { try { local = (jsonDecode(rawWeak) as List).map((e)=>Map<String,dynamic>.from(e as Map)).toList(); } catch (_) {} }
+    for (final label in gaps) {
+      final key = label.toLowerCase().replaceAll(RegExp(r'[^a-z0-9 ]'),'').replaceAll(RegExp(r'\s+'),'_');
+      if (key.isEmpty) continue;
+      final index = local.indexWhere((e)=>e['key_hash']==key);
+      if (index >= 0) {
+        local[index]['count'] = ((local[index]['count'] as num?)?.toInt() ?? 0) + 1;
+        local[index]['last_seen'] = DateTime.now().toUtc().toIso8601String();
+      } else {
+        local.add({'key_hash':key,'label':label,'count':1,'last_seen':DateTime.now().toUtc().toIso8601String()});
+      }
+    }
+    await prefs.setString('nirve_native_weaknesses_v1',jsonEncode(local));
+    if (!isSignedIn) return;
+    await _refreshIfNeeded();
+    final headers = {
+      'apikey':_anonKey,'Authorization':'Bearer ' + _session!['access_token'].toString(),
+      'Content-Type':'application/json','Prefer':'resolution=merge-duplicates,return=minimal',
+    };
+    try {
+      await http.post(Uri.parse(_supabase + '/rest/v1/dna_profiles?on_conflict=user_id'),
+        headers:headers,
+        body:jsonEncode({'user_id':user!['id'],...dna,'updated_at':DateTime.now().toUtc().toIso8601String()}));
+    } catch (_) {}
+    for (final label in gaps) {
+      final key = label.toLowerCase().replaceAll(RegExp(r'[^a-z0-9 ]'),'').replaceAll(RegExp(r'\s+'),'_');
+      if (key.isEmpty) continue;
+      try {
+        final query = Uri.parse(_supabase + '/rest/v1/weaknesses').replace(queryParameters:{
+          'select':'id,count','user_id':'eq.' + user!['id'].toString(),'key_hash':'eq.' + key,'limit':'1',
+        });
+        final found = await http.get(query,headers:headers);
+        final rows = found.statusCode >= 200 && found.statusCode < 300 ? jsonDecode(found.body) : null;
+        if (rows is List && rows.isNotEmpty) {
+          final row = Map<String,dynamic>.from(rows.first as Map);
+          await http.patch(Uri.parse(_supabase + '/rest/v1/weaknesses?id=eq.' + row['id'].toString()),
+            headers:headers,
+            body:jsonEncode({'count':((row['count'] as num?)?.toInt() ?? 0)+1,'last_seen':DateTime.now().toUtc().toIso8601String()}));
+        } else {
+          await http.post(Uri.parse(_supabase + '/rest/v1/weaknesses'),headers:headers,
+            body:jsonEncode({'user_id':user!['id'],'key_hash':key,'label':label,'count':1}));
+        }
+      } catch (_) {}
+    }
+  }
+
   Future<void> saveSession({required Map<String, dynamic> result, required int wordCount, required String context, required String essay}) async {
     if (!isSignedIn) return;
     await _refreshIfNeeded();
