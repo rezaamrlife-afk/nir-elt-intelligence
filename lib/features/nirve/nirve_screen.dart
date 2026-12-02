@@ -2,6 +2,8 @@ import 'dart:math';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:pdf/widgets.dart' as pw;
+import 'package:printing/printing.dart';
 import '../shell/shell_scaffold.dart';
 import 'nirve_service.dart';
 
@@ -331,13 +333,52 @@ class _NirveScreenState extends State<NirveScreen> {
       if (r['insight'] != null) _panel(Column(crossAxisAlignment: CrossAxisAlignment.start, children: [const Text('Personal insight',style:TextStyle(fontWeight:FontWeight.w700)),const SizedBox(height:8),Text(r['insight'].toString())])),
       if (r['rewrite'] != null) _panel(Column(crossAxisAlignment: CrossAxisAlignment.start, children: [const Text('Suggested rewrite',style:TextStyle(fontWeight:FontWeight.w700)),const SizedBox(height:8),SelectableText(r['rewrite'].toString())])),
       if (map['nodes'] is List) _panel(Column(crossAxisAlignment: CrossAxisAlignment.start, children: [const Text('Cognitive map',style:TextStyle(fontWeight:FontWeight.w700)),for(final n in map['nodes'] as List) if(n is Map) ListTile(dense:true,leading:const Icon(Icons.account_tree_outlined),title:Text(n['label']?.toString()??''),subtitle:Text('Quality: ${n['quality']??'—'}'))])),
-      Align(alignment:Alignment.centerLeft,child:Wrap(spacing:8,children:[OutlinedButton.icon(onPressed:_copyReport,icon:const Icon(Icons.copy_all_outlined),label:const Text('Copy full report')),OutlinedButton.icon(onPressed:()=>setState(()=>_tab=0),icon:const Icon(Icons.edit_outlined),label:const Text('Back to writing'))])),
+      Align(alignment:Alignment.centerLeft,child:Wrap(spacing:8,runSpacing:8,children:[OutlinedButton.icon(onPressed:_copyReport,icon:const Icon(Icons.copy_all_outlined),label:const Text('Copy full report')),OutlinedButton.icon(onPressed:_exportPdf,icon:const Icon(Icons.picture_as_pdf_outlined),label:const Text('Export PDF')),OutlinedButton.icon(onPressed:()=>setState(()=>_tab=0),icon:const Icon(Icons.edit_outlined),label:const Text('Back to writing'))])),
       _evolutionPanel(),
       _thinkingPanel(),
       _proofreadPanel(),
       if (_error != null) Text(_error!,style:TextStyle(color:Theme.of(context).colorScheme.error)),
       if (_result?.used != null) Text('Daily usage: ${_result!.used}/${_result!.limit ?? '—'}'),
     ]);
+  }
+
+  Future<void> _exportPdf() async {
+    final result = _result?.result;
+    if (result == null) return;
+    String section(String title, dynamic value) {
+      if (value is Map) return '$title\\n${value.entries.map((e) => '${e.key}: ${e.value}').join('\\n')}';
+      if (value is List) return '$title\\n${value.map((e) => '- $e').join('\\n')}';
+      return '$title\\n${value ?? '—'}';
+    }
+    final report = [
+      'NIRVE - WRITING INTELLIGENCE REPORT',
+      'Mode: ${_mode.label}',
+      'Date: ${DateTime.now().toLocal()}',
+      'Words: $_words',
+      'Overall: ${result['band'] ?? '—'}',
+      'Writing score: ${result['writing_score'] ?? '—'}',
+      'Thinking score: ${result['thinking_score'] ?? '—'}',
+      section('ASSESSMENT CRITERIA', result['scores']),
+      section('COGNITIVE ANALYSIS', result['cognitive']),
+      section('EXAMINER FEEDBACK', result['examiner']),
+      section('TEACHER FEEDBACK', result['teacher']),
+      section('COACH FEEDBACK', result['coach']),
+      section('THINKING GAPS', result['thinking_gaps']),
+      section('SUGGESTED REWRITE', result['rewrite']),
+      section('PERSONAL INSIGHT', result['insight']),
+      section('ORIGINAL WRITING', _editor.text),
+    ].join('\\n\\n');
+    final document = pw.Document();
+    document.addPage(pw.MultiPage(
+      pageFormat: PdfPageFormat.a4,
+      margin: const pw.EdgeInsets.all(38),
+      build: (_) => [
+        pw.Text('NIRVE | Writing Intelligence', style: pw.TextStyle(fontSize: 19, fontWeight: pw.FontWeight.bold)),
+        pw.SizedBox(height: 14),
+        pw.Text(report, style: const pw.TextStyle(fontSize: 9, lineSpacing: 3)),
+      ],
+    ));
+    await Printing.layoutPdf(onLayout: (_) async => document.save());
   }
 
   Future<void> _copyReport() async {
