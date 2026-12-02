@@ -126,6 +126,8 @@ class _NirveScreenState extends State<NirveScreen> {
     setState(() { _busy = true; _error = null; _tab = 1; });
     try {
       final result = await _api.analyze(prompt: _prompt(essay), idempotencyKey: _uuid());
+      // Preserve the complete essay and report locally before attempting cloud sync.
+      await _api.saveEssayArchive(essay: essay, context: _mode.id, wordCount: _words, analysis: result);
       try { await _api.saveSession(result: result.result, wordCount: _words, context: _mode.id, essay: essay); } catch (_) {}
       try { await _api.saveLearningProfile(result.result); } catch (_) {}
       Map<String,dynamic>? evo;
