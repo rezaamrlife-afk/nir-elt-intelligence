@@ -74,6 +74,8 @@ jobs:
           printf '{"build":"%s"}\n' "$BUILD_ID" > web/build-info.json
           sed -i "s/__BUILD_ID__/$BUILD_ID/" web/index.html
       - run: flutter build web --release --web-content-hash --base-href "/${{ github.event.repository.name }}/" --dart-define=NIRON_API_BASE_URL="${{ vars.NIRON_API_BASE_URL }}"
+      - name: Include isolated original NIRVE web app
+        run: mkdir -p build/web/nirve && cp -R web/nirve/. build/web/nirve/
       - uses: actions/upload-artifact@v4
         with:
           name: nir-academy-ai-web
