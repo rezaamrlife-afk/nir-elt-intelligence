@@ -4,6 +4,10 @@ set -euo pipefail
 flutter pub get
 flutter build web --release --base-href / --dart-define=NIRON_API_BASE_URL="${NIRON_API_BASE_URL:-}"
 
+# Package the original NIRVE app as an isolated static sub-application.
+mkdir -p build/web/nirve
+cp -R web/nirve/. build/web/nirve/
+
 # Vercel supplies a unique deployment ID. Keep a commit-based fallback for manual builds.
 BUILD_ID="${VERCEL_DEPLOYMENT_ID:-${VERCEL_GIT_COMMIT_SHA:-local-build}}"
 printf '{"build":"%s"}\n' "$BUILD_ID" > build/web/build-info.json

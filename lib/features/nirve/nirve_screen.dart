@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:math';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -46,6 +47,9 @@ class _NirveScreenState extends State<NirveScreen> {
   int _exerciseIndex = 0;
   final _answer = TextEditingController();
   bool _busy = false, _authBusy = false, _followBusy = false;
+  Timer? _examTicker;
+  Duration _examRemaining = const Duration(minutes: 40);
+  bool _examTimerRunning = false;
   String? _error;
   int _tab = 0;
   final Set<String> _compareIds = <String>{};
@@ -68,7 +72,50 @@ class _NirveScreenState extends State<NirveScreen> {
     SharedPreferences.getInstance().then((p) => p.setString(_draftKey, _editor.text));
   }
   @override
-  void dispose() { _editor.removeListener(_onEdit); _editor.dispose(); _task.dispose(); _answer.dispose(); super.dispose(); }
+  void dispose() { _examTicker?.cancel(); _editor.removeListener(_onEdit); _editor.dispose(); _task.dispose(); _answer.dispose(); super.dispose(); }
+
+  Duration _examDurationForMode(_Mode mode) => switch (mode.id) {
+    'ielts_t2' => const Duration(minutes: 40),
+    'ielts_t1' || 'ielts_gt1' => const Duration(minutes: 20),
+    'toefl' => const Duration(minutes: 30),
+    'toefl_integrated' || 'toefl_discussion' => const Duration(minutes: 20),
+    _ => const Duration(minutes: 30),
+  };
+
+  String get _examClock {
+    final minutes = _examRemaining.inMinutes.remainder(60).toString().padLeft(2, '0');
+    final seconds = _examRemaining.inSeconds.remainder(60).toString().padLeft(2, '0');
+    final hours = _examRemaining.inHours;
+    return hours > 0 ? '$hours:$minutes:$seconds' : '$minutes:$seconds';
+  }
+
+  void _startExamTimer() {
+    if (_examTimerRunning || _examRemaining == Duration.zero) return;
+    _examTicker?.cancel();
+    setState(() => _examTimerRunning = true);
+    _examTicker = Timer.periodic(const Duration(seconds: 1), (timer) {
+      if (!mounted) { timer.cancel(); return; }
+      if (_examRemaining <= const Duration(seconds: 1)) {
+        timer.cancel();
+        setState(() { _examRemaining = Duration.zero; _examTimerRunning = false; });
+      } else {
+        setState(() => _examRemaining -= const Duration(seconds: 1));
+      }
+    });
+  }
+
+  void _pauseExamTimer() {
+    _examTicker?.cancel();
+    if (mounted) setState(() => _examTimerRunning = false);
+  }
+
+  void _resetExamTimer() {
+    _examTicker?.cancel();
+    if (mounted) setState(() {
+      _examTimerRunning = false;
+      _examRemaining = _examDurationForMode(_mode);
+    });
+  }
 
   String _uuid() {
     final r = Random.secure();
@@ -139,6 +186,11 @@ class _NirveScreenState extends State<NirveScreen> {
       // Preserve the complete essay and report locally before attempting cloud sync.
       await _api.saveEssayArchive(essay: essay, context: analysisMode.id, wordCount: wordCount, analysis: result);
       try {
+        await _api.syncEssayArchive();
+      } catch (_) {
+        if (mounted) setState(() => _error = 'Your full report is safe on this device. Sign in to NIR Intelligence to enable cross-device archive sync.');
+      }
+      try {
         await _api.saveSession(result: result.result, wordCount: wordCount, context: analysisMode.id, essay: essay);
       } catch (_) {
         if (mounted) setState(() => _error = 'Analysis completed and saved on this device, but cloud history could not be synced.');
@@ -188,15 +240,97 @@ class _NirveScreenState extends State<NirveScreen> {
     email.dispose(); pass.dispose();
   }
 
-  Widget _panel(Widget child) => Card(child: Padding(padding: const EdgeInsets.all(16), child: child));
+  Widget _panel(Widget child) {
+    final dark = Theme.of(context).brightness == Brightness.dark;
+    return Container(
+      margin: const EdgeInsets.only(bottom: 14),
+      decoration: BoxDecoration(
+        color: dark ? const Color(0xFF0C1018) : const Color(0xFFFFFFFF),
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(
+          color: const Color(0xFF1A9B8A).withOpacity(dark ? .22 : .16),
+        ),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withOpacity(dark ? .16 : .045),
+            blurRadius: 18,
+            offset: const Offset(0, 5),
+          ),
+        ],
+      ),
+      child: Padding(
+        padding: const EdgeInsets.all(18),
+        child: child,
+      ),
+    );
+  }
   Widget _feedback(String title, dynamic raw) {
     if (raw is! Map) return const SizedBox.shrink();
-    return _panel(Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-      Text(title, style: const TextStyle(fontWeight: FontWeight.w700)),
-      const SizedBox(height: 8),
-      for (final e in raw.entries) if (e.value is String && (e.value as String).isNotEmpty)
-        Padding(padding: const EdgeInsets.only(bottom: 8), child: Text('${e.key.toString().replaceAll('_',' ').toUpperCase()} · ${e.value}')),
-    ]));
+    final examiner = title.toLowerCase().contains('examiner');
+    final teacher = title.toLowerCase().contains('teacher');
+    final accent = examiner
+        ? const Color(0xFF22BAA6)
+        : teacher
+            ? const Color(0xFF6FA8D8)
+            : const Color(0xFFD4A017);
+    final icon = examiner
+        ? Icons.workspace_premium_outlined
+        : teacher
+            ? Icons.school_outlined
+            : Icons.psychology_alt_outlined;
+    final subtitle = examiner
+        ? 'IELTS assessment perspective'
+        : teacher
+            ? 'Pedagogical development perspective'
+            : 'Personalised coaching perspective';
+    return _panel(Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Row(children: [
+          Container(
+            width: 38,
+            height: 38,
+            decoration: BoxDecoration(
+              color: accent.withOpacity(.12),
+              borderRadius: BorderRadius.circular(10),
+              border: Border.all(color: accent.withOpacity(.25)),
+            ),
+            child: Icon(icon, color: accent, size: 20),
+          ),
+          const SizedBox(width: 12),
+          Expanded(child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(title, style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 15)),
+              const SizedBox(height: 2),
+              Text(subtitle, style: Theme.of(context).textTheme.bodySmall),
+            ],
+          )),
+        ]),
+        const SizedBox(height: 16),
+        for (final e in raw.entries)
+          if (e.value is String && (e.value as String).isNotEmpty)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 12),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    e.key.toString().replaceAll('_', ' ').toUpperCase(),
+                    style: TextStyle(
+                      color: accent,
+                      fontSize: 10,
+                      fontWeight: FontWeight.w800,
+                      letterSpacing: 1.15,
+                    ),
+                  ),
+                  const SizedBox(height: 4),
+                  Text(e.value.toString(), style: const TextStyle(height: 1.55)),
+                ],
+              ),
+            ),
+      ],
+    ));
   }
   Future<void> _generateExercises() async {
     final result = _result;
@@ -331,12 +465,53 @@ class _NirveScreenState extends State<NirveScreen> {
         _metric('OVERALL',r['band']), _metric('WRITING',r['writing_score']), _metric('THINKING',r['thinking_score']),
       ])),
       _panel(Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        const Text('Assessment criteria', style: TextStyle(fontWeight: FontWeight.w700)),
-        for (final e in scores.entries) ListTile(dense: true, title: Text(e.key.toString()), trailing: Text(e.value.toString(), style: const TextStyle(fontWeight: FontWeight.w700))),
+        const Text('Assessment criteria', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 16)),
+        const SizedBox(height: 4),
+        Text('Performance against the selected writing rubric', style: Theme.of(context).textTheme.bodySmall),
+        const SizedBox(height: 14),
+        for (final e in scores.entries) ...[
+          Row(children: [
+            Expanded(child: Text(e.key.toString(), style: const TextStyle(fontWeight: FontWeight.w600))),
+            Text(e.value.toString(), style: const TextStyle(fontWeight: FontWeight.w800, color: Color(0xFF22BAA6))),
+          ]),
+          const SizedBox(height: 6),
+          LinearProgressIndicator(
+            value: (((e.value as num?)?.toDouble() ?? double.tryParse(e.value.toString()) ?? 0) / 10).clamp(0.0, 1.0),
+            minHeight: 6,
+            borderRadius: BorderRadius.circular(8),
+            backgroundColor: const Color(0xFF1A9B8A).withOpacity(.12),
+            color: const Color(0xFF22BAA6),
+          ),
+          const SizedBox(height: 13),
+        ],
       ])),
       _panel(Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        const Text('Cognitive analysis', style: TextStyle(fontWeight: FontWeight.w700)),
-        for (final e in cog.entries) ListTile(dense: true, title: Text(e.key.toString().replaceAll('_',' ')), trailing: Text(e.value.toString())),
+        const Text('Cognitive analysis', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 16)),
+        const SizedBox(height: 4),
+        Text('Reasoning and organisation indicators', style: Theme.of(context).textTheme.bodySmall),
+        const SizedBox(height: 14),
+        Wrap(
+          spacing: 10,
+          runSpacing: 10,
+          children: [
+            for (final e in cog.entries)
+              Container(
+                width: 138,
+                padding: const EdgeInsets.all(12),
+                decoration: BoxDecoration(
+                  color: const Color(0xFF1A9B8A).withOpacity(.07),
+                  borderRadius: BorderRadius.circular(10),
+                  border: Border.all(color: const Color(0xFF1A9B8A).withOpacity(.18)),
+                ),
+                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Text(e.key.toString().replaceAll('_', ' ').toUpperCase(),
+                    style: const TextStyle(fontSize: 10, letterSpacing: .8, fontWeight: FontWeight.w700)),
+                  const SizedBox(height: 6),
+                  Text(e.value.toString(), style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w800, color: Color(0xFF22BAA6))),
+                ]),
+              ),
+          ],
+        ),
       ])),
       _feedback('Examiner feedback',r['examiner']),
       _feedback('Teacher feedback',r['teacher']),
@@ -481,29 +656,231 @@ class _NirveScreenState extends State<NirveScreen> {
     },
   );
 
-  Widget _metric(String title,dynamic value) => Column(crossAxisAlignment: CrossAxisAlignment.start,children:[Text(title,style:Theme.of(context).textTheme.labelSmall),Text(value?.toString()??'—',style:Theme.of(context).textTheme.headlineMedium?.copyWith(fontWeight:FontWeight.w800))]);
+  Widget _metric(String title, dynamic value) {
+    final dark = Theme.of(context).brightness == Brightness.dark;
+    return Container(
+      constraints: const BoxConstraints(minWidth: 112),
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+      decoration: BoxDecoration(
+        color: const Color(0xFF1A9B8A).withOpacity(dark ? .09 : .055),
+        borderRadius: BorderRadius.circular(11),
+        border: Border.all(
+          color: const Color(0xFF1A9B8A).withOpacity(dark ? .2 : .16),
+        ),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Text(
+            title.toUpperCase(),
+            style: Theme.of(context).textTheme.labelSmall?.copyWith(
+              letterSpacing: 1.15,
+              fontWeight: FontWeight.w700,
+              color: const Color(0xFF22BAA6),
+            ),
+          ),
+          const SizedBox(height: 5),
+          Text(
+            value?.toString() ?? '—',
+            style: Theme.of(context).textTheme.headlineMedium?.copyWith(
+              fontWeight: FontWeight.w800,
+              fontFamily: 'Plus Jakarta Sans',
+              color: dark ? const Color(0xFFEDE8DC) : const Color(0xFF17252B),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _nirveHeader(BuildContext context) {
+    final dark = Theme.of(context).brightness == Brightness.dark;
+    const teal = Color(0xFF22BAA6);
+    return Container(
+      padding: EdgeInsets.all(MediaQuery.sizeOf(context).width < 380 ? 16 : 22),
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(17),
+        color: dark ? const Color(0xFF0C1018) : const Color(0xFFFFFFFF),
+        gradient: LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: dark
+              ? const [Color(0xFF131B24), Color(0xFF0A1117)]
+              : const [Color(0xFFF7FCFB), Color(0xFFFFFFFF)],
+        ),
+        border: Border.all(color: teal.withOpacity(.3)),
+        boxShadow: [
+          BoxShadow(
+            color: const Color(0xFF1A9B8A).withOpacity(dark ? .08 : .06),
+            blurRadius: 28,
+            offset: const Offset(0, 10),
+          ),
+        ],
+      ),
+      child: Row(children: [
+        Container(
+          width: 50,
+          height: 50,
+          decoration: BoxDecoration(
+            color: const Color(0xFF1A9B8A).withOpacity(.13),
+            borderRadius: BorderRadius.circular(12),
+            border: Border.all(color: teal.withOpacity(.28)),
+          ),
+          child: const Center(
+            child: Text(
+              'N',
+              style: TextStyle(
+                fontFamily: 'Cinzel',
+                fontSize: 27,
+                fontWeight: FontWeight.w700,
+                color: teal,
+              ),
+            ),
+          ),
+        ),
+        const SizedBox(width: 16),
+        const Expanded(child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              'NIRVE',
+              style: TextStyle(
+                fontFamily: 'Cinzel',
+                fontSize: 23,
+                fontWeight: FontWeight.w600,
+                letterSpacing: 2.8,
+                color: teal,
+              ),
+            ),
+            SizedBox(height: 4),
+            Text(
+              'WRITING INTELLIGENCE SYSTEM',
+              style: TextStyle(
+                fontSize: 10,
+                fontWeight: FontWeight.w700,
+                letterSpacing: 1.65,
+                color: Color(0xFF22BAA6),
+              ),
+            ),
+            SizedBox(height: 5),
+            Text(
+              'Academic writing · Reasoning · Progress',
+              style: TextStyle(fontSize: 12.5, color: Color(0xFF928F87)),
+            ),
+          ],
+        )),
+        const SizedBox(width: 8),
+        const Icon(Icons.auto_awesome_rounded, color: teal, size: 22),
+      ]),
+    );
+  }
+
+  Widget _nirveTabs() {
+    const tabs = [
+      (0, 'Write', Icons.edit_note_outlined),
+      (1, 'Results', Icons.analytics_outlined),
+      (2, 'Archive', Icons.history_rounded),
+      (3, 'Writing DNA', Icons.psychology_alt_outlined),
+      (4, 'Profile', Icons.person_outline_rounded),
+    ];
+    return SingleChildScrollView(
+      scrollDirection: Axis.horizontal,
+      physics: const BouncingScrollPhysics(),
+      padding: const EdgeInsets.symmetric(horizontal: 2),
+      child: Row(children: [
+        for (final item in tabs)
+          Padding(
+            padding: const EdgeInsetsDirectional.only(end: 8),
+            child: ChoiceChip(
+              selected: _tab == item.$1,
+              avatar: Icon(item.$3, size: 17),
+              label: Text(item.$2),
+              onSelected: _busy ? null : (_) => setState(() => _tab = item.$1),
+            ),
+          ),
+      ]),
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
     return ShellScaffold(
-      title: 'NIRVE · Writing Intelligence',
+      title: 'NIR Intelligence · NIRVE Workspace',
       actions: [
-        if (_api.isSignedIn) IconButton(tooltip:'Sign out of NIRVE',onPressed:() async {await _api.signOut();if(mounted)setState((){});},icon:const Icon(Icons.logout_rounded))
-        else TextButton(onPressed:_auth,child:const Text('Sign in')),
-        const SizedBox(width:8),
+        if (_api.isSignedIn)
+          IconButton(
+            tooltip: 'Sign out of NIRVE',
+            onPressed: () async { await _api.signOut(); if (mounted) setState(() {}); },
+            icon: const Icon(Icons.logout_rounded),
+          )
+        else
+          TextButton(onPressed: _auth, child: const Text('Sign in')),
+        const SizedBox(width: 8),
       ],
-      body: Column(children: [
-        Padding(padding:const EdgeInsets.fromLTRB(16,10,16,4),child:Row(children:[
-          Expanded(child:Text(_api.isSignedIn?'NIRVE account · ${_api.email??'Signed in'}':'Sign in for secure analysis',style:Theme.of(context).textTheme.bodySmall)),
-          Text('$_words words',style:const TextStyle(fontWeight:FontWeight.w700)),
-        ])),
-        Padding(padding:const EdgeInsets.symmetric(horizontal:12),child:Row(children:[
-          Expanded(child:SegmentedButton<int>(segments:const[ButtonSegment(value:0,label:Text('Write')),ButtonSegment(value:1,label:Text('Results')),ButtonSegment(value:2,label:Text('History')),ButtonSegment(value:3,label:Text('Memory')),ButtonSegment(value:4,label:Text('Profile'))],selected:{_tab},onSelectionChanged:(v)=>setState(()=>_tab=v.first))),
-          const SizedBox(width:8),
-          PopupMenuButton<_Mode>(tooltip:'Writing mode',onSelected:_busy?null:(m)=>setState((){_mode=m;_result=null;_analyzedEssay=null;_analyzedWordCount=null;_analyzedModeLabel=null;_analyzedTask=null;}),itemBuilder:(_)=>_modes.map((m)=>PopupMenuItem(value:m,child:Text(m.label))).toList(),child:Chip(avatar:const Icon(Icons.tune_rounded,size:16),label:Text(_mode.label))),
-        ])),
-        Expanded(child:_tab==0?_writing():_tab==1?SingleChildScrollView(padding:const EdgeInsets.all(16),child:_results()):_tab==2?_history():_tab==3?_dna():_profile()),
-      ]),
+      body: Center(
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 1000),
+          child: Column(children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 14, 16, 4),
+              child: _nirveHeader(context),
+            ),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 4, 16, 2),
+              child: Row(children: [
+                Expanded(
+                  child: Text(
+                    _api.isSignedIn
+                      ? 'NIRVE account · ${_api.email ?? 'Signed in'}'
+                      : 'Sign in for secure writing analysis',
+                    style: Theme.of(context).textTheme.bodySmall,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                ),
+                Text('$_words words', style: const TextStyle(fontWeight: FontWeight.w700)),
+                const SizedBox(width: 8),
+                PopupMenuButton<_Mode>(
+                  tooltip: 'Writing mode',
+                  onSelected: _busy ? null : (m) => setState(() {
+                    _mode = m;
+                    _examTicker?.cancel();
+                    _examTimerRunning = false;
+                    _examRemaining = _examDurationForMode(m);
+                    _result = null;
+                    _analyzedEssay = null;
+                    _analyzedWordCount = null;
+                    _analyzedModeLabel = null;
+                    _analyzedTask = null;
+                    _tab = 0;
+                  }),
+                  itemBuilder: (_) => _modes.map((m) => PopupMenuItem(value: m, child: Text(m.label))).toList(),
+                  child: Chip(
+                    avatar: const Icon(Icons.tune_rounded, size: 16),
+                    label: Text(_mode.label),
+                  ),
+                ),
+              ]),
+            ),
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
+              child: _nirveTabs(),
+            ),
+            Expanded(
+              child: _tab == 0
+                ? _writing()
+                : _tab == 1
+                  ? SingleChildScrollView(padding: const EdgeInsets.all(16), child: _results())
+                  : _tab == 2
+                    ? _history()
+                    : _tab == 3
+                      ? _dna()
+                      : _profile(),
+            ),
+          ]),
+        ),
+      ),
     );
   }
 
@@ -549,7 +926,7 @@ class _NirveScreenState extends State<NirveScreen> {
   );
 
   Future<List<Map<String,dynamic>>> _loadCombinedHistory() async {
-    final local = await _api.loadEssayArchive();
+    final local = await _api.syncEssayArchive();
     final cloud = await _api.loadHistory();
     final items = <Map<String,dynamic>>[];
     for (final row in local) {
@@ -708,12 +1085,25 @@ class _NirveScreenState extends State<NirveScreen> {
     },
   );
 
+  Widget _examTimerPanel() => _panel(Row(children:[
+    const Icon(Icons.timer_outlined),
+    const SizedBox(width:10),
+    Expanded(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+      const Text('Exam timer',style:TextStyle(fontWeight:FontWeight.w700)),
+      Text(_examClock,style:Theme.of(context).textTheme.titleLarge?.copyWith(fontFeatures: const [FontFeature.tabularFigures()])),
+      Text(_examRemaining == Duration.zero ? 'Time is up' : (_examTimerRunning ? 'Countdown running' : 'Ready · ${_examDurationForMode(_mode).inMinutes} min suggested time'),style:Theme.of(context).textTheme.bodySmall),
+    ])),
+    IconButton(tooltip:_examTimerRunning?'Pause timer':'Start timer',onPressed:_examRemaining==Duration.zero?null:(_examTimerRunning?_pauseExamTimer:_startExamTimer),icon:Icon(_examTimerRunning?Icons.pause_rounded:Icons.play_arrow_rounded)),
+    IconButton(tooltip:'Reset timer',onPressed:_resetExamTimer,icon:const Icon(Icons.restart_alt_rounded)),
+  ]));
+
   Widget _writing() => ListView(padding:const EdgeInsets.all(16),children:[
     _panel(Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
       Row(children:[Expanded(child:Text(_mode.label,style:Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight:FontWeight.w700))),Text(_mode.min>0?'Min. ${_mode.min} words':'Open writing',style:Theme.of(context).textTheme.labelSmall)]),
       const SizedBox(height:8),Text(_mode.prompt),
       const SizedBox(height:8),TextField(controller:_task,maxLines:2,readOnly:_busy,decoration:const InputDecoration(labelText:'Task prompt (editable)',border:OutlineInputBorder())),
     ])),
+    _examTimerPanel(),
     _panel(Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
       const Text('Writing workspace',style:TextStyle(fontWeight:FontWeight.w700)),const SizedBox(height:10),
       TextField(controller:_editor,minLines:14,maxLines:null,readOnly:_busy,keyboardType:TextInputType.multiline,decoration:const InputDecoration(hintText:'Start writing here…',alignLabelWithHint:true,border:OutlineInputBorder())),

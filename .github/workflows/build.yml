@@ -2,7 +2,7 @@ name: Build NIR Intelligence
 
 on:
   push:
-    branches: [main, feature/niron-parity-phase1, integrate/nirve-native-workspace]
+    branches: [main, feature/niron-parity-phase1, integrate/nirve-native-workspace, feature/nirve-original-parity]
   pull_request:
     branches: [main]
   workflow_dispatch:
@@ -28,6 +28,8 @@ jobs:
       - run: flutter pub get
       - run: flutter analyze --no-fatal-infos
       - run: flutter test
+      - name: Run NIRVE original-source parity checks
+        run: bash scripts/verify-nirve-original-parity.sh
 
   android:
     runs-on: ubuntu-latest
@@ -74,6 +76,8 @@ jobs:
           printf '{"build":"%s"}\n' "$BUILD_ID" > web/build-info.json
           sed -i "s/__BUILD_ID__/$BUILD_ID/" web/index.html
       - run: flutter build web --release --web-content-hash --base-href "/${{ github.event.repository.name }}/" --dart-define=NIRON_API_BASE_URL="${{ vars.NIRON_API_BASE_URL }}"
+      - name: Include isolated original NIRVE web app
+        run: mkdir -p build/web/nirve && cp -R web/nirve/. build/web/nirve/
       - uses: actions/upload-artifact@v4
         with:
           name: nir-academy-ai-web

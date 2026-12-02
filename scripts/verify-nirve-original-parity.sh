@@ -1,0 +1,17 @@
+#!/usr/bin/env bash
+set -euo pipefail
+HTML="web/nirve/index.html"
+test -s "$HTML"
+test "$(wc -c < "$HTML")" -gt 2000000
+for feature in "Weakness Memory" "Band Prediction" "BAND TREND" "TOEFL Academic Discussion" "IELTS GT Task 1" "Writing DNA" "Evolution Simulator" "Critical Thinking Coach" "My Writing Archive" "Read aloud" "Dictate" "id=\"examTimer\""; do
+  grep -Fq "$feature" "$HTML" || { echo "Missing original NIRVE feature: $feature" >&2; exit 1; }
+done
+grep -Fq "const GROQ_URL   = '/nirve-api/analyze';" "$HTML"
+grep -Fq "navigator.serviceWorker.register('/nirve/sw.js')" "$HTML"
+! grep -Fq "navigator.serviceWorker.register('/sw.js')" "$HTML"
+grep -Fq '"scope": "/nirve/"' web/nirve/manifest.json
+grep -Fq "nirve-intelligence-v2" web/nirve/sw.js
+! grep -Fq "keys.filter(k => k !== CACHE)" web/nirve/sw.js
+grep -Fq "cp -R web/nirve/. build/web/nirve/" scripts/vercel-build.sh
+grep -Fq "cp -R web/nirve/. build/web/nirve/" .github/workflows/build.yml
+echo "NIRVE original-source packaging and isolation checks passed."
