@@ -40,7 +40,7 @@ class _NirveScreenState extends State<NirveScreen> {
   String? _error;
   int _tab = 0;
   NirveService get _api => NirveService.instance;
-  int get _words => _editor.text.trim().isEmpty ? 0 : _editor.text.trim().split(RegExp(r'\\s+')).length;
+  int get _words => _editor.text.trim().isEmpty ? 0 : _editor.text.trim().split(RegExp(r'\s+')).length;
 
   @override
   void initState() { super.initState(); _restore(); _editor.addListener(_onEdit); }
@@ -76,7 +76,7 @@ class _NirveScreenState extends State<NirveScreen> {
       'Student word count: $_words (${c.min > 0 ? 'task minimum ${c.min}; penalise clearly under-length responses' : 'no minimum'}).',
       'Scoring scale: ${c.scale == 'band' ? 'IELTS band 0-9 in 0.5 steps' : '0-10 overall and per criterion'}.',
       'Criteria: TA = Task Achievement, TR = Task Response, CC = Coherence and Cohesion, LR = Lexical Resource, GA = Grammatical Range and Accuracy. Score every listed criterion.',
-      'Student response:\n---\n$essay\n---',
+      'Student response:\n---\n$essay\n---\n\nReturn ONLY valid JSON, no markdown, no extra text.',
       'Return ONLY valid JSON, no markdown.',
       '{"band":<$max>,"descriptor":"<descriptor>","writing_score":<0-10>,"thinking_score":<0-10>,"scores":{$dims},',
       '"cognitive":{"idea_quality":<0-10>,"structure":<0-10>,"reasoning":<0-10>,"coherence":<0-10>},',
