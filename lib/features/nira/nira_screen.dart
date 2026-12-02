@@ -743,6 +743,7 @@ RESPONSE STANDARDS:
       setState(() => _error = e.toString());
       return;
     }
+    final previousResult = _result;
     setState(() {
       _busy = true;
       _error = null;
@@ -767,7 +768,10 @@ RESPONSE STANDARDS:
       });
     } catch (e) {
       failure = e.toString();
-      if (mounted) setState(() => _error = failure);
+      if (mounted) setState(() {
+        _error = failure;
+        _result = previousResult;
+      });
     } finally {
       timer.stop();
       try {
@@ -2351,6 +2355,18 @@ RESPONSE STANDARDS:
               spacing: 8,
               runSpacing: 8,
               children: [
+                ChoiceChip(
+                  avatar: const Icon(Icons.apps_rounded, size: 17),
+                  label: const Text('All Tools'),
+                  selected: !_showOverview && !_showSavedWork && !_showHistory && !_showAnalytics && !_showProfile,
+                  onSelected: _savedBusy ? null : (_) => setState(() {
+                    _showOverview = false;
+                    _showSavedWork = false;
+                    _showHistory = false;
+                    _showAnalytics = false;
+                    _showProfile = false;
+                  }),
+                ),
                 ChoiceChip(
                   avatar: const Icon(Icons.dashboard_outlined, size: 17),
                   label: const Text('Overview'),
