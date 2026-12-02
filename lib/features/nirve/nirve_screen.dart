@@ -126,6 +126,7 @@ class _NirveScreenState extends State<NirveScreen> {
     try {
       final result = await _api.analyze(prompt: _prompt(essay), idempotencyKey: _uuid());
       try { await _api.saveSession(result: result.result, wordCount: _words, context: _mode.id, essay: essay); } catch (_) {}
+      try { await _api.saveLearningProfile(result.result); } catch (_) {}
       Map<String,dynamic>? evo;
       if (result.runId != null) { try { evo = await _api.evolution(context: _mode.label, brief: _task.text.trim().isEmpty ? _mode.prompt : _task.text.trim(), essay: essay, runId: result.runId!); } catch (_) {} }
       if (mounted) setState(() { _result = result; _evolution = evo; _proofread = null; _exercises = []; _answers.clear(); _exerciseIndex = 0; });
@@ -330,14 +331,56 @@ class _NirveScreenState extends State<NirveScreen> {
           Text('$_words words',style:const TextStyle(fontWeight:FontWeight.w700)),
         ])),
         Padding(padding:const EdgeInsets.symmetric(horizontal:12),child:Row(children:[
-          Expanded(child:SegmentedButton<int>(segments:const[ButtonSegment(value:0,label:Text('Write')),ButtonSegment(value:1,label:Text('Results')),ButtonSegment(value:2,label:Text('History'))],selected:{_tab},onSelectionChanged:(v)=>setState(()=>_tab=v.first))),
+          Expanded(child:SegmentedButton<int>(segments:const[ButtonSegment(value:0,label:Text('Write')),ButtonSegment(value:1,label:Text('Results')),ButtonSegment(value:2,label:Text('History')),ButtonSegment(value:3,label:Text('DNA'))],selected:{_tab},onSelectionChanged:(v)=>setState(()=>_tab=v.first))),
           const SizedBox(width:8),
           PopupMenuButton<_Mode>(tooltip:'Writing mode',onSelected:(m)=>setState((){_mode=m;_result=null;}),itemBuilder:(_)=>_modes.map((m)=>PopupMenuItem(value:m,child:Text(m.label))).toList(),child:Chip(avatar:const Icon(Icons.tune_rounded,size:16),label:Text(_mode.label))),
         ])),
-        Expanded(child:_tab==0?_writing():_tab==1?SingleChildScrollView(padding:const EdgeInsets.all(16),child:_results()):_history()),
+        Expanded(child:_tab==0?_writing():_tab==1?SingleChildScrollView(padding:const EdgeInsets.all(16),child:_results()):_tab==2?_history():_dna()),
       ]),
     );
   }
+
+  Widget _dna() => FutureBuilder<Map<String,dynamic>>(
+    future:_api.loadLearningProfile(),
+    builder:(context,snapshot) {
+      if(snapshot.connectionState==ConnectionState.waiting)return const Center(child:CircularProgressIndicator());
+      final data=snapshot.data??const <String,dynamic>{};
+      final dna=data['dna'] is Map?Map<String,dynamic>.from(data['dna'] as Map):<String,dynamic>{};
+      final weaknesses=data['weaknesses'] is List?data['weaknesses'] as List:const [];
+      const labels={'analytical':'Analytical','academic':'Academic','persuasive':'Persuasive','structural':'Structural','evidence':'Evidence','vocabulary':'Vocabulary'};
+      final values=labels.keys.where(dna.containsKey).map((k)=>(labels[k]!,((dna[k] as num?)?.toDouble()??0).clamp(0,100))).toList();
+      final sorted=[...values]..sort((a,b)=>b.$2.compareTo(a.$2));
+      return ListView(padding:const EdgeInsets.all(16),children:[
+        _panel(Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+          const Text('Writing DNA',style:TextStyle(fontWeight:FontWeight.w800,fontSize:18)),
+          const Text('Your evolving writing profile · six intelligence dimensions'),
+          if(values.isEmpty)const Padding(padding:EdgeInsets.only(top:12),child:Text('Complete your first analysis to build your Writing DNA.')),
+          for(final item in values)...[
+            const SizedBox(height:12),
+            Row(children:[Expanded(child:Text(item.$1)),Text(item.$2.round().toString()+'/100',style:const TextStyle(fontWeight:FontWeight.w700))]),
+            const SizedBox(height:5),LinearProgressIndicator(value:item.$2/100,minHeight:7),
+          ],
+          if(sorted.isNotEmpty)...[
+            const SizedBox(height:14),
+            Text('Current strength: '+sorted.first.$1+' · '+sorted.first.$2.round().toString()),
+            Text('Growth focus: '+sorted.last.$1+' · '+sorted.last.$2.round().toString()),
+          ],
+        ])),
+        _panel(Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+          const Text('Learning Memory · Recurring weaknesses',style:TextStyle(fontWeight:FontWeight.w700)),
+          if(weaknesses.isEmpty)const Padding(padding:EdgeInsets.only(top:8),child:Text('No recurring weaknesses recorded yet.')),
+          for(final w in weaknesses)if(w is Map)ListTile(
+            dense:true,leading:const Icon(Icons.track_changes_outlined),
+            title:Text(w['label']?.toString()??''),
+            trailing:Text('×'+(w['count']??1).toString()),
+            subtitle:w['last_seen']==null?null:Text('Last seen '+w['last_seen'].toString()),
+          ),
+        ])),
+        if(!_api.isSignedIn)TextButton(onPressed:_auth,child:const Text('Sign in to sync Writing DNA and learning memory')),
+      ]);
+    },
+  );
+
   Widget _history() => FutureBuilder<List<Map<String,dynamic>>>(
     future: _api.loadHistory(),
     builder: (context, snapshot) {
