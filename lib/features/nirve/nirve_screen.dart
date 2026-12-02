@@ -143,9 +143,14 @@ class _NirveScreenState extends State<NirveScreen> {
             setState(() => _voiceMessage = 'Listening: $recognised');
           }
         },
-        localeId: _speechLocale,
-        listenFor: const Duration(minutes: 1),
-        pauseFor: const Duration(seconds: 5),
+        listenOptions: stt.SpeechListenOptions(
+          localeId: _speechLocale,
+          listenFor: const Duration(minutes: 1),
+          pauseFor: const Duration(seconds: 5),
+          listenMode: stt.ListenMode.dictation,
+          partialResults: true,
+          autoPunctuation: true,
+        ),
       );
       if (mounted) setState(() {
         _isDictating = _speech.isListening;
