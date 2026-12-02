@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../../services/nira_service.dart';
+import '../../services/nira_export_service.dart';
 import '../shell/shell_scaffold.dart';
 
 enum _NiraTool {
@@ -527,6 +528,25 @@ Respond as an experienced TESOL educator. Prioritise practical classroom applica
       if (mounted) setState(() => _error = e.toString());
     } finally {
       if (mounted) setState(() => _savedBusy = false);
+    }
+  }
+
+  Future<void> _exportCurrentOutput({required bool asWord}) async {
+    if (_result.trim().isEmpty) return;
+    final topic = _topic.text.trim();
+    final title = topic.isEmpty ? _tool.label : topic;
+    try {
+      if (asWord) {
+        await NiraExportService.exportWord(title: title, content: _result);
+      } else {
+        await NiraExportService.exportPdf(title: title, content: _result);
+      }
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Export failed: $e')),
+        );
+      }
     }
   }
 
@@ -1540,6 +1560,20 @@ RESPONSE STANDARDS:
                       tooltip: 'Save to original NIRA Workspace',
                       onPressed: _savedBusy ? null : _saveCurrentOutput,
                       icon: const Icon(Icons.bookmark_add_outlined),
+                    ),
+                  if (_result.isNotEmpty)
+                    PopupMenuButton<String>(
+                      tooltip: 'Export output',
+                      icon: const Icon(Icons.file_download_outlined),
+                      onSelected: (format) => _exportCurrentOutput(asWord: format == 'word'),
+                      itemBuilder: (context) => const [
+                        PopupMenuItem(value: 'word', child: Row(
+                          children: [Icon(Icons.description_outlined), SizedBox(width: 10), Text('Download Word (.docx)')],
+                        )),
+                        PopupMenuItem(value: 'pdf', child: Row(
+                          children: [Icon(Icons.picture_as_pdf_outlined), SizedBox(width: 10), Text('Export / Save PDF')],
+                        )),
+                      ],
                     ),
                   if (_result.isNotEmpty)
                     IconButton(
