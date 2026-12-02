@@ -2,5 +2,11 @@
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "installCommand": "rm -rf /tmp/flutter && git clone --depth 1 --branch stable https://github.com/flutter/flutter.git /tmp/flutter && /tmp/flutter/bin/flutter precache --web",
   "buildCommand": "export PATH=/tmp/flutter/bin:$PATH && bash scripts/vercel-build.sh",
-  "outputDirectory": "build/web"
+  "outputDirectory": "build/web",
+  "rewrites": [
+    {
+      "source": "/nirve-api/:path*",
+      "destination": "https://nirve-nir-academy-ai.vercel.app/api/:path*"
+    }
+  ]
 }
