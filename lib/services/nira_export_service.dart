@@ -21,15 +21,44 @@ class NiraExportService {
       pw.Text('NIR Academy · NIR Intelligence', style: const pw.TextStyle(fontSize: 9, color: PdfColors.grey700)),
       pw.Divider(),
     ];
-    for (final source in raw.split('\n')) {
-      final line = source.trim();
+    final pdfLines = raw.split('\\n');
+    for (var index = 0; index < pdfLines.length; index++) {
+      final line = pdfLines[index].trim();
+      if (line.startsWith('|')) {
+        final tableLines = <String>[line];
+        while (index + 1 < pdfLines.length && pdfLines[index + 1].trim().startsWith('|')) {
+          tableLines.add(pdfLines[++index].trim());
+        }
+        final rows = _tableRows(tableLines);
+        if (rows.isNotEmpty) {
+          widgets.add(pw.Table(
+            border: pw.TableBorder.all(color: PdfColors.grey400, width: 0.5),
+            children: [
+              for (var rowIndex = 0; rowIndex < rows.length; rowIndex++)
+                pw.TableRow(children: [
+                  for (final cell in rows[rowIndex])
+                    pw.Container(
+                      padding: const pw.EdgeInsets.all(5),
+                      color: rowIndex == 0 ? PdfColors.grey200 : null,
+                      child: pw.Text(cell, style: pw.TextStyle(
+                        fontSize: 8,
+                        fontWeight: rowIndex == 0 ? pw.FontWeight.bold : pw.FontWeight.normal,
+                      )),
+                    ),
+                ]),
+            ],
+          ));
+          widgets.add(pw.SizedBox(height: 6));
+        }
+        continue;
+      }
       if (line.isEmpty) {
         widgets.add(pw.SizedBox(height: 5));
       } else if (line.startsWith('#')) {
         final level = line.startsWith('###') ? 13.0 : line.startsWith('##') ? 15.0 : 17.0;
         widgets.add(pw.Padding(
           padding: const pw.EdgeInsets.only(top: 9, bottom: 4),
-          child: pw.Text(line.replaceFirst(RegExp(r'^#+\s*'), ''),
+          child: pw.Text(line.replaceFirst(RegExp(r'^#+\\s*'), ''),
               style: pw.TextStyle(fontSize: level, fontWeight: pw.FontWeight.bold)),
         ));
       } else if (line.startsWith('- ') || line.startsWith('* ')) {
@@ -37,14 +66,11 @@ class NiraExportService {
           padding: const pw.EdgeInsets.only(left: 12, bottom: 3),
           child: pw.Text('• ${line.substring(2)}', style: const pw.TextStyle(fontSize: 10)),
         ));
-      } else if (RegExp(r'^\d+\. ').hasMatch(line)) {
+      } else if (RegExp(r'^\\d+\\. ').hasMatch(line)) {
         widgets.add(pw.Padding(
           padding: const pw.EdgeInsets.only(left: 12, bottom: 3),
           child: pw.Text(line, style: const pw.TextStyle(fontSize: 10)),
         ));
-      } else if (line.startsWith('|')) {
-        widgets.add(pw.Text(line.replaceAll('|', '  │  '),
-            style: const pw.TextStyle(fontSize: 8)));
       } else if (line == '---' || line == '***') {
         widgets.add(pw.Divider());
       } else {
@@ -76,9 +102,19 @@ class NiraExportService {
     final body = StringBuffer()
       ..write(_paragraph(title, 'Title'))
       ..write(_paragraph('NIR Academy · NIR Intelligence', 'Subtitle'));
-    for (final source in raw.split('\n')) {
-      final line = source.trimRight();
+    final wordLines = raw.split('\\n');
+    for (var index = 0; index < wordLines.length; index++) {
+      final line = wordLines[index].trimRight();
       final t = line.trim();
+      if (t.startsWith('|')) {
+        final tableLines = <String>[t];
+        while (index + 1 < wordLines.length && wordLines[index + 1].trim().startsWith('|')) {
+          tableLines.add(wordLines[++index].trim());
+        }
+        final rows = _tableRows(tableLines);
+        if (rows.isNotEmpty) body.write(_wordTable(rows));
+        continue;
+      }
       if (t.isEmpty) {
         body.write(_paragraph(''));
       } else if (t.startsWith('#### ')) {
@@ -91,8 +127,6 @@ class NiraExportService {
         body.write(_paragraph(t.substring(2), 'Heading1'));
       } else if (t.startsWith('- ') || t.startsWith('* ')) {
         body.write(_paragraph('• ${t.substring(2)}'));
-      } else if (t.startsWith('|')) {
-        body.write(_paragraph(t.replaceAll('|', '  │  ')));
       } else if (t == '---' || t == '***') {
         body.write(_paragraph('────────────────────────────────────'));
       } else {
@@ -125,6 +159,96 @@ ${body.toString()}
     final bytes = Uint8List.fromList(ZipEncoder().encode(archive) ?? <int>[]);
     _download(bytes, '${_base(title)}.docx',
         'application/vnd.openxmlformats-officedocument.wordprocessingml.document');
+  }
+
+  static List<List<String>> _tableRows(List<String> lines) {
+    return lines
+        .where((line) => !RegExp(r'^\\|[\\s\\-:|]+\\|
+    final data = utf8.encode(value);
+    return ArchiveFile(name, data.length, data);
+  }
+
+  static String _paragraph(String value, [String? style]) {
+    final p = style == null ? '' : '<w:pPr><w:pStyle w:val="$style"/></w:pPr>';
+    return '<w:p>$p<w:r><w:t xml:space="preserve">${_xml(value)}</w:t></w:r></w:p>';
+  }
+
+  static String _xml(String value) => value.replaceAll('&', '&amp;')
+      .replaceAll('<', '&lt;').replaceAll('>', '&gt;')
+      .replaceAll('"', '&quot;').replaceAll("'", '&apos;');
+
+  static String _base(String title) {
+    final safe = title.toLowerCase().replaceAll(RegExp(r'[^a-z0-9]+'), '_')
+        .replaceAll(RegExp(r'^_+|_+$'), '');
+    return '${safe.isEmpty ? 'nira_output' : safe}_${DateTime.now().toIso8601String().substring(0, 10)}';
+  }
+
+  static void _download(Uint8List bytes, String filename, String mime) {
+    final blob = html.Blob([bytes], mime);
+    final url = html.Url.createObjectUrlFromBlob(blob);
+    final anchor = html.AnchorElement(href: url)..download = filename..style.display = 'none';
+    html.document.body?.children.add(anchor);
+    anchor.click();
+    anchor.remove();
+    Future<void>.delayed(const Duration(seconds: 1), () => html.Url.revokeObjectUrl(url));
+  }
+}
+).hasMatch(line))
+        .map((line) => line.replaceFirst(RegExp(r'^\\|'), '')
+            .replaceFirst(RegExp(r'\\|
+    final data = utf8.encode(value);
+    return ArchiveFile(name, data.length, data);
+  }
+
+  static String _paragraph(String value, [String? style]) {
+    final p = style == null ? '' : '<w:pPr><w:pStyle w:val="$style"/></w:pPr>';
+    return '<w:p>$p<w:r><w:t xml:space="preserve">${_xml(value)}</w:t></w:r></w:p>';
+  }
+
+  static String _xml(String value) => value.replaceAll('&', '&amp;')
+      .replaceAll('<', '&lt;').replaceAll('>', '&gt;')
+      .replaceAll('"', '&quot;').replaceAll("'", '&apos;');
+
+  static String _base(String title) {
+    final safe = title.toLowerCase().replaceAll(RegExp(r'[^a-z0-9]+'), '_')
+        .replaceAll(RegExp(r'^_+|_+$'), '');
+    return '${safe.isEmpty ? 'nira_output' : safe}_${DateTime.now().toIso8601String().substring(0, 10)}';
+  }
+
+  static void _download(Uint8List bytes, String filename, String mime) {
+    final blob = html.Blob([bytes], mime);
+    final url = html.Url.createObjectUrlFromBlob(blob);
+    final anchor = html.AnchorElement(href: url)..download = filename..style.display = 'none';
+    html.document.body?.children.add(anchor);
+    anchor.click();
+    anchor.remove();
+    Future<void>.delayed(const Duration(seconds: 1), () => html.Url.revokeObjectUrl(url));
+  }
+}
+), '')
+            .split('|').map((cell) => cell.trim()).toList())
+        .where((row) => row.isNotEmpty)
+        .toList();
+  }
+
+  static String _wordTable(List<List<String>> rows) {
+    final cells = StringBuffer();
+    for (var rowIndex = 0; rowIndex < rows.length; rowIndex++) {
+      cells.write('<w:tr>');
+      for (final value in rows[rowIndex]) {
+        final bold = rowIndex == 0 ? '<w:rPr><w:b/></w:rPr>' : '';
+        cells.write('<w:tc><w:tcPr><w:tcW w:w="0" w:type="auto"/></w:tcPr>'
+            '<w:p><w:r>$bold<w:t xml:space="preserve">${_xml(value)}</w:t></w:r></w:p></w:tc>');
+      }
+      cells.write('</w:tr>');
+    }
+    return '<w:tbl><w:tblPr><w:tblW w:w="5000" w:type="pct"/>'
+        '<w:tblBorders><w:top w:val="single" w:sz="4" w:color="AAAAAA"/>'
+        '<w:left w:val="single" w:sz="4" w:color="AAAAAA"/>'
+        '<w:bottom w:val="single" w:sz="4" w:color="AAAAAA"/>'
+        '<w:right w:val="single" w:sz="4" w:color="AAAAAA"/>'
+        '<w:insideH w:val="single" w:sz="4" w:color="AAAAAA"/>'
+        '<w:insideV w:val="single" w:sz="4" w:color="AAAAAA"/></w:tblPr>$cells</w:tbl>';
   }
 
   static ArchiveFile _zip(String name, String value) {
