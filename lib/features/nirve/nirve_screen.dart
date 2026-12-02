@@ -1,6 +1,7 @@
 import 'dart:math';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:url_launcher/url_launcher.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:pdf/pdf.dart' show PdfPageFormat;
 import 'package:pdf/widgets.dart' as pw;
@@ -51,6 +52,16 @@ class _NirveScreenState extends State<NirveScreen> {
   final Set<String> _compareIds = <String>{};
   String? _analyzedEssay, _analyzedModeLabel, _analyzedTask;
   int? _analyzedWordCount;
+  Future<void> _openOriginalStudio() async {
+    final uri = Uri.base.resolve('/nirve/');
+    final opened = await launchUrl(uri, webOnlyWindowName: '_self');
+    if (!opened && mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Could not open the original NIRVE Studio.')),
+      );
+    }
+  }
+
   NirveService get _api => NirveService.instance;
   int get _words => _editor.text.trim().isEmpty ? 0 : _editor.text.trim().split(RegExp(r'\s+')).length;
 
@@ -488,6 +499,7 @@ class _NirveScreenState extends State<NirveScreen> {
     return ShellScaffold(
       title: 'NIRVE · Writing Intelligence',
       actions: [
+        IconButton(tooltip:'Open original NIRVE Studio',onPressed:_openOriginalStudio,icon:const Icon(Icons.open_in_new_rounded)),
         if (_api.isSignedIn) IconButton(tooltip:'Sign out of NIRVE',onPressed:() async {await _api.signOut();if(mounted)setState((){});},icon:const Icon(Icons.logout_rounded))
         else TextButton(onPressed:_auth,child:const Text('Sign in')),
         const SizedBox(width:8),
