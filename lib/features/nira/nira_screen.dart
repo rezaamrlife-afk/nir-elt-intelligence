@@ -1721,12 +1721,13 @@ RESPONSE STANDARDS:
             const SizedBox(height: 14),
             LayoutBuilder(
               builder: (context, navConstraints) {
-                final columns = navConstraints.maxWidth >= 900
-                    ? 3
+                final columns = navConstraints.maxWidth >= 760 ? 3 : 2;
+                final buttonHeight = navConstraints.maxWidth < 520 ? 64.0 : 56.0;
+                final buttonAspectRatio = navConstraints.maxWidth >= 760
+                    ? 4.2
                     : navConstraints.maxWidth >= 520
-                        ? 3
-                        : 2;
-                final buttonHeight = navConstraints.maxWidth < 520 ? 64.0 : 54.0;
+                        ? 3.4
+                        : 2.3;
                 final destinations = <Widget>[
                   OutlinedButton.icon(
                     style: OutlinedButton.styleFrom(
@@ -1819,7 +1820,7 @@ RESPONSE STANDARDS:
                   crossAxisCount: columns,
                   crossAxisSpacing: 10,
                   mainAxisSpacing: 10,
-                  childAspectRatio: navConstraints.maxWidth < 520 ? 2.25 : 3.2,
+                  childAspectRatio: buttonAspectRatio,
                   shrinkWrap: true,
                   physics: const NeverScrollableScrollPhysics(),
                   children: destinations,
