@@ -130,9 +130,7 @@ class _NirveScreenState extends State<NirveScreen> {
       await _api.saveEssayArchive(essay: essay, context: _mode.id, wordCount: _words, analysis: result);
       try { await _api.saveSession(result: result.result, wordCount: _words, context: _mode.id, essay: essay); } catch (_) {}
       try { await _api.saveLearningProfile(result.result); } catch (_) {}
-      Map<String,dynamic>? evo;
-      if (result.runId != null) { try { evo = await _api.evolution(context: _mode.label, brief: _task.text.trim().isEmpty ? _mode.prompt : _task.text.trim(), essay: essay, runId: result.runId!); } catch (_) {} }
-      if (mounted) setState(() { _result = result; _evolution = evo; _proofread = null; _exercises = []; _answers.clear(); _exerciseIndex = 0; });
+      if (mounted) setState(() { _result = result; _evolution = null; _proofread = null; _exercises = []; _answers.clear(); _exerciseIndex = 0; });
     } on NirveException catch (e) {
       if (mounted) setState(() => _error = e.message);
     } catch (_) {
@@ -212,9 +210,31 @@ class _NirveScreenState extends State<NirveScreen> {
     finally { if(mounted)setState(()=>_followBusy=false); }
   }
 
+  Future<void> _runEvolution() async {
+    if (_result == null || _result!.runId == null || _followBusy) return;
+    setState(() { _followBusy = true; _error = null; });
+    try {
+      final value = await _api.evolution(
+        context: _mode.label,
+        brief: _task.text.trim().isEmpty ? _mode.prompt : _task.text.trim(),
+        essay: _editor.text.trim(),
+        runId: _result!.runId!,
+      );
+      if (mounted) setState(() => _evolution = value);
+    } catch (e) {
+      if (mounted) setState(() => _error = e.toString());
+    } finally {
+      if (mounted) setState(() => _followBusy = false);
+    }
+  }
+
   Widget _evolutionPanel() {
     final e=_evolution;
-    if(e==null)return const SizedBox.shrink();
+    if(e==null)return _panel(Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+      const Text('Evolution Simulator',style:TextStyle(fontWeight:FontWeight.w700)),
+      const Text('Compare your weakest paragraph across three progressive quality levels.'),
+      OutlinedButton.icon(onPressed:_followBusy?null:_runEvolution,icon:const Icon(Icons.trending_up),label:Text(_followBusy?'Generating…':'Generate evolution')),
+    ]));
     return _panel(Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
       const Text('Evolution Simulator',style:TextStyle(fontWeight:FontWeight.w700)),
       if(e['weakness_reason']!=null) Padding(padding:const EdgeInsets.only(top:8),child:Text(e['weakness_reason'].toString())),
