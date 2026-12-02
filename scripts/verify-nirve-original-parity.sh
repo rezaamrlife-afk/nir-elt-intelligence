@@ -3,7 +3,7 @@ set -euo pipefail
 HTML="web/nirve/index.html"
 test -s "$HTML"
 test "$(wc -c < "$HTML")" -gt 2000000
-for feature in "Weakness Memory" "Band Prediction" "Band Trend" "TOEFL Academic Discussion" "IELTS General Task 1" "Writing DNA" "Evolution Simulator" "Critical Thinking Coach" "My Writing Archive" "Read aloud" "Dictate" "Exam Timer"; do
+for feature in "Weakness Memory" "Band Prediction" "BAND TREND" "TOEFL Academic Discussion" "IELTS GT Task 1" "Writing DNA" "Evolution Simulator" "Critical Thinking Coach" "My Writing Archive" "Read aloud" "Dictate" "id=\"examTimer\""; do
   grep -Fq "$feature" "$HTML" || { echo "Missing original NIRVE feature: $feature" >&2; exit 1; }
 done
 grep -Fq "const GROQ_URL   = '/nirve-api/analyze';" "$HTML"
