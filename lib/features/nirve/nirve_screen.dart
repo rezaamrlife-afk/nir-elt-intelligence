@@ -6,8 +6,11 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:pdf/pdf.dart' show PdfPageFormat;
 import 'package:pdf/widgets.dart' as pw;
 import 'package:printing/printing.dart';
+import 'package:flutter_tts/flutter_tts.dart';
+import 'package:speech_to_text/speech_to_text.dart' as stt;
 import '../shell/shell_scaffold.dart';
 import 'nirve_service.dart';
+import 'nirve_progress.dart';
 
 class NirveScreen extends StatefulWidget {
   const NirveScreen({super.key});
@@ -46,6 +49,14 @@ class _NirveScreenState extends State<NirveScreen> {
   final List<Map<String,dynamic>> _answers = [];
   int _exerciseIndex = 0;
   final _answer = TextEditingController();
+  final stt.SpeechToText _speech = stt.SpeechToText();
+  final FlutterTts _tts = FlutterTts();
+  bool _speechReady = false, _isDictating = false, _isReading = false;
+  String _speechLocale = 'en-US';
+  String _dictationBase = '', _lastCommittedSpeech = '', _voiceMessage = '';
+  double _editorFontSize = 15;
+  bool _hasPreviousReport = false;
+  List<String> _previousWeaknesses = [];
   bool _busy = false, _authBusy = false, _followBusy = false;
   Timer? _examTicker;
   Duration _examRemaining = const Duration(minutes: 40);
@@ -59,7 +70,7 @@ class _NirveScreenState extends State<NirveScreen> {
   int get _words => _editor.text.trim().isEmpty ? 0 : _editor.text.trim().split(RegExp(r'\s+')).length;
 
   @override
-  void initState() { super.initState(); _restore(); _editor.addListener(_onEdit); }
+  void initState() { super.initState(); _restore(); _editor.addListener(_onEdit); unawaited(_initializeVoiceTools()); }
   Future<void> _restore() async {
     try { await _api.restore(); } catch (_) {}
     final p = await SharedPreferences.getInstance();
@@ -67,12 +78,231 @@ class _NirveScreenState extends State<NirveScreen> {
     _editor.text = p.getString(_draftKey) ?? '';
     setState(() {});
   }
+  Future<void> _initializeVoiceTools() async {
+    try {
+      _speechReady = await _speech.initialize(
+        onStatus: (status) {
+          if (!mounted) return;
+          setState(() {
+            _isDictating = status == 'listening';
+            if (!_isDictating && _voiceMessage.startsWith('Listening')) {
+              _voiceMessage = 'Dictation paused. Tap Dictate to continue.';
+            }
+          });
+        },
+        onError: (_) {
+          if (mounted) setState(() {
+            _isDictating = false;
+            _voiceMessage = 'Speech recognition stopped. Check microphone permission and try again.';
+          });
+        },
+      );
+      await _tts.awaitSpeakCompletion(true);
+      await _tts.setLanguage(_speechLocale);
+      await _tts.setSpeechRate(0.48);
+    } catch (_) {
+      _speechReady = false;
+    }
+    if (mounted) setState(() {});
+  }
+
+  Future<void> _toggleDictation() async {
+    if (_isDictating || _speech.isListening) {
+      await _speech.stop();
+      return;
+    }
+    if (!_speechReady) {
+      await _initializeVoiceTools();
+      if (!_speechReady) {
+        if (mounted) setState(() => _voiceMessage = 'Dictation is not supported or microphone access is unavailable on this device/browser.');
+        return;
+      }
+    }
+    await _tts.stop();
+    _dictationBase = _editor.text.trimRight();
+    _lastCommittedSpeech = '';
+    try {
+      await _speech.listen(
+        onResult: (result) {
+          final recognised = result.recognizedWords.trim();
+          if (result.finalResult && recognised.isNotEmpty) {
+            final delta = recognised.startsWith(_lastCommittedSpeech)
+                ? recognised.substring(_lastCommittedSpeech.length).trim()
+                : recognised;
+            if (delta.isNotEmpty) {
+              final combined = _dictationBase.isEmpty ? delta : '$_dictationBase $delta';
+              _editor.value = TextEditingValue(
+                text: combined,
+                selection: TextSelection.collapsed(offset: combined.length),
+              );
+              _dictationBase = combined;
+            }
+            _lastCommittedSpeech = recognised;
+            if (mounted) setState(() => _voiceMessage = 'Dictation added to your draft.');
+          } else if (recognised.isNotEmpty && mounted) {
+            setState(() => _voiceMessage = 'Listening: $recognised');
+          }
+        },
+        localeId: _speechLocale,
+        listenFor: const Duration(minutes: 1),
+        pauseFor: const Duration(seconds: 5),
+      );
+      if (mounted) setState(() {
+        _isDictating = _speech.isListening;
+        _voiceMessage = _isDictating ? 'Listening…' : 'Microphone is ready.';
+      });
+    } catch (_) {
+      if (mounted) setState(() {
+        _isDictating = false;
+        _voiceMessage = 'Unable to start dictation. Check microphone permission.';
+      });
+    }
+  }
+
+  List<String> _speechChunks(String text) {
+    final chunks = <String>[];
+    var current = '';
+    for (final sentence in text.split(RegExp(r'(?<=[.!?])\s+'))) {
+      var part = sentence.trim();
+      while (part.length > 200) {
+        final cut = part.lastIndexOf(' ', 200);
+        final splitAt = cut > 0 ? cut : 200;
+        final head = part.substring(0, splitAt).trim();
+        if (head.isNotEmpty) chunks.add(head);
+        part = part.substring(splitAt).trim();
+      }
+      if (part.isEmpty) continue;
+      if (current.isNotEmpty && current.length + part.length + 1 > 200) {
+        chunks.add(current);
+        current = part;
+      } else {
+        current = current.isEmpty ? part : '$current $part';
+      }
+    }
+    if (current.isNotEmpty) chunks.add(current);
+    return chunks;
+  }
+
+  Future<void> _readAloud() async {
+    final text = _editor.text.trim();
+    if (text.isEmpty) {
+      if (mounted) setState(() => _voiceMessage = 'Write something first.');
+      return;
+    }
+    await _speech.stop();
+    await _tts.stop();
+    if (mounted) setState(() { _isDictating = false; _isReading = true; _voiceMessage = 'Reading your writing…'; });
+    try {
+      await _tts.setLanguage(_speechLocale);
+      await _tts.setSpeechRate(0.48);
+      for (final chunk in _speechChunks(text)) {
+        if (!mounted) break;
+        await _tts.speak(chunk);
+      }
+    } catch (_) {
+      if (mounted) setState(() => _voiceMessage = 'Read aloud is not supported by this device/browser.');
+    } finally {
+      if (mounted) setState(() { _isReading = false; if (_voiceMessage == 'Reading your writing…') _voiceMessage = 'Reading complete.'; });
+    }
+  }
+
+  Future<void> _stopVoiceTools() async {
+    try { await _speech.stop(); } catch (_) {}
+    try { await _tts.stop(); } catch (_) {}
+    if (mounted) setState(() { _isDictating = false; _isReading = false; });
+  }
+
+  Widget _writingStat(String label, String value) => Column(
+    crossAxisAlignment: CrossAxisAlignment.start,
+    mainAxisSize: MainAxisSize.min,
+    children: [
+      Text(value, style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w800)),
+      Text(label, style: Theme.of(context).textTheme.labelSmall),
+    ],
+  );
+
+  Widget _voiceToolsPanel() {
+    final text = _editor.text.trim();
+    final sentences = text.isEmpty ? 0 : text.split(RegExp(r'[.!?]+')).where((s) => s.trim().isNotEmpty).length;
+    final paragraphs = text.isEmpty ? 0 : text.split(RegExp(r'\n\s*\n')).where((s) => s.trim().isNotEmpty).length;
+    final average = sentences == 0 ? 0 : (_words / sentences).round();
+    final readingMinutes = _words == 0 ? 0 : (_words / 200).ceil();
+    return _panel(Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        const Text('Smart Writing Tools', style: TextStyle(fontWeight: FontWeight.w800)),
+        const SizedBox(height: 12),
+        Wrap(spacing: 18, runSpacing: 12, children: [
+          _writingStat('WORDS', '$_words'),
+          _writingStat('SENTENCES', '$sentences'),
+          _writingStat('PARAGRAPHS', '$paragraphs'),
+          _writingStat('WORDS / SENTENCE', '$average'),
+          _writingStat('READING TIME', '$readingMinutes min'),
+        ]),
+        const Divider(height: 24),
+        Wrap(spacing: 8, runSpacing: 8, children: [
+          OutlinedButton.icon(
+            onPressed: _busy || _isReading ? null : _toggleDictation,
+            icon: Icon(_isDictating ? Icons.mic_off_rounded : Icons.mic_rounded),
+            label: Text(_isDictating ? 'Stop Dictation' : 'Dictate'),
+          ),
+          OutlinedButton.icon(
+            onPressed: _busy || _isDictating || _isReading ? null : _readAloud,
+            icon: const Icon(Icons.volume_up_rounded),
+            label: const Text('Read aloud'),
+          ),
+          OutlinedButton.icon(
+            onPressed: _isDictating || _isReading ? _stopVoiceTools : null,
+            icon: const Icon(Icons.stop_rounded),
+            label: const Text('Stop'),
+          ),
+          PopupMenuButton<String>(
+            onSelected: (value) async {
+              setState(() => _speechLocale = value);
+              try { await _tts.setLanguage(value); } catch (_) {}
+            },
+            itemBuilder: (_) => const [
+              PopupMenuItem(value: 'en-US', child: Text('English (US)')),
+              PopupMenuItem(value: 'en-GB', child: Text('English (UK)')),
+            ],
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 9),
+              child: Row(mainAxisSize: MainAxisSize.min, children: [
+                const Icon(Icons.language_rounded, size: 18),
+                const SizedBox(width: 6),
+                Text(_speechLocale == 'en-GB' ? 'English (UK)' : 'English (US)'),
+                const Icon(Icons.arrow_drop_down),
+              ]),
+            ),
+          ),
+          IconButton(
+            tooltip: 'Decrease editor font size',
+            onPressed: _editorFontSize <= 12 ? null : () => setState(() => _editorFontSize -= 1),
+            icon: const Icon(Icons.text_decrease_rounded),
+          ),
+          IconButton(
+            tooltip: 'Increase editor font size',
+            onPressed: _editorFontSize >= 22 ? null : () => setState(() => _editorFontSize += 1),
+            icon: const Icon(Icons.text_increase_rounded),
+          ),
+        ]),
+        if (_voiceMessage.isNotEmpty) ...[
+          const SizedBox(height: 8),
+          Text(_voiceMessage, style: Theme.of(context).textTheme.bodySmall),
+        ],
+        const SizedBox(height: 4),
+        Text('Voice input uses your device/browser speech recognition. Browser support and microphone permissions may vary.',
+          style: Theme.of(context).textTheme.labelSmall),
+      ],
+    ));
+  }
+
   void _onEdit() {
     if (mounted) setState(() {});
     SharedPreferences.getInstance().then((p) => p.setString(_draftKey, _editor.text));
   }
   @override
-  void dispose() { _examTicker?.cancel(); _editor.removeListener(_onEdit); _editor.dispose(); _task.dispose(); _answer.dispose(); super.dispose(); }
+  void dispose() { _examTicker?.cancel(); _speech.stop(); _tts.stop(); _editor.removeListener(_onEdit); _editor.dispose(); _task.dispose(); _answer.dispose(); super.dispose(); }
 
   Duration _examDurationForMode(_Mode mode) => switch (mode.id) {
     'ielts_t2' => const Duration(minutes: 40),
@@ -173,6 +403,7 @@ class _NirveScreenState extends State<NirveScreen> {
   }
 
   Future<void> _analyze() async {
+    await _stopVoiceTools();
     final essay = _editor.text.trim();
     final wordCount = _words;
     final analysisMode = _mode;
@@ -183,6 +414,10 @@ class _NirveScreenState extends State<NirveScreen> {
     setState(() { _busy = true; _error = null; _result = null; _analyzedEssay = null; _analyzedWordCount = null; _analyzedModeLabel = null; _analyzedTask = null; _tab = 1; });
     try {
       final result = await _api.analyze(prompt: prompt, idempotencyKey: _uuid());
+      final previousArchive = await _api.loadEssayArchive();
+      final previousWeaknesses = previousArchive.isNotEmpty && previousArchive.first['result'] is Map
+          ? _weaknessesFromResult(Map<String, dynamic>.from(previousArchive.first['result'] as Map))
+          : <String>[];
       // Preserve the complete essay and report locally before attempting cloud sync.
       await _api.saveEssayArchive(essay: essay, context: analysisMode.id, wordCount: wordCount, analysis: result);
       try {
@@ -200,7 +435,7 @@ class _NirveScreenState extends State<NirveScreen> {
       } catch (_) {
         if (mounted && _error == null) setState(() => _error = 'Analysis completed, but Writing DNA could not be synced. Your local report is safe.');
       }
-      if (mounted) setState(() { _result = result; _analyzedEssay = essay; _analyzedWordCount = wordCount; _analyzedModeLabel = analysisMode.label; _analyzedTask = analysisTask; _evolution = null; _proofread = null; _exercises = []; _answers.clear(); _exerciseIndex = 0; });
+      if (mounted) setState(() { _result = result; _analyzedEssay = essay; _analyzedWordCount = wordCount; _analyzedModeLabel = analysisMode.label; _analyzedTask = analysisTask; _previousWeaknesses = previousWeaknesses; _hasPreviousReport = previousArchive.isNotEmpty; _evolution = null; _proofread = null; _exercises = []; _answers.clear(); _exerciseIndex = 0; });
     } on NirveException catch (e) {
       if (mounted) setState(() => _error = e.message);
     } catch (_) {
