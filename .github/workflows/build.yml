@@ -47,6 +47,7 @@ jobs:
         run: |
           flutter create --org academy.nir --project-name nir_academy_ai --platforms android,web .
           rm -f test/widget_test.dart
+          bash scripts/prepare-android-speech.sh
           # Use the official Gradle distribution host; GitHub release asset downloads
           # are blocked with HTTP 403 on some hosted runners.
           sed -i 's#https\\://github.com/gradle/gradle-distributions/releases/download/v#https\\://services.gradle.org/distributions/gradle-#' android/gradle/wrapper/gradle-wrapper.properties
