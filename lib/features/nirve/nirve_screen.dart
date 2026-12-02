@@ -36,7 +36,12 @@ class _NirveScreenState extends State<NirveScreen> {
   final _task = TextEditingController();
   _Mode _mode = _modes.first;
   NirveAnalysis? _result;
-  bool _busy = false, _authBusy = false;
+  Map<String,dynamic>? _evolution, _proofread;
+  List<Map<String,dynamic>> _exercises = [];
+  final List<Map<String,dynamic>> _answers = [];
+  int _exerciseIndex = 0;
+  final _answer = TextEditingController();
+  bool _busy = false, _authBusy = false, _followBusy = false;
   String? _error;
   int _tab = 0;
   NirveService get _api => NirveService.instance;
@@ -56,7 +61,7 @@ class _NirveScreenState extends State<NirveScreen> {
     SharedPreferences.getInstance().then((p) => p.setString(_draftKey, _editor.text));
   }
   @override
-  void dispose() { _editor.removeListener(_onEdit); _editor.dispose(); _task.dispose(); super.dispose(); }
+  void dispose() { _editor.removeListener(_onEdit); _editor.dispose(); _task.dispose(); _answer.dispose(); super.dispose(); }
 
   String _uuid() {
     final r = Random.secure();
@@ -96,7 +101,9 @@ class _NirveScreenState extends State<NirveScreen> {
     try {
       final result = await _api.analyze(prompt: _prompt(essay), idempotencyKey: _uuid());
       try { await _api.saveSession(result: result.result, wordCount: _words, context: _mode.id, essay: essay); } catch (_) {}
-      if (mounted) setState(() => _result = result);
+      Map<String,dynamic>? evo;
+      if (result.runId != null) { try { evo = await _api.evolution(context: _mode.label, brief: _task.text.trim().isEmpty ? _mode.prompt : _task.text.trim(), essay: essay, runId: result.runId!); } catch (_) {} }
+      if (mounted) setState(() { _result = result; _evolution = evo; _proofread = null; _exercises = []; _answers.clear(); _exerciseIndex = 0; });
     } on NirveException catch (e) {
       if (mounted) setState(() => _error = e.message);
     } catch (_) {
@@ -108,25 +115,29 @@ class _NirveScreenState extends State<NirveScreen> {
     final email = TextEditingController(text: _api.email ?? '');
     final pass = TextEditingController();
     bool signup = false;
+    bool reset = false;
     await showDialog<void>(context: context, builder: (ctx) => StatefulBuilder(builder: (ctx, refresh) => AlertDialog(
-      title: Text(signup ? 'Create NIRVE account' : 'Sign in to NIRVE'),
+      title: Text(reset ? 'Reset NIRVE password' : signup ? 'Create NIRVE account' : 'Sign in to NIRVE'),
       content: Column(mainAxisSize: MainAxisSize.min, children: [
         TextField(controller: email, keyboardType: TextInputType.emailAddress, decoration: const InputDecoration(labelText: 'Email')),
-        TextField(controller: pass, obscureText: true, decoration: const InputDecoration(labelText: 'Password')),
-        TextButton(onPressed: () => refresh(() => signup = !signup), child: Text(signup ? 'I already have an account' : 'Create an account')),
+        if (!reset) TextField(controller: pass, obscureText: true, decoration: const InputDecoration(labelText: 'Password')),
+        TextButton(onPressed: () => refresh(() { reset = false; signup = !signup; }), child: Text(signup ? 'I already have an account' : 'Create an account')),
+        TextButton(onPressed: () => refresh(() { reset = true; signup = false; }), child: const Text('Forgot password?')),
       ]),
       actions: [
         TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Cancel')),
         FilledButton(onPressed: _authBusy ? null : () async {
           setState(() => _authBusy = true);
           try {
-            if (signup) { await _api.signUp(email.text, pass.text); } else { await _api.signIn(email.text, pass.text); }
+            if (reset) { await _api.sendPasswordReset(email.text); if (ctx.mounted) ScaffoldMessenger.of(ctx).showSnackBar(const SnackBar(content:Text('Password reset email sent.'))); }
+            else if (signup) { await _api.signUp(email.text, pass.text); }
+            else { await _api.signIn(email.text, pass.text); }
             if (ctx.mounted) Navigator.pop(ctx);
             if (mounted) setState(() {});
           } catch (e) {
             if (ctx.mounted) ScaffoldMessenger.of(ctx).showSnackBar(SnackBar(content: Text(e.toString())));
           } finally { if (mounted) setState(() => _authBusy = false); }
-        }, child: Text(signup ? 'Sign up' : 'Sign in')),
+        }, child: Text(reset ? 'Send reset email' : signup ? 'Sign up' : 'Sign in')),
       ],
     )));
     email.dispose(); pass.dispose();
@@ -142,6 +153,102 @@ class _NirveScreenState extends State<NirveScreen> {
         Padding(padding: const EdgeInsets.only(bottom: 8), child: Text('${e.key.toString().replaceAll('_',' ').toUpperCase()} · ${e.value}')),
     ]));
   }
+  Future<void> _generateExercises() async {
+    final result = _result;
+    if (result == null || result.runId == null || _followBusy) return;
+    setState(() { _followBusy = true; _error = null; });
+    try {
+      final gaps = (result.result['thinking_gaps'] is List ? result.result['thinking_gaps'] as List : const []).map((e)=>e.toString()).toList();
+      final items = await _api.generateThinkingExercises(essay:_editor.text.trim(),gaps:gaps,runId:result.runId!);
+      if (mounted) setState(() { _exercises=items; _answers.clear(); _exerciseIndex=0; _answer.clear(); });
+    } catch(e) { if(mounted) setState(()=>_error=e.toString()); }
+    finally { if(mounted) setState(()=>_followBusy=false); }
+  }
+
+  Future<void> _evaluateAnswer() async {
+    if (_result?.runId == null || _exerciseIndex >= _exercises.length || _answer.text.trim().isEmpty || _followBusy) return;
+    setState(() { _followBusy=true; _error=null; });
+    try {
+      final feedback=await _api.evaluateThinkingAnswer(exercise:_exercises[_exerciseIndex],answer:_answer.text.trim(),runId:_result!.runId!);
+      if(mounted) setState(() { _answers.add({...feedback,'answer':_answer.text.trim()}); _answer.clear(); });
+    } catch(e) { if(mounted) setState(()=>_error=e.toString()); }
+    finally { if(mounted) setState(()=>_followBusy=false); }
+  }
+
+  Future<void> _runProofread() async {
+    if (_result?.runId == null || _followBusy) return;
+    setState(() { _followBusy=true; _error=null; });
+    try { final value=await _api.proofread(essay:_editor.text.trim(),runId:_result!.runId!); if(mounted)setState(()=>_proofread=value); }
+    catch(e) { if(mounted)setState(()=>_error=e.toString()); }
+    finally { if(mounted)setState(()=>_followBusy=false); }
+  }
+
+  Widget _evolutionPanel() {
+    final e=_evolution;
+    if(e==null)return const SizedBox.shrink();
+    return _panel(Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+      const Text('Evolution Simulator',style:TextStyle(fontWeight:FontWeight.w700)),
+      if(e['weakness_reason']!=null) Padding(padding:const EdgeInsets.only(top:8),child:Text(e['weakness_reason'].toString())),
+      if(e['weakest_paragraph']!=null) Padding(padding:const EdgeInsets.only(top:8),child:Text('Original: ${e['weakest_paragraph']}')),
+      for(final level in ['band6','band7','band8']) if(e[level] is Map) ...[
+        const Divider(),
+        Text(level.toUpperCase(),style:const TextStyle(fontWeight:FontWeight.w700)),
+        Text((e[level] as Map)['text']?.toString()??''),
+        if((e[level] as Map)['change']!=null) Text((e[level] as Map)['change'].toString(),style:Theme.of(context).textTheme.bodySmall),
+      ],
+    ]));
+  }
+
+  Widget _thinkingPanel() {
+    if(_exercises.isEmpty) return _panel(Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+      const Text('Critical Thinking Coach',style:TextStyle(fontWeight:FontWeight.w700)),
+      const SizedBox(height:6),const Text('Generate three targeted exercises from the reasoning gaps in this analysis.'),
+      FilledButton.icon(onPressed:_followBusy?null:_generateExercises,icon:const Icon(Icons.psychology_alt_outlined),label:Text(_followBusy?'Preparing…':'Start training')),
+    ]));
+    if(_exerciseIndex>=_exercises.length) {
+      final avg=_answers.isEmpty?0:_answers.map((e)=>(e['score'] as num?)?.toDouble()??0).reduce((a,b)=>a+b)/_answers.length;
+      return _panel(Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+        const Text('Training complete',style:TextStyle(fontWeight:FontWeight.w700)),
+        Text('${_answers.length} / ${_exercises.length} exercises · Average ${avg.toStringAsFixed(1)}/10'),
+        for(var i=0;i<_answers.length;i++) ListTile(title:Text('Exercise ${i+1}'),trailing:Text('${_answers[i]['score']??'—'}/10'),subtitle:Text(_answers[i]['verdict']?.toString()??'')),
+      ]));
+    }
+    final ex=_exercises[_exerciseIndex];
+    final answered=_answers.length>_exerciseIndex;
+    return _panel(Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+      const Text('Critical Thinking Coach',style:TextStyle(fontWeight:FontWeight.w700)),
+      Text('Exercise ${_exerciseIndex+1} / ${_exercises.length} · ${ex['type']??'Challenge'}',style:Theme.of(context).textTheme.labelSmall),
+      const SizedBox(height:8),Text(ex['question']?.toString()??'',style:Theme.of(context).textTheme.titleMedium),
+      if(ex['context']!=null) Padding(padding:const EdgeInsets.only(top:8),child:Text('“${ex['context']}”')),
+      if(ex['hint']!=null) Padding(padding:const EdgeInsets.only(top:8),child:Text('Hint: ${ex['hint']}',style:Theme.of(context).textTheme.bodySmall)),
+      if(!answered) ...[
+        const SizedBox(height:10),TextField(controller:_answer,minLines:3,maxLines:6,decoration:const InputDecoration(labelText:'Your answer',border:OutlineInputBorder())),
+        FilledButton(onPressed:_followBusy?null:_evaluateAnswer,child:Text(_followBusy?'Evaluating…':'Evaluate my answer')),
+      ] else ...[
+        Text('Score: ${_answers[_exerciseIndex]['score']??'—'}/10',style:const TextStyle(fontWeight:FontWeight.w700)),
+        Text(_answers[_exerciseIndex]['verdict']?.toString()??''),
+        if(_answers[_exerciseIndex]['points'] is List) for(final p in _answers[_exerciseIndex]['points'] as List) Text('• ${p.toString()}'),
+        if(ex['model_answer']!=null) ExpansionTile(title:const Text('Model answer'),children:[Padding(padding:const EdgeInsets.all(12),child:Text(ex['model_answer'].toString()))]),
+        FilledButton(onPressed:()=>setState(()=>_exerciseIndex++),child:Text(_exerciseIndex<_exercises.length-1?'Next exercise':'View training results')),
+      ],
+    ]));
+  }
+
+  Widget _proofreadPanel() {
+    final p=_proofread;
+    if(p==null)return _panel(Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+      const Text('Proofreading',style:TextStyle(fontWeight:FontWeight.w700)),
+      const Text('Check grammar and spelling with sentence-level explanations.'),
+      OutlinedButton.icon(onPressed:_followBusy?null:_runProofread,icon:const Icon(Icons.spellcheck),label:Text(_followBusy?'Checking…':'Proofread writing')),
+    ]));
+    final errors=(p['errors']??p['grammar']??p['spelling']) as List? ?? const [];
+    return _panel(Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+      const Text('Proofreading results',style:TextStyle(fontWeight:FontWeight.w700)),
+      if(errors.isEmpty) const Text('No grammar or spelling errors detected.'),
+      for(final e in errors) if(e is Map) ListTile(dense:true,title:Text(e['text']?.toString()??e['original']?.toString()??''),subtitle:Text('${e['correction']??e['suggestion']??''} · ${e['explanation']??e['reason']??''}')),
+    ]));
+  }
+
   Widget _results() {
     final r = _result?.result;
     if (r == null) return _panel(Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -174,6 +281,10 @@ class _NirveScreenState extends State<NirveScreen> {
       if (r['insight'] != null) _panel(Column(crossAxisAlignment: CrossAxisAlignment.start, children: [const Text('Personal insight',style:TextStyle(fontWeight:FontWeight.w700)),const SizedBox(height:8),Text(r['insight'].toString())])),
       if (r['rewrite'] != null) _panel(Column(crossAxisAlignment: CrossAxisAlignment.start, children: [const Text('Suggested rewrite',style:TextStyle(fontWeight:FontWeight.w700)),const SizedBox(height:8),SelectableText(r['rewrite'].toString())])),
       if (map['nodes'] is List) _panel(Column(crossAxisAlignment: CrossAxisAlignment.start, children: [const Text('Cognitive map',style:TextStyle(fontWeight:FontWeight.w700)),for(final n in map['nodes'] as List) if(n is Map) ListTile(dense:true,leading:const Icon(Icons.account_tree_outlined),title:Text(n['label']?.toString()??''),subtitle:Text('Quality: ${n['quality']??'—'}'))])),
+      _evolutionPanel(),
+      _thinkingPanel(),
+      _proofreadPanel(),
+      if (_error != null) Text(_error!,style:TextStyle(color:Theme.of(context).colorScheme.error)),
       if (_result?.used != null) Text('Daily usage: ${_result!.used}/${_result!.limit ?? '—'}'),
     ]);
   }
