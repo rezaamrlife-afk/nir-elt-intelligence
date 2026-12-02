@@ -249,7 +249,12 @@ class NirveService {
   }
 
 
-  String _normaliseWeakness(String label) => label.toLowerCase().replaceAll(RegExp(r'[^a-z0-9 ]'),'').replaceAll(RegExp(r'\s+'),'_').substring(0, label.toLowerCase().replaceAll(RegExp(r'[^a-z0-9 ]'),'').replaceAll(RegExp(r'\s+'),'_').length.clamp(0,60));
+  String _normaliseWeakness(String label) {
+    final normalised = label.toLowerCase()
+        .replaceAll(RegExp(r'[^a-z0-9 ]'), '')
+        .replaceAll(RegExp(r'\\s+'), '_');
+    return normalised.substring(0, normalised.length.clamp(0, 60).toInt());
+  }
 
   double _profileNum(dynamic value, [double fallback = 5]) =>
       value is num ? value.toDouble() : double.tryParse(value?.toString() ?? '') ?? fallback;
