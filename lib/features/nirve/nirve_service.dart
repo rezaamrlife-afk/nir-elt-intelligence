@@ -249,6 +249,8 @@ class NirveService {
   }
 
 
+  String _normaliseWeakness(String label) => label.toLowerCase().replaceAll(RegExp(r'[^a-z0-9 ]'),'').replaceAll(RegExp(r'\s+'),'_').substring(0, label.toLowerCase().replaceAll(RegExp(r'[^a-z0-9 ]'),'').replaceAll(RegExp(r'\s+'),'_').length.clamp(0,60));
+
   double _profileNum(dynamic value, [double fallback = 5]) =>
       value is num ? value.toDouble() : double.tryParse(value?.toString() ?? '') ?? fallback;
 
@@ -336,7 +338,7 @@ class NirveService {
     final rawWeak = prefs.getString('nirve_native_weaknesses_v1');
     if (rawWeak != null) { try { local = (jsonDecode(rawWeak) as List).map((e)=>Map<String,dynamic>.from(e as Map)).toList(); } catch (_) {} }
     for (final label in gaps) {
-      final key = label.toLowerCase().replaceAll(RegExp(r'[^a-z0-9 ]'),'').replaceAll(RegExp(r'\s+'),'_').substring(0, label.toLowerCase().replaceAll(RegExp(r'[^a-z0-9 ]'),'').replaceAll(RegExp(r'\s+'),'_').length.clamp(0, 60));
+      final key = _normaliseWeakness(label);
       if (key.isEmpty) continue;
       final index = local.indexWhere((e)=>e['key_hash']==key);
       if (index >= 0) {
@@ -359,7 +361,7 @@ class NirveService {
         body:jsonEncode({'user_id':user!['id'],...dna,'updated_at':DateTime.now().toUtc().toIso8601String()}));
     } catch (_) {}
     for (final label in gaps) {
-      final key = label.toLowerCase().replaceAll(RegExp(r'[^a-z0-9 ]'),'').replaceAll(RegExp(r'\s+'),'_');
+      final key = _normaliseWeakness(label);
       if (key.isEmpty) continue;
       try {
         final query = Uri.parse(_supabase + '/rest/v1/weaknesses').replace(queryParameters:{
@@ -378,6 +380,46 @@ class NirveService {
         }
       } catch (_) {}
     }
+  }
+
+
+  static const _archiveKey = 'nirve_native_essay_archive_v1';
+
+  Future<void> saveEssayArchive({
+    required String essay,
+    required String context,
+    required int wordCount,
+    required NirveAnalysis analysis,
+  }) async {
+    final prefs = await SharedPreferences.getInstance();
+    List<Map<String,dynamic>> items = [];
+    final raw = prefs.getString(_archiveKey);
+    if (raw != null) {
+      try { items = (jsonDecode(raw) as List).map((e)=>Map<String,dynamic>.from(e as Map)).toList(); } catch (_) {}
+    }
+    items.insert(0, {
+      'id': DateTime.now().microsecondsSinceEpoch.toString(),
+      'created_at': DateTime.now().toUtc().toIso8601String(),
+      'ctx': context,
+      'word_count': wordCount,
+      'essay': essay,
+      'band': analysis.result['band'],
+      'writing_score': analysis.result['writing_score'],
+      'thinking_score': analysis.result['thinking_score'],
+      'scores': analysis.result['scores'],
+      'thinking_gaps': analysis.result['thinking_gaps'],
+      'result': analysis.result,
+    });
+    if (items.length > 100) items = items.take(100).toList();
+    await prefs.setString(_archiveKey,jsonEncode(items));
+  }
+
+  Future<List<Map<String,dynamic>>> loadEssayArchive() async {
+    final prefs = await SharedPreferences.getInstance();
+    final raw = prefs.getString(_archiveKey);
+    if (raw == null) return [];
+    try { return (jsonDecode(raw) as List).map((e)=>Map<String,dynamic>.from(e as Map)).toList(); }
+    catch (_) { return []; }
   }
 
   Future<void> saveSession({required Map<String, dynamic> result, required int wordCount, required String context, required String essay}) async {
