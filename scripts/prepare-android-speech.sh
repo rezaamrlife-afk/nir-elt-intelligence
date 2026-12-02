@@ -37,6 +37,7 @@ path.write_text(xml, encoding="utf-8")
 PY
 
 grep -Fq 'android.permission.RECORD_AUDIO' "$MANIFEST"
+grep -Fq 'android.permission.INTERNET' "$MANIFEST"
 grep -Fq 'android.speech.RecognitionService' "$MANIFEST"
 grep -Fq 'android.intent.action.TTS_SERVICE' "$MANIFEST"
 echo "NIRVE speech and text-to-speech Android manifest permissions configured."
