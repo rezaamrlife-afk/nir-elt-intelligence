@@ -1304,7 +1304,17 @@ RESPONSE STANDARDS:
           ),
         const SizedBox(width: 8),
       ],
-      body: _signedIn ? _workspace(cs) : _loginPanel(),
+      body: _signedIn
+          ? Center(
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 1000),
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 4),
+                  child: _workspace(cs),
+                ),
+              ),
+            )
+          : _loginPanel(),
     );
   }
 
