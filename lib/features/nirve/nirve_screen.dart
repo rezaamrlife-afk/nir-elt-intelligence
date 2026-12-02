@@ -49,6 +49,8 @@ class _NirveScreenState extends State<NirveScreen> {
   String? _error;
   int _tab = 0;
   final Set<String> _compareIds = <String>{};
+  String? _analyzedEssay, _analyzedModeLabel, _analyzedTask;
+  int? _analyzedWordCount;
   NirveService get _api => NirveService.instance;
   int get _words => _editor.text.trim().isEmpty ? 0 : _editor.text.trim().split(RegExp(r'\s+')).length;
 
@@ -134,7 +136,7 @@ class _NirveScreenState extends State<NirveScreen> {
       await _api.saveEssayArchive(essay: essay, context: _mode.id, wordCount: _words, analysis: result);
       try { await _api.saveSession(result: result.result, wordCount: _words, context: _mode.id, essay: essay); } catch (_) {}
       try { await _api.saveLearningProfile(result.result); } catch (_) {}
-      if (mounted) setState(() { _result = result; _evolution = null; _proofread = null; _exercises = []; _answers.clear(); _exerciseIndex = 0; });
+      if (mounted) setState(() { _result = result; _analyzedEssay = essay; _analyzedWordCount = _words; _analyzedModeLabel = _mode.label; _analyzedTask = _task.text.trim(); _evolution = null; _proofread = null; _exercises = []; _answers.clear(); _exerciseIndex = 0; });
     } on NirveException catch (e) {
       if (mounted) setState(() => _error = e.message);
     } catch (_) {
@@ -190,7 +192,7 @@ class _NirveScreenState extends State<NirveScreen> {
     setState(() { _followBusy = true; _error = null; });
     try {
       final gaps = (result.result['thinking_gaps'] is List ? result.result['thinking_gaps'] as List : const []).map((e)=>e.toString()).toList();
-      final items = await _api.generateThinkingExercises(essay:_editor.text.trim(),gaps:gaps,runId:result.runId!);
+      final items = await _api.generateThinkingExercises(essay:_analyzedEssay ?? _editor.text.trim(),gaps:gaps,runId:result.runId!);
       if (mounted) setState(() { _exercises=items; _answers.clear(); _exerciseIndex=0; _answer.clear(); });
     } catch(e) { if(mounted) setState(()=>_error=e.toString()); }
     finally { if(mounted) setState(()=>_followBusy=false); }
@@ -209,7 +211,7 @@ class _NirveScreenState extends State<NirveScreen> {
   Future<void> _runProofread() async {
     if (_result?.runId == null || _followBusy) return;
     setState(() { _followBusy=true; _error=null; });
-    try { final value=await _api.proofread(essay:_editor.text.trim(),runId:_result!.runId!); if(mounted)setState(()=>_proofread=value); }
+    try { final value=await _api.proofread(essay:_analyzedEssay ?? _editor.text.trim(),runId:_result!.runId!); if(mounted)setState(()=>_proofread=value); }
     catch(e) { if(mounted)setState(()=>_error=e.toString()); }
     finally { if(mounted)setState(()=>_followBusy=false); }
   }
@@ -219,9 +221,9 @@ class _NirveScreenState extends State<NirveScreen> {
     setState(() { _followBusy = true; _error = null; });
     try {
       final value = await _api.evolution(
-        context: _mode.label,
-        brief: _task.text.trim().isEmpty ? _mode.prompt : _task.text.trim(),
-        essay: _editor.text.trim(),
+        context: _analyzedModeLabel ?? _mode.label,
+        brief: (_analyzedTask ?? '').isEmpty ? _mode.prompt : _analyzedTask!,
+        essay: _analyzedEssay ?? _editor.text.trim(),
         runId: _result!.runId!,
       );
       if (mounted) setState(() => _evolution = value);
@@ -353,9 +355,9 @@ class _NirveScreenState extends State<NirveScreen> {
     }
     final report = [
       'NIRVE - WRITING INTELLIGENCE REPORT',
-      'Mode: ${_mode.label}',
+      'Mode: ${_analyzedModeLabel ?? _mode.label}',
       'Date: ${DateTime.now().toLocal()}',
-      'Words: $_words',
+      'Words: ${_analyzedWordCount ?? _words}',
       'Overall: ${result['band'] ?? '—'}',
       'Writing score: ${result['writing_score'] ?? '—'}',
       'Thinking score: ${result['thinking_score'] ?? '—'}',
@@ -367,7 +369,7 @@ class _NirveScreenState extends State<NirveScreen> {
       section('THINKING GAPS', result['thinking_gaps']),
       section('SUGGESTED REWRITE', result['rewrite']),
       section('PERSONAL INSIGHT', result['insight']),
-      section('ORIGINAL WRITING', _editor.text),
+      section('ORIGINAL WRITING', _analyzedEssay ?? _editor.text),
     ].join('\n\n');
     final document = pw.Document();
     document.addPage(pw.MultiPage(
@@ -387,9 +389,9 @@ class _NirveScreenState extends State<NirveScreen> {
     if(result==null)return;
     final lines=<String>[
       'NIRVE · WRITING INTELLIGENCE REPORT',
-      'Mode: '+_mode.label,
+      'Mode: '+(_analyzedModeLabel ?? _mode.label),
       'Date: '+DateTime.now().toLocal().toString(),
-      'Words: '+_words.toString(),
+      'Words: '+(_analyzedWordCount ?? _words).toString(),
       'Overall: '+(result['band']??'—').toString(),
       'Writing score: '+(result['writing_score']??'—').toString(),
       'Thinking score: '+(result['thinking_score']??'—').toString(),
@@ -416,7 +418,7 @@ class _NirveScreenState extends State<NirveScreen> {
       result['insight']?.toString()??'—',
       '',
       'ORIGINAL WRITING',
-      _editor.text,
+      _analyzedEssay ?? _editor.text,
     ];
     await Clipboard.setData(ClipboardData(text:lines.join('\n')));
     if(mounted)ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('Full report copied to clipboard.')));
@@ -486,7 +488,7 @@ class _NirveScreenState extends State<NirveScreen> {
         Padding(padding:const EdgeInsets.symmetric(horizontal:12),child:Row(children:[
           Expanded(child:SegmentedButton<int>(segments:const[ButtonSegment(value:0,label:Text('Write')),ButtonSegment(value:1,label:Text('Results')),ButtonSegment(value:2,label:Text('History')),ButtonSegment(value:3,label:Text('Memory')),ButtonSegment(value:4,label:Text('Profile'))],selected:{_tab},onSelectionChanged:(v)=>setState(()=>_tab=v.first))),
           const SizedBox(width:8),
-          PopupMenuButton<_Mode>(tooltip:'Writing mode',onSelected:(m)=>setState((){_mode=m;_result=null;}),itemBuilder:(_)=>_modes.map((m)=>PopupMenuItem(value:m,child:Text(m.label))).toList(),child:Chip(avatar:const Icon(Icons.tune_rounded,size:16),label:Text(_mode.label))),
+          PopupMenuButton<_Mode>(tooltip:'Writing mode',onSelected:(m)=>setState((){_mode=m;_result=null;_analyzedEssay=null;_analyzedWordCount=null;_analyzedModeLabel=null;_analyzedTask=null;}),itemBuilder:(_)=>_modes.map((m)=>PopupMenuItem(value:m,child:Text(m.label))).toList(),child:Chip(avatar:const Icon(Icons.tune_rounded,size:16),label:Text(_mode.label))),
         ])),
         Expanded(child:_tab==0?_writing():_tab==1?SingleChildScrollView(padding:const EdgeInsets.all(16),child:_results()):_tab==2?_history():_tab==3?_dna():_profile()),
       ]),
@@ -568,6 +570,10 @@ class _NirveScreenState extends State<NirveScreen> {
       setState(() {
         _editor.text = essay;
         _mode = mode;
+        _analyzedEssay = essay;
+        _analyzedWordCount = (row['word_count'] as num?)?.toInt();
+        _analyzedModeLabel = mode.label;
+        _analyzedTask = '';
         _tab = 0;
         _error = 'The saved essay is available, but its full report is missing.';
       });
@@ -576,6 +582,10 @@ class _NirveScreenState extends State<NirveScreen> {
     setState(() {
       _editor.text = essay;
       _mode = mode;
+      _analyzedEssay = essay;
+      _analyzedWordCount = (row['word_count'] as num?)?.toInt();
+      _analyzedModeLabel = mode.label;
+      _analyzedTask = '';
       _result = NirveAnalysis(
         result: Map<String,dynamic>.from(rawResult),
         runId: row['run_id']?.toString(),
@@ -700,7 +710,7 @@ class _NirveScreenState extends State<NirveScreen> {
       if(_mode.min>0) Text('$_words / ${_mode.min} words',style:Theme.of(context).textTheme.labelSmall),
     ])),
     Row(children:[
-      OutlinedButton.icon(onPressed:(){_editor.clear();setState(()=>_result=null);},icon:const Icon(Icons.delete_outline),label:const Text('Clear')),
+      OutlinedButton.icon(onPressed:(){_editor.clear();setState(()=>{_result=null;_analyzedEssay=null;_analyzedWordCount=null;_analyzedModeLabel=null;_analyzedTask=null;});},icon:const Icon(Icons.delete_outline),label:const Text('Clear')),
       const Spacer(),
       FilledButton.icon(onPressed:_busy||_words<30?null:_analyze,icon:_busy?const SizedBox(width:16,height:16,child:CircularProgressIndicator(strokeWidth:2)):const Icon(Icons.auto_awesome),label:Text(_busy?'Analysing…':'Analyse writing')),
     ]),
