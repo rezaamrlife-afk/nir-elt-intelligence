@@ -420,7 +420,9 @@ class _NirveScreenState extends State<NirveScreen> {
   }
 
   String _normaliseWeakness(String value) {
-    final normalised = value.toLowerCase().replaceAll(RegExp(r'[^a-z0-9 ]'), '').replaceAll(RegExp(r'\s+'), '_');
+    final normalised = value.toLowerCase()
+        .replaceAll(RegExp(r'[^a-z0-9 ]'), '')
+        .replaceAll(RegExp(r'\s+'), '_');
     return normalised.length > 60 ? normalised.substring(0, 60) : normalised;
   }
 
@@ -436,7 +438,78 @@ class _NirveScreenState extends State<NirveScreen> {
   Set<String> _weaknessWords(String value) => RegExp(r'[a-z]{3,}')
       .allMatches(value.toLowerCase()).map((match) => match.group(0)!)
       .where((word) => !_weaknessStopWords.contains(word))
-      .map((word) => word.replaceFirst(RegExp(r'(ing|ed|es|ly|s)    final r = _result?.result;
+      .map((word) => word.replaceFirst(RegExp(r'(ing|ed|es|ly|s)$'), ''))
+      .where((word) => word.isNotEmpty).toSet();
+
+  bool _similarWeakness(String left, String right) {
+    if (_normaliseWeakness(left) == _normaliseWeakness(right)) return true;
+    final a = _weaknessWords(left), b = _weaknessWords(right);
+    if (a.isEmpty || b.isEmpty) return false;
+    final common = a.intersection(b).length;
+    final minSize = a.length < b.length ? a.length : b.length;
+    final union = a.length + b.length - common;
+    return (common >= 2 && common / minSize >= 0.5) || common / union >= 0.4;
+  }
+
+  List<Map<String, dynamic>> _recurringWeaknessesFor(List<String> current) {
+    final recurring = <Map<String, dynamic>>[];
+    for (final label in current) {
+      final matches = _weaknessHistory.where((item) =>
+          _similarWeakness(label, item['label']?.toString() ?? '')).toList();
+      if (matches.isEmpty) continue;
+      var best = matches.first;
+      for (final candidate in matches.skip(1)) {
+        if (((candidate['count'] as num?)?.toInt() ?? 0) >
+            ((best['count'] as num?)?.toInt() ?? 0)) best = candidate;
+      }
+      recurring.add({'label': label, 'times': ((best['count'] as num?)?.toInt() ?? 0) + 1});
+    }
+    return recurring;
+  }
+
+  Widget _progressValidationPanel() {
+    final current = _weaknessesFromResult(_result?.result);
+    final recurring = _recurringWeaknessesFor(current);
+    final recurringLabels = recurring.map((item) => item['label'].toString()).toSet();
+    final newItems = current.where((label) => !recurringLabels.contains(label)).toList();
+    final resolved = _previousWeaknesses.where((previous) =>
+        !current.any((now) => _similarWeakness(now, previous))).toList();
+    Widget group(String title, List<String> items, IconData icon) => items.isEmpty
+        ? const SizedBox.shrink()
+        : Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            const SizedBox(height: 8),
+            Text('$title (${items.length})', style: const TextStyle(fontWeight: FontWeight.w700)),
+            for (final item in items) ListTile(dense: true, leading: Icon(icon), title: Text(item)),
+          ]);
+    return _panel(Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      const Text('Progress Validation', style: TextStyle(fontWeight: FontWeight.w800)),
+      const SizedBox(height: 6),
+      if (!_hasPreviousReport)
+        const Text('First analysis: this is your baseline. Write again to see which weaknesses are resolved, recurring or new.')
+      else
+        Text('Compared with your previous writing: ${resolved.length} resolved · ${recurring.length} recurring · ${newItems.length} new'),
+      if (!_hasPreviousReport) group('Baseline weaknesses', current, Icons.fiber_new_rounded),
+      if (_hasPreviousReport) ...[
+        group('Resolved — not flagged this time', resolved, Icons.check_circle_outline),
+        if (recurring.isNotEmpty) ...[
+          const SizedBox(height: 8),
+          Text('Recurring (${recurring.length})', style: const TextStyle(fontWeight: FontWeight.w700)),
+          for (final item in recurring)
+            ListTile(dense: true, leading: const Icon(Icons.repeat_rounded),
+              title: Text(item['label'].toString()), trailing: Text('seen ${item['times']}×')),
+        ],
+        group('New', newItems, Icons.fiber_new_rounded),
+      ],
+      if (current.isEmpty && _previousWeaknesses.isEmpty)
+        const Text('No recorded weaknesses were found in this report.'),
+      const SizedBox(height: 4),
+      Text('Uses the original NIRVE keyword-overlap matching against your saved weakness history.',
+        style: Theme.of(context).textTheme.labelSmall),
+    ]));
+  }
+
+  Widget _results() {
+    final r = _result?.result;
     if (r == null) return _panel(Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
       const Text('NIRVE Writing Intelligence', style: TextStyle(fontWeight: FontWeight.w700)),
       Text(_error ?? (_api.isSignedIn ? 'Your NIRVE account is connected.' : 'Sign in to access secure writing analysis.')),
