@@ -95,6 +95,7 @@ class _NirveScreenState extends State<NirveScreen> {
     setState(() { _busy = true; _error = null; _tab = 1; });
     try {
       final result = await _api.analyze(prompt: _prompt(essay), idempotencyKey: _uuid());
+      try { await _api.saveSession(result: result.result, wordCount: _words, context: _mode.id, essay: essay); } catch (_) {}
       if (mounted) setState(() => _result = result);
     } on NirveException catch (e) {
       if (mounted) setState(() => _error = e.message);
@@ -193,14 +194,32 @@ class _NirveScreenState extends State<NirveScreen> {
           Text('$_words words',style:const TextStyle(fontWeight:FontWeight.w700)),
         ])),
         Padding(padding:const EdgeInsets.symmetric(horizontal:12),child:Row(children:[
-          Expanded(child:SegmentedButton<int>(segments:const[ButtonSegment(value:0,label:Text('Write')),ButtonSegment(value:1,label:Text('Results'))],selected:{_tab},onSelectionChanged:(v)=>setState(()=>_tab=v.first))),
+          Expanded(child:SegmentedButton<int>(segments:const[ButtonSegment(value:0,label:Text('Write')),ButtonSegment(value:1,label:Text('Results')),ButtonSegment(value:2,label:Text('History'))],selected:{_tab},onSelectionChanged:(v)=>setState(()=>_tab=v.first))),
           const SizedBox(width:8),
           PopupMenuButton<_Mode>(tooltip:'Writing mode',onSelected:(m)=>setState((){_mode=m;_result=null;}),itemBuilder:(_)=>_modes.map((m)=>PopupMenuItem(value:m,child:Text(m.label))).toList(),child:Chip(avatar:const Icon(Icons.tune_rounded,size:16),label:Text(_mode.label))),
         ])),
-        Expanded(child:_tab==0?_writing():SingleChildScrollView(padding:const EdgeInsets.all(16),child:_results())),
+        Expanded(child:_tab==0?_writing():_tab==1?SingleChildScrollView(padding:const EdgeInsets.all(16),child:_results()):_history()),
       ]),
     );
   }
+  Widget _history() => FutureBuilder<List<Map<String,dynamic>>>(
+    future: _api.loadHistory(),
+    builder: (context, snapshot) {
+      if (!_api.isSignedIn) return Center(child: TextButton(onPressed:_auth,child:const Text('Sign in to view your NIRVE history')));
+      if (snapshot.connectionState == ConnectionState.waiting) return const Center(child:CircularProgressIndicator());
+      final rows = snapshot.data ?? [];
+      if (rows.isEmpty) return const Center(child:Text('No saved writing sessions yet.'));
+      return ListView(padding:const EdgeInsets.all(16),children:[
+        for(final row in rows) Card(child:ListTile(
+          leading:const Icon(Icons.history_rounded),
+          title:Text('${row['ctx'] ?? 'Writing'} · Band ${row['band'] ?? '—'}'),
+          subtitle:Text('${row['word_count'] ?? 0} words · ${row['essay_preview'] ?? ''}',maxLines:2,overflow:TextOverflow.ellipsis),
+          trailing:Column(mainAxisAlignment:MainAxisAlignment.center,children:[Text('W ${row['writing_score'] ?? '—'}'),Text('T ${row['thinking_score'] ?? '—'}')]),
+        )),
+      ]);
+    },
+  );
+
   Widget _writing() => ListView(padding:const EdgeInsets.all(16),children:[
     _panel(Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
       Row(children:[Expanded(child:Text(_mode.label,style:Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight:FontWeight.w700))),Text(_mode.min>0?'Min. ${_mode.min} words':'Open writing',style:Theme.of(context).textTheme.labelSmall)]),
