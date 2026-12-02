@@ -45,6 +45,7 @@ class _NirveScreenState extends State<NirveScreen> {
   bool _busy = false, _authBusy = false, _followBusy = false;
   String? _error;
   int _tab = 0;
+  final Set<String> _compareIds = <String>{};
   NirveService get _api => NirveService.instance;
   int get _words => _editor.text.trim().isEmpty ? 0 : _editor.text.trim().split(RegExp(r'\s+')).length;
 
@@ -550,6 +551,61 @@ class _NirveScreenState extends State<NirveScreen> {
     });
   }
 
+  Widget _compareWriting(List<Map<String,dynamic>> rows) {
+    final selected = rows.where((r) => _compareIds.contains(r['id']?.toString())).toList();
+    if (selected.length != 2) return const SizedBox.shrink();
+    final left = selected[0], right = selected[1];
+    final a = left['result'] is Map ? Map<String,dynamic>.from(left['result'] as Map) : <String,dynamic>{};
+    final b = right['result'] is Map ? Map<String,dynamic>.from(right['result'] as Map) : <String,dynamic>{};
+    final sa = a['scores'] is Map ? Map<String,dynamic>.from(a['scores'] as Map) : <String,dynamic>{};
+    final sb = b['scores'] is Map ? Map<String,dynamic>.from(b['scores'] as Map) : <String,dynamic>{};
+    final keys = <String>{...sa.keys.map((e)=>e.toString()), ...sb.keys.map((e)=>e.toString())}.toList()..sort();
+    String value(dynamic v) => v == null ? '—' : v.toString();
+    Widget metric(String label, dynamic x, dynamic y) => Padding(
+      padding: const EdgeInsets.symmetric(vertical:6),
+      child: Row(children:[
+        Expanded(flex:3,child:Text(label)),
+        Expanded(child:Text(value(x),textAlign:TextAlign.center,style:const TextStyle(fontWeight:FontWeight.w700))),
+        Expanded(child:Text(value(y),textAlign:TextAlign.center,style:const TextStyle(fontWeight:FontWeight.w700))),
+      ]),
+    );
+    final ga = a['thinking_gaps'] is List ? (a['thinking_gaps'] as List).map((e)=>e.toString()).toList() : <String>[];
+    final gb = b['thinking_gaps'] is List ? (b['thinking_gaps'] as List).map((e)=>e.toString()).toList() : <String>[];
+    return _panel(Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+      Row(children:[
+        const Expanded(child:Text('Writing comparison',style:TextStyle(fontWeight:FontWeight.w800,fontSize:17))),
+        IconButton(tooltip:'Clear comparison',onPressed:()=>setState(_compareIds.clear),icon:const Icon(Icons.close)),
+      ]),
+      Text('Earlier / selected A',style:Theme.of(context).textTheme.labelSmall),
+      Row(children:[const Spacer(),Expanded(child:Text(left['ctx']?.toString()??'Writing',textAlign:TextAlign.center)),Expanded(child:Text(right['ctx']?.toString()??'Writing',textAlign:TextAlign.center))]),
+      const Divider(),
+      metric('Band',a['band'],b['band']),
+      metric('Writing score',a['writing_score'],b['writing_score']),
+      metric('Thinking score',a['thinking_score'],b['thinking_score']),
+      for(final k in keys)metric(k,sa[k],sb[k]),
+      const Divider(),
+      const Text('Thinking gaps · A',style:TextStyle(fontWeight:FontWeight.w700)),
+      Text(ga.isEmpty?'No recorded gaps':ga.join(' · ')),
+      const SizedBox(height:8),
+      const Text('Thinking gaps · B',style:TextStyle(fontWeight:FontWeight.w700)),
+      Text(gb.isEmpty?'No recorded gaps':gb.join(' · ')),
+    ]));
+  }
+
+  void _toggleCompare(Map<String,dynamic> row) {
+    if (row['_local_archive'] != true) return;
+    final id = row['id']?.toString();
+    if (id == null) return;
+    setState(() {
+      if (_compareIds.contains(id)) {
+        _compareIds.remove(id);
+      } else {
+        if (_compareIds.length == 2) _compareIds.remove(_compareIds.first);
+        _compareIds.add(id);
+      }
+    });
+  }
+
   Widget _history() => FutureBuilder<List<Map<String,dynamic>>>(
     future: _loadCombinedHistory(),
     builder: (context, snapshot) {
@@ -563,11 +619,25 @@ class _NirveScreenState extends State<NirveScreen> {
         if(!_api.isSignedIn)TextButton(onPressed:_auth,child:const Text('Sign in to enable cloud history')),
       ]));
       return ListView(padding:const EdgeInsets.all(16),children:[
+        if (rows.any((r)=>r['_local_archive']==true)) ...[
+          _panel(Row(children:[
+            const Expanded(child:Text('Compare two saved writings',style:TextStyle(fontWeight:FontWeight.w700))),
+            Text('${_compareIds.length}/2 selected'),
+          ])),
+          _compareWriting(rows),
+        ],
         for(final row in rows) Card(child:ListTile(
           leading:Icon(row['_local_archive']==true?Icons.description_outlined:Icons.cloud_outlined),
           title:Text('${row['ctx'] ?? 'Writing'} · Band ${row['band'] ?? '—'}'),
           subtitle:Text('${row['word_count'] ?? 0} words · ${row['essay'] ?? row['essay_preview'] ?? ''}',maxLines:2,overflow:TextOverflow.ellipsis),
-          trailing:Column(mainAxisAlignment:MainAxisAlignment.center,children:[Text('W ${row['writing_score'] ?? '—'}'),Text('T ${row['thinking_score'] ?? '—'}')]),
+          trailing:Wrap(mainAxisSize:MainAxisSize.min,crossAxisAlignment:WrapCrossAlignment.center,children:[
+            if(row['_local_archive']==true)IconButton(
+              tooltip:_compareIds.contains(row['id']?.toString())?'Remove from comparison':'Add to comparison',
+              onPressed:()=>_toggleCompare(row),
+              icon:Icon(_compareIds.contains(row['id']?.toString())?Icons.check_circle:Icons.compare_arrows),
+            ),
+            Column(mainAxisAlignment:MainAxisAlignment.center,children:[Text('W ${row['writing_score'] ?? '—'}'),Text('T ${row['thinking_score'] ?? '—'}')]),
+          ]),
           onTap:row['_local_archive']==true?()=>_openArchivedWriting(row):null,
         )),
       ]);
