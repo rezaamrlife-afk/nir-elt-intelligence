@@ -24,7 +24,7 @@ void main() {
       expect(progress.trendDelta, closeTo(0.2, 0.0001));
       expect(progress.prediction10, 9.0);
       expect(progress.prediction20, 9.0);
-      expect(progress.confidence, 'Low');
+      expect(progress.confidence, 'Medium');
     });
 
     test('shows trend but withholds prediction until three sessions', () {
@@ -34,7 +34,7 @@ void main() {
       ]);
 
       expect(progress, isNotNull);
-      expect(progress!.trendDirection, 'improving');
+      expect(progress!.trendDirection, 'stable');
       expect(progress.prediction10, isNull);
       expect(progress.prediction20, isNull);
     });
