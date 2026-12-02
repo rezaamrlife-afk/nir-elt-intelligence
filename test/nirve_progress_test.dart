@@ -10,9 +10,11 @@ void main() {
   group('NIRVE band progress', () {
     test('calculates trend and projections from chronological sessions', () {
       final progress = NirveBandProgress.fromRows([
-        row(3, 6.4),
+        row(5, 6.8),
         row(1, 6.0),
+        row(4, 6.6),
         row(2, 6.2),
+        row(3, 6.4),
       ]);
 
       expect(progress, isNotNull);
@@ -20,7 +22,7 @@ void main() {
       expect(progress.currentBand, 6.4);
       expect(progress.trendDirection, 'improving');
       expect(progress.trendDelta, closeTo(0.2, 0.0001));
-      expect(progress.prediction10, 8.5);
+      expect(progress.prediction10, 9.0);
       expect(progress.prediction20, 9.0);
       expect(progress.confidence, 'Low');
     });
