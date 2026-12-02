@@ -1,16 +1,16 @@
 # NIR Intelligence
 
-NIR Intelligence is a unified, responsive Flutter web/PWA and Android app for NIR Academy's ELT tools. It combines a multi-mode AI chat workspace with a dedicated NIRON grammar and vocabulary workspace.
+NIR Intelligence is a unified, responsive Flutter web/PWA and Android ELT workspace for NIR Academy.
 
 **Production web app:** https://nir-elt-intelligence.vercel.app/
 
-The project is active and has a live AI backend. It is not a prototype-only chat app. Some capabilities remain local or are represented by interface elements only; see **Current capabilities and limitations** below.
+The native NIRVE workspace is being integrated on the `integrate/nirve-native-workspace` branch. This branch is not the Production release until its checks and review are complete.
 
 ## Product structure
 
 ### Unified AI workspace
 
-The chat workspace includes nine modes:
+The shared chat workspace includes nine modes:
 
 - General AI
 - NIRON — Grammar & Vocabulary
@@ -22,7 +22,7 @@ The chat workspace includes nine modes:
 - NIR SIM — Scenario simulation
 - NIR CEFR Checker — Text-level analysis
 
-The modes use the shared Groq-backed chat service with mode-specific system guidance and selected options. They are not currently separate integrations with each standalone NIR product's dedicated backend.
+These chat modes use the shared Groq-backed chat service with mode-specific guidance. They are distinct from the dedicated native NIRON, NIRA and NIRVE workspaces.
 
 ### NIRON workspace
 
@@ -30,51 +30,67 @@ The NIRON section includes Core analysis, Vocabulary, Dictionary, Dictionary+, L
 
 - Core analysis, vocabulary generation and dictionary lookup use the existing NIRON API through the Cloudflare Worker bridge.
 - Grammar Lab uses the configured AI chat route for explanations and practice support.
-- Learning Lab stores vocabulary and review progress locally, including a spaced-repetition schedule.
-- Context Practice and Adaptive Coach use local rule/data-based logic adapted inside NIR Intelligence. They do not call an AI model and do not modify the standalone NIRON app.
-- NIRON learning records, saved outputs, history and backup data belong to NIR Intelligence; they are not shared with the standalone NIRON app or its database.
+- Learning Lab stores vocabulary and review progress locally, including spaced repetition.
+- Context Practice and Adaptive Coach use local rule/data-based logic; they are not official CEFR or IELTS assessments.
+- NIR Intelligence's NIRON records remain separate from the standalone NIRON app and database.
+
+### Native NIRVE Writing Intelligence workspace
+
+The NIRVE section is a native Flutter workspace, not an iframe. Its intended feature set on this branch includes:
+
+- 18 writing modes across IELTS, TOEFL, Cambridge, academic and professional writing.
+- Separate NIRVE email/password authentication, password reset and isolated session storage.
+- Secure requests to the existing NIRVE API; the browser uses the same-origin `/nirve-api/analyze` route, rewritten to the standalone NIRVE API.
+- Independent Writing and Thinking scores, task-specific criteria and examiner/teacher/coach feedback.
+- Cognitive analysis, thinking gaps, suggested paragraph rewrite and cognitive map.
+- Evolution Simulator, Critical Thinking Coach exercises and sentence-level proofreading.
+- Local draft recovery and a local archive of complete essays and reports (up to 100).
+- Cloud session summaries, Writing DNA and recurring-weakness sync when signed in.
+- Writing history, report restore, two-report comparison and PDF report export.
+
+**Data boundary:** complete essay bodies and full reports are archived locally in the browser/device. Cloud history stores session summaries and previews; it is not a full cloud backup of the essay archive. NIRVE authentication is separate from NIR Intelligence's host state. The standalone NIRVE app and its database schema are not modified by this integration.
 
 ## AI and API architecture
 
 - The unified chat uses `GroqAiService` and the Cloudflare Worker route `/api/chat`.
 - The Worker calls Groq server-side. The Groq credential is a Worker secret named `GROQ_API_KEY`; it must never be placed in client code.
-- NIRON API requests are routed by the Worker to the existing NIRON service:
-  - `/api/grok`
-  - `/api/vocab`
-  - `/api/dictionary`
-- The Flutter client receives its Worker base URL through the build-time setting `NIRON_API_BASE_URL`.
-- For GitHub Actions builds, configure `NIRON_API_BASE_URL` as a repository Actions variable. For Vercel builds, configure the same variable in the project's Production environment.
-- The Worker restricts browser origins and validates chat request size and message structure.
+- NIRON API requests are routed by the Worker to the existing NIRON service: `/api/grok`, `/api/vocab` and `/api/dictionary`.
+- The Flutter client receives the Worker base URL through `NIRON_API_BASE_URL`.
+- The native NIRVE workspace uses its existing Supabase Auth and NIRVE API. Vercel rewrites `/nirve-api/:path*` to the NIRVE API origin; no Groq key is shipped to the Flutter client.
+- Configure `NIRON_API_BASE_URL` as a GitHub Actions variable and as a Vercel Production environment variable.
 
 Worker endpoint: https://niron-api-bridge.reza-amrlife.workers.dev
 
 ## Current capabilities and limitations
 
-### Implemented
+### Implemented in NIR Intelligence
 
 - Responsive web/mobile layout, navigation, themes and five UI languages: English, Persian, Turkish, Arabic and Chinese; Persian and Arabic layouts support RTL.
-- Nine selectable AI modes with mode-specific instructions, option groups and suggested prompts.
-- Live Groq-backed chat, chat history, saved conversations, profile/settings and local persistence.
-- NIRON API integration for Core analysis, vocabulary and dictionary functions.
-- NIRON Learning Lab, local spaced repetition, grammar notes, practice history, saved outputs, progress and local backup/restore.
-- Local Context Practice and Adaptive Coach logic.
-- Web update handling and synchronization between tabs in the same browser storage context.
-- Flutter analysis and automated tests in the GitHub Actions workflow.
+- Nine shared AI chat modes, live Groq-backed chat, chat history, saved conversations, profile/settings and local persistence.
+- NIRON API integration, Learning Lab, local spaced repetition, grammar notes, practice history, saved outputs, progress and local backup/restore.
+- Native NIRA and NIRON sections remain separate from the NIRVE workspace.
+- GitHub Actions runs Flutter analysis, automated tests, a Web release build and a debug Android APK build.
 
-### Not yet implemented or not equivalent to a dedicated product integration
+### Known limitations / release checks
 
-- No user account authentication, subscription/payment system or cross-device cloud sync.
-- Chat history and NIRON learning data are stored locally on the device/browser. Browser-tab synchronization is not cloud synchronization.
-- NIRVO's microphone/speaking panel and voice sheet are interface elements; live recording, speech recognition and spoken AI responses are not connected.
-- Attachment controls are interface elements; file/image capture and upload are not connected.
-- NIRVO, NIRVE, NIREV, NIRAS, NIRA AI, NIR SIM and CEFR Checker currently use the shared Groq chat service with mode-specific prompts, not each standalone product's own dedicated API/workflow.
-- Context Practice and Adaptive Coach are deterministic local checks and recommendations, not model-generated assessments. They must not be treated as official CEFR or IELTS scoring.
-- Some mode labels and suggested prompts may remain English while the app chrome is localized.
+- NIRVE's complete essay/report archive is local-only; cloud history contains summaries/previews, not full essay bodies.
+- Google sign-in and full account-management flows are not included in the native NIRVE workspace; email/password sign-in, signup and password reset are implemented.
+- Live end-to-end validation of NIRVE authentication, quota handling, analysis and follow-up requests requires a valid test account and the connected production API; GitHub CI does not prove those external services are available.
+- NIRVO microphone/speaking controls and attachment controls in the shared chat are not full live voice or file-upload integrations.
+- Some shared-chat mode labels and suggested prompts may remain English while the app chrome is localized.
 - iOS packaging has not been configured.
+- Do not treat local Context Practice or Adaptive Coach logic as official CEFR or IELTS scoring.
 
 ## Build, test and deployment
 
-The GitHub Actions workflow is `.github/workflows/build.yml`. It runs Flutter analysis and tests, builds a web release and a debug Android APK, and publishes GitHub Pages on pushes to `main`. The connected Vercel project also deploys the web app.
+The GitHub Actions workflow is `.github/workflows/build.yml`. It runs:
+
+- `flutter analyze --no-fatal-infos`
+- `flutter test`
+- `flutter build web --release`
+- `flutter build apk --debug`
+
+The workflow uploads Web and Android build artifacts. GitHub Pages deployment is restricted to pushes to `main`. The connected Vercel project builds the web app from the repository.
 
 For local development, install Flutter stable and run:
 
@@ -88,15 +104,16 @@ flutter run -d chrome
 To build locally:
 
 ```bash
-flutter build web --release --dart-define=NIRON_API_BASE_URL=https://niron-api-bridge.reza-amrlife.workers.dev
+flutter build web --release --base-href / --dart-define=NIRON_API_BASE_URL=https://niron-api-bridge.reza-amrlife.workers.dev
 flutter build apk --debug
 ```
 
-The GitHub Actions workflow generates the Android and web platform folders during CI, so they do not need to be generated manually for the normal hosted build.
+The workflow generates Android and Web platform folders during CI.
 
 ## Data and safety boundaries
 
-- The standalone NIRON repository and its database are separate from this project.
-- NIR Intelligence uses its own local storage keys for its NIRON learning records.
-- Do not copy provider credentials into Flutter/Dart, JavaScript shipped to browsers, or repository files.
-- Before adding cloud sync or authentication, define a separate data migration and privacy plan; do not silently replace local records.
+- The standalone NIRON and NIRVE repositories remain separate from NIR Intelligence.
+- NIRVE uses isolated authentication/session storage and the existing NIRVE API; do not replace or merge it with NIR Intelligence host authentication.
+- Keep provider credentials server-side. Never commit secrets to Flutter/Dart or browser-delivered JavaScript.
+- Do not make database/schema changes as part of this UI integration without explicit approval.
+- Preserve local records and existing NIR Intelligence features when extending sync or storage.
