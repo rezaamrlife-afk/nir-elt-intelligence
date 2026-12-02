@@ -186,6 +186,11 @@ class _NirveScreenState extends State<NirveScreen> {
       // Preserve the complete essay and report locally before attempting cloud sync.
       await _api.saveEssayArchive(essay: essay, context: analysisMode.id, wordCount: wordCount, analysis: result);
       try {
+        await _api.syncEssayArchive();
+      } catch (_) {
+        if (mounted) setState(() => _error = 'Your full report is safe on this device. Sign in to NIR Intelligence to enable cross-device archive sync.');
+      }
+      try {
         await _api.saveSession(result: result.result, wordCount: wordCount, context: analysisMode.id, essay: essay);
       } catch (_) {
         if (mounted) setState(() => _error = 'Analysis completed and saved on this device, but cloud history could not be synced.');
