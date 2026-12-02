@@ -255,9 +255,9 @@ class NirveService {
   Map<String, int> _buildWritingDna(Map<String, dynamic> result) {
     final cognitive = result['cognitive'] is Map ? Map<String,dynamic>.from(result['cognitive']) : <String,dynamic>{};
     final scores = result['scores'] is Map ? Map<String,dynamic>.from(result['scores']) : <String,dynamic>{};
-    final thinking = _profileNum(result['thinking_score']);
-    final writing = _profileNum(result['writing_score']);
-    final band = _profileNum(result['band']);
+    final thinking = _profileNum(result['thinking_score'], 5);
+    final writing = _profileNum(result['writing_score'], 5);
+    final band = _profileNum(result['band'], 5);
     final gaps = result['thinking_gaps'] is List ? result['thinking_gaps'] as List : const [];
     final register = _profileNum(scores['Register'] ?? scores['LR'] ?? scores['GA'], 6);
     final argument = _profileNum(scores['TR'] ?? scores['TA'] ?? scores['Argument'] ?? scores['Task Response'], band);
@@ -269,7 +269,7 @@ class NirveService {
       'academic': pct(writing * 5 + register / 9 * 50),
       'persuasive': pct(argument / 9 * 60 + _profileNum(cognitive['reasoning']) * 4),
       'structural': pct(structure / 9 * 55 + _profileNum(cognitive['structure']) * 4.5),
-      'evidence': pct(_profileNum(cognitive['idea_quality']) * 8 + 20 - gaps.length.clamp(0, 3) * 8),
+      'evidence': pct((_profileNum(cognitive['idea_quality']) * 8 + 20 - (gaps.length.clamp(0, 3) * 8)).clamp(10, 100).toDouble()),
       'vocabulary': pct(vocabulary / 9 * 100),
     };
   }
@@ -336,7 +336,7 @@ class NirveService {
     final rawWeak = prefs.getString('nirve_native_weaknesses_v1');
     if (rawWeak != null) { try { local = (jsonDecode(rawWeak) as List).map((e)=>Map<String,dynamic>.from(e as Map)).toList(); } catch (_) {} }
     for (final label in gaps) {
-      final key = label.toLowerCase().replaceAll(RegExp(r'[^a-z0-9 ]'),'').replaceAll(RegExp(r'\s+'),'_');
+      final key = label.toLowerCase().replaceAll(RegExp(r'[^a-z0-9 ]'),'').replaceAll(RegExp(r'\s+'),'_').substring(0, label.toLowerCase().replaceAll(RegExp(r'[^a-z0-9 ]'),'').replaceAll(RegExp(r'\s+'),'_').length.clamp(0, 60));
       if (key.isEmpty) continue;
       final index = local.indexWhere((e)=>e['key_hash']==key);
       if (index >= 0) {
