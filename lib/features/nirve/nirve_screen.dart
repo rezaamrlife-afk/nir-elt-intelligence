@@ -653,13 +653,13 @@ class _NirveScreenState extends State<NirveScreen> {
         ? const SizedBox.shrink()
         : Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
             const SizedBox(height: 8),
-            Text('$title (\${items.length})', style: const TextStyle(fontWeight: FontWeight.w700)),
+            Text('$title (${items.length})', style: const TextStyle(fontWeight: FontWeight.w700)),
             for (final item in items) ListTile(dense: true, leading: Icon(icon), title: Text(item)),
           ]);
     return _panel(Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
       const Text('Progress Validation', style: TextStyle(fontWeight: FontWeight.w800)),
       const SizedBox(height: 6),
-      Text('Compared with your previous saved report: \${resolved.length} resolved · \${recurring.length} recurring · \${newItems.length} new'),
+      Text('Compared with your previous saved report: ${resolved.length} resolved · ${recurring.length} recurring · ${newItems.length} new'),
       group('Resolved', resolved, Icons.check_circle_outline),
       group('Recurring', recurring, Icons.repeat_rounded),
       group('New', newItems, Icons.fiber_new_rounded),
@@ -753,7 +753,7 @@ class _NirveScreenState extends State<NirveScreen> {
     if (confirmed != true || !mounted) return;
     _editor.clear();
     setState(() {
-      _task.text = 'NEXT PRACTICE · Focus: $focus\${action.isEmpty ? '' : ' · Exercise: $action'}';
+      _task.text = 'NEXT PRACTICE · Focus: $focus${action.isEmpty ? '' : ' · Exercise: $action'}';
       _result = null;
       _analyzedEssay = null;
       _analyzedWordCount = null;
@@ -905,11 +905,11 @@ class _NirveScreenState extends State<NirveScreen> {
         : direction == 'declining'
             ? Icons.trending_down_rounded
             : Icons.trending_flat_rounded;
-    final deltaText = '\${delta > 0 ? '+' : ''}\${delta.toStringAsFixed(1)}';
+    final deltaText = '${delta > 0 ? '+' : ''}${delta.toStringAsFixed(1)}';
     return _panel(Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
       Row(children: [
         const Expanded(child: Text('Band Prediction', style: TextStyle(fontWeight: FontWeight.w800))),
-        Text('\${progress.confidence} confidence', style: Theme.of(context).textTheme.labelSmall),
+        Text('${progress.confidence} confidence', style: Theme.of(context).textTheme.labelSmall),
       ]),
       const SizedBox(height: 10),
       Wrap(spacing: 22, runSpacing: 14, children: [
