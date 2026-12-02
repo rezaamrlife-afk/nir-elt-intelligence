@@ -28,6 +28,8 @@ jobs:
       - run: flutter pub get
       - run: flutter analyze --no-fatal-infos
       - run: flutter test
+      - name: Run NIRVE original-source parity checks
+        run: bash scripts/verify-nirve-original-parity.sh
 
   android:
     runs-on: ubuntu-latest
