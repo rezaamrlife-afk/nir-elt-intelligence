@@ -10,7 +10,7 @@ class NirveService {
 
   static const _supabase = 'https://jfsypzizwfxxsxvvjicf.supabase.co';
   static const _anonKey = 'sb_publishable_KIROxSkPNHRr-r6DDCRaaQ_QLiXi-kU';
-  static const _api = 'https://nirve-nir-academy-ai.vercel.app/api/analyze';
+  static String get _api => kIsWeb ? '/nirve-api/analyze' : 'https://nirve-nir-academy-ai.vercel.app/api/analyze';
   static const _sessionKey = 'nirve_native_session_v1';
 
   Map<String, dynamic>? _session;
@@ -68,6 +68,17 @@ class NirveService {
       await _persist();
     } else {
       throw NirveException('Check your email to confirm your account, then sign in.');
+    }
+  }
+
+  Future<void> sendPasswordReset(String email) async {
+    final response = await http.post(
+      Uri.parse('$_supabase/auth/v1/recover'),
+      headers: {'apikey': _anonKey, 'Content-Type': 'application/json'},
+      body: jsonEncode({'email': email.trim()}),
+    );
+    if (response.statusCode < 200 || response.statusCode >= 300) {
+      throw NirveException(_message(_decode(response), 'Password reset could not be sent.'));
     }
   }
 
