@@ -122,7 +122,7 @@ ${body.toString()}
 <Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/></Relationships>'''))
       ..addFile(_zip('word/document.xml', doc))
       ..addFile(_zip('word/styles.xml', styles));
-    final bytes = Uint8List.fromList(ZipEncoder().encode(archive));
+    final bytes = Uint8List.fromList(ZipEncoder().encode(archive) ?? <int>[]);
     _download(bytes, '${_base(title)}.docx',
         'application/vnd.openxmlformats-officedocument.wordprocessingml.document');
   }
