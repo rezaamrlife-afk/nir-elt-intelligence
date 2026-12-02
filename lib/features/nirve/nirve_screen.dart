@@ -422,7 +422,12 @@ class _NirveScreenState extends State<NirveScreen> {
     setState(() { _busy = true; _error = null; _result = null; _analyzedEssay = null; _analyzedWordCount = null; _analyzedModeLabel = null; _analyzedTask = null; _tab = 1; });
     try {
       final result = await _api.analyze(prompt: prompt, idempotencyKey: _uuid());
-      final previousArchive = await _api.loadEssayArchive();
+      List<Map<String, dynamic>> previousArchive;
+      try {
+        previousArchive = await _api.syncEssayArchive();
+      } catch (_) {
+        previousArchive = await _api.loadEssayArchive();
+      }
       final previousWeaknesses = previousArchive.isNotEmpty && previousArchive.first['result'] is Map
           ? _weaknessesFromResult(Map<String, dynamic>.from(previousArchive.first['result'] as Map))
           : <String>[];
@@ -774,8 +779,6 @@ class _NirveScreenState extends State<NirveScreen> {
       _exerciseIndex = 0;
       _tab = 0;
       _error = null;
-      _hasPreviousReport = false;
-      _previousWeaknesses = [];
     });
   }
 
@@ -1280,16 +1283,24 @@ class _NirveScreenState extends State<NirveScreen> {
     return items;
   }
 
-  void _openArchivedWriting(Map<String,dynamic> row) {
+  Future<void> _openArchivedWriting(Map<String,dynamic> row) async {
     if (row['_local_archive'] != true) return;
     final essay = row['essay']?.toString() ?? '';
     final modeId = row['ctx']?.toString() ?? 'ielts_t2';
     final mode = _modes.where((m)=>m.id==modeId).firstOrNull ?? _modes.first;
     final rawResult = row['result'];
+    final archive = await _api.loadEssayArchive();
+    final currentIndex = archive.indexWhere((item) => item['id']?.toString() == row['id']?.toString());
+    final previous = currentIndex >= 0 && currentIndex + 1 < archive.length ? archive[currentIndex + 1] : null;
+    final previousWeaknesses = previous != null && previous['result'] is Map
+        ? _weaknessesFromResult(Map<String, dynamic>.from(previous['result'] as Map))
+        : <String>[];
     if (rawResult is! Map) {
       setState(() {
         _editor.text = essay;
         _mode = mode;
+        _hasPreviousReport = previous != null;
+        _previousWeaknesses = previousWeaknesses;
         _analyzedEssay = essay;
         _analyzedWordCount = (row['word_count'] as num?)?.toInt();
         _analyzedModeLabel = mode.label;
@@ -1302,8 +1313,8 @@ class _NirveScreenState extends State<NirveScreen> {
     setState(() {
       _editor.text = essay;
       _mode = mode;
-      _hasPreviousReport = false;
-      _previousWeaknesses = [];
+      _hasPreviousReport = previous != null;
+      _previousWeaknesses = previousWeaknesses;
       _analyzedEssay = essay;
       _analyzedWordCount = (row['word_count'] as num?)?.toInt();
       _analyzedModeLabel = mode.label;
