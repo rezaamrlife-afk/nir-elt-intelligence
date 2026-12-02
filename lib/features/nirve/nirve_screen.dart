@@ -127,15 +127,19 @@ class _NirveScreenState extends State<NirveScreen> {
 
   Future<void> _analyze() async {
     final essay = _editor.text.trim();
-    if (_words < 30 || _busy) return;
+    final wordCount = _words;
+    final analysisMode = _mode;
+    final analysisTask = _task.text.trim();
+    final prompt = _prompt(essay);
+    if (wordCount < 30 || _busy) return;
     if (!_api.isSignedIn) { await _auth(); return; }
     setState(() { _busy = true; _error = null; _result = null; _analyzedEssay = null; _analyzedWordCount = null; _analyzedModeLabel = null; _analyzedTask = null; _tab = 1; });
     try {
-      final result = await _api.analyze(prompt: _prompt(essay), idempotencyKey: _uuid());
+      final result = await _api.analyze(prompt: prompt, idempotencyKey: _uuid());
       // Preserve the complete essay and report locally before attempting cloud sync.
-      await _api.saveEssayArchive(essay: essay, context: _mode.id, wordCount: _words, analysis: result);
+      await _api.saveEssayArchive(essay: essay, context: analysisMode.id, wordCount: wordCount, analysis: result);
       try {
-        await _api.saveSession(result: result.result, wordCount: _words, context: _mode.id, essay: essay);
+        await _api.saveSession(result: result.result, wordCount: wordCount, context: analysisMode.id, essay: essay);
       } catch (_) {
         if (mounted) setState(() => _error = 'Analysis completed and saved on this device, but cloud history could not be synced.');
       }
@@ -144,7 +148,7 @@ class _NirveScreenState extends State<NirveScreen> {
       } catch (_) {
         if (mounted && _error == null) setState(() => _error = 'Analysis completed, but Writing DNA could not be synced. Your local report is safe.');
       }
-      if (mounted) setState(() { _result = result; _analyzedEssay = essay; _analyzedWordCount = _words; _analyzedModeLabel = _mode.label; _analyzedTask = _task.text.trim(); _evolution = null; _proofread = null; _exercises = []; _answers.clear(); _exerciseIndex = 0; });
+      if (mounted) setState(() { _result = result; _analyzedEssay = essay; _analyzedWordCount = wordCount; _analyzedModeLabel = analysisMode.label; _analyzedTask = analysisTask; _evolution = null; _proofread = null; _exercises = []; _answers.clear(); _exerciseIndex = 0; });
     } on NirveException catch (e) {
       if (mounted) setState(() => _error = e.message);
     } catch (_) {
@@ -496,7 +500,7 @@ class _NirveScreenState extends State<NirveScreen> {
         Padding(padding:const EdgeInsets.symmetric(horizontal:12),child:Row(children:[
           Expanded(child:SegmentedButton<int>(segments:const[ButtonSegment(value:0,label:Text('Write')),ButtonSegment(value:1,label:Text('Results')),ButtonSegment(value:2,label:Text('History')),ButtonSegment(value:3,label:Text('Memory')),ButtonSegment(value:4,label:Text('Profile'))],selected:{_tab},onSelectionChanged:(v)=>setState(()=>_tab=v.first))),
           const SizedBox(width:8),
-          PopupMenuButton<_Mode>(tooltip:'Writing mode',onSelected:(m)=>setState((){_mode=m;_result=null;_analyzedEssay=null;_analyzedWordCount=null;_analyzedModeLabel=null;_analyzedTask=null;}),itemBuilder:(_)=>_modes.map((m)=>PopupMenuItem(value:m,child:Text(m.label))).toList(),child:Chip(avatar:const Icon(Icons.tune_rounded,size:16),label:Text(_mode.label))),
+          PopupMenuButton<_Mode>(tooltip:'Writing mode',onSelected:_busy?null:(m)=>setState((){_mode=m;_result=null;_analyzedEssay=null;_analyzedWordCount=null;_analyzedModeLabel=null;_analyzedTask=null;}),itemBuilder:(_)=>_modes.map((m)=>PopupMenuItem(value:m,child:Text(m.label))).toList(),child:Chip(avatar:const Icon(Icons.tune_rounded,size:16),label:Text(_mode.label))),
         ])),
         Expanded(child:_tab==0?_writing():_tab==1?SingleChildScrollView(padding:const EdgeInsets.all(16),child:_results()):_tab==2?_history():_tab==3?_dna():_profile()),
       ]),
@@ -708,17 +712,17 @@ class _NirveScreenState extends State<NirveScreen> {
     _panel(Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
       Row(children:[Expanded(child:Text(_mode.label,style:Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight:FontWeight.w700))),Text(_mode.min>0?'Min. ${_mode.min} words':'Open writing',style:Theme.of(context).textTheme.labelSmall)]),
       const SizedBox(height:8),Text(_mode.prompt),
-      const SizedBox(height:8),TextField(controller:_task,maxLines:2,decoration:const InputDecoration(labelText:'Task prompt (editable)',border:OutlineInputBorder())),
+      const SizedBox(height:8),TextField(controller:_task,maxLines:2,readOnly:_busy,decoration:const InputDecoration(labelText:'Task prompt (editable)',border:OutlineInputBorder())),
     ])),
     _panel(Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
       const Text('Writing workspace',style:TextStyle(fontWeight:FontWeight.w700)),const SizedBox(height:10),
-      TextField(controller:_editor,minLines:14,maxLines:null,keyboardType:TextInputType.multiline,decoration:const InputDecoration(hintText:'Start writing here…',alignLabelWithHint:true,border:OutlineInputBorder())),
+      TextField(controller:_editor,minLines:14,maxLines:null,readOnly:_busy,keyboardType:TextInputType.multiline,decoration:const InputDecoration(hintText:'Start writing here…',alignLabelWithHint:true,border:OutlineInputBorder())),
       const SizedBox(height:8),
       if(_mode.min>0) LinearProgressIndicator(value:(_words/_mode.min).clamp(0.0,1.0)),
       if(_mode.min>0) Text('$_words / ${_mode.min} words',style:Theme.of(context).textTheme.labelSmall),
     ])),
     Row(children:[
-      OutlinedButton.icon(onPressed:(){_editor.clear();setState(()=>{_result=null;_analyzedEssay=null;_analyzedWordCount=null;_analyzedModeLabel=null;_analyzedTask=null;});},icon:const Icon(Icons.delete_outline),label:const Text('Clear')),
+      OutlinedButton.icon(onPressed:_busy?null:(){_editor.clear();setState(()=>{_result=null;_analyzedEssay=null;_analyzedWordCount=null;_analyzedModeLabel=null;_analyzedTask=null;});},icon:const Icon(Icons.delete_outline),label:const Text('Clear')),
       const Spacer(),
       FilledButton.icon(onPressed:_busy||_words<30?null:_analyze,icon:_busy?const SizedBox(width:16,height:16,child:CircularProgressIndicator(strokeWidth:2)):const Icon(Icons.auto_awesome),label:Text(_busy?'Analysing…':'Analyse writing')),
     ]),
