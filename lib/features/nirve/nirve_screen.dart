@@ -97,12 +97,15 @@ class _NirveScreenState extends State<NirveScreen> {
           });
         },
       );
-      await _tts.awaitSpeakCompletion(true);
-      await _tts.setLanguage(_speechLocale);
-      await _tts.setSpeechRate(0.48);
     } catch (_) {
       _speechReady = false;
     }
+    // Text-to-speech failure must not disable microphone dictation.
+    try {
+      await _tts.awaitSpeakCompletion(true);
+      await _tts.setLanguage(_speechLocale);
+      await _tts.setSpeechRate(0.48);
+    } catch (_) {}
     if (mounted) setState(() {});
   }
 
@@ -118,7 +121,7 @@ class _NirveScreenState extends State<NirveScreen> {
         return;
       }
     }
-    await _tts.stop();
+    try { await _tts.stop(); } catch (_) {}
     _dictationBase = _editor.text.trimRight();
     _lastCommittedSpeech = '';
     try {
@@ -194,8 +197,8 @@ class _NirveScreenState extends State<NirveScreen> {
       if (mounted) setState(() => _voiceMessage = 'Write something first.');
       return;
     }
-    await _speech.stop();
-    await _tts.stop();
+    try { await _speech.stop(); } catch (_) {}
+    try { await _tts.stop(); } catch (_) {}
     if (mounted) setState(() { _isDictating = false; _isReading = true; _voiceMessage = 'Reading your writing…'; });
     try {
       await _tts.setLanguage(_speechLocale);
@@ -307,7 +310,7 @@ class _NirveScreenState extends State<NirveScreen> {
     SharedPreferences.getInstance().then((p) => p.setString(_draftKey, _editor.text));
   }
   @override
-  void dispose() { _examTicker?.cancel(); _speech.stop(); _tts.stop(); _editor.removeListener(_onEdit); _editor.dispose(); _task.dispose(); _answer.dispose(); super.dispose(); }
+  void dispose() { _examTicker?.cancel(); unawaited(_speech.stop().catchError((_) {})); unawaited(_tts.stop().catchError((_) {})); _editor.removeListener(_onEdit); _editor.dispose(); _task.dispose(); _answer.dispose(); super.dispose(); }
 
   Duration _examDurationForMode(_Mode mode) => switch (mode.id) {
     'ielts_t2' => const Duration(minutes: 40),
