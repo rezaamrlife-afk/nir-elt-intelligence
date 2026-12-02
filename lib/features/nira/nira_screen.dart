@@ -48,6 +48,7 @@ class _NiraScreenState extends State<NiraScreen> {
   String _band = '6.0–6.5';
   String _ieltsType = 'Academic Writing Task 2';
   String _feedback = 'Direct correction';
+  String _errorContextNote = '';
   String _assistantMode = 'Teacher Mode';
   String _assistantSubmode = '';
   String _assistantDetail = '';
@@ -95,6 +96,7 @@ class _NiraScreenState extends State<NiraScreen> {
   String? _error;
   String _result = '';
   final Map<_NiraTool, String> _toolResults = {};
+  final Map<_NiraTool, Map<String, String>> _toolDrafts = {};
   bool _savedBusy = false;
   bool _showSavedWork = false;
   bool _showHistory = false;
@@ -837,11 +839,28 @@ RESPONSE STANDARDS:
         _ => const [],
       };
 
-  void _openNextTool(_NiraTool next) {
+  void _openNextTool(_NiraTool next) => _switchTool(next);
+
+  void _switchTool(_NiraTool next) {
+    if (next == _tool || _busy) return;
     final previousTool = _tool;
     final previousResult = _result;
+    final previousTopic = _topic.text;
+    final previousLevel = _level;
+    final previousFocus = _focus;
+
     setState(() {
+      _toolDrafts[previousTool] = {
+        'topic': previousTopic,
+        'level': previousLevel,
+        'focus': previousFocus,
+      };
       _toolResults[previousTool] = previousResult;
+
+      final draft = _toolDrafts[next];
+      _topic.text = draft?['topic'] ?? 'General English';
+      _level = draft?['level'] ?? 'B1';
+      _focus = draft?['focus'] ?? 'Grammar';
       _tool = next;
       _result = _toolResults[next] ?? '';
       _showOverview = false;
@@ -850,24 +869,1674 @@ RESPONSE STANDARDS:
       _showAnalytics = false;
       _showProfile = false;
       _error = null;
-      if (_topic.text.trim().isEmpty) _topic.text = 'General English';
-      if (next == _NiraTool.error && previousTool == _NiraTool.ielts) {
+
+      // Keep each tool's own draft, while deliberately carrying context
+      // across the same workflows offered by the original NIRA workspace.
+      if (previousTool == _NiraTool.lesson &&
+          (next == _NiraTool.worksheet || next == _NiraTool.error)) {
+        _topic.text = previousTopic;
+        _level = previousLevel;
+        if (next == _NiraTool.worksheet) _focus = previousFocus;
+      }
+
+      if (previousTool == _NiraTool.ielts && next == _NiraTool.error) {
         _level = 'IELTS';
         _feedback = 'IELTS Writing assessment';
-        _studentText.clear();
-      } else if (next == _NiraTool.error && previousTool != _NiraTool.error) {
-        _studentText.clear();
+      } else if (previousTool == _NiraTool.ielts && next == _NiraTool.worksheet) {
+        final bandNumber = double.tryParse(_band.split(RegExp(r'[^0-9.]')).first) ?? 6.0;
+        _level = bandNumber >= 7 ? 'C1' : 'B2';
+        _focus = _ieltsType.contains('Reading') ? 'Reading'
+            : _ieltsType.contains('Speaking') ? 'Speaking'
+            : _ieltsType.contains('Listening') ? 'Listening' : 'Writing';
+        _topic.text = previousTopic;
       }
-      if (next == _NiraTool.worksheet) {
-        if (previousTool == _NiraTool.error) _focus = 'Writing';
-        if (previousTool == _NiraTool.ielts) {
-          _focus = _ieltsType.contains('Reading') ? 'Reading'
-              : _ieltsType.contains('Speaking') ? 'Speaking'
-              : _ieltsType.contains('Listening') ? 'Listening' : 'Writing';
+
+      if (previousTool == _NiraTool.error && next == _NiraTool.worksheet) {
+        final studentText = _studentText.text.trim();
+        _topic.text = studentText.isEmpty
+            ? 'Feedback practice'
+            : studentText.substring(0, studentText.length > 60 ? 60 : studentText.length)
+                .replaceAll(RegExp(r'\\s+\\S*
+
+  Widget _field(
+    String label,
+    TextEditingController controller, {
+    int lines = 1,
+    String? hint,
+  }) {
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 14),
+      child: TextField(
+        controller: controller,
+        minLines: lines,
+        maxLines: lines == 1 ? 1 : lines,
+        decoration: InputDecoration(
+          labelText: label,
+          hintText: hint,
+          border: const OutlineInputBorder(),
+          alignLabelWithHint: lines > 1,
+        ),
+      ),
+    );
+  }
+
+  Widget _select<T>({
+    required String label,
+    required T value,
+    required List<T> values,
+    required String Function(T) title,
+    required ValueChanged<T?> onChanged,
+  }) {
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 14),
+      child: DropdownButtonFormField<T>(
+        value: value,
+        isExpanded: true,
+        decoration: InputDecoration(labelText: label, border: const OutlineInputBorder()),
+        items: values
+            .map((v) => DropdownMenuItem<T>(
+                  value: v,
+                  child: Text(title(v), maxLines: 1, overflow: TextOverflow.ellipsis),
+                ))
+            .toList(),
+        onChanged: onChanged,
+      ),
+    );
+  }
+
+  Widget _sectionHeading(String number, String title, String subtitle) {
+    final cs = Theme.of(context).colorScheme;
+    return Padding(
+      padding: const EdgeInsets.only(top: 8, bottom: 12),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.center,
+        children: [
+          Container(
+            width: 30,
+            height: 30,
+            alignment: Alignment.center,
+            decoration: BoxDecoration(
+              color: cs.primary.withOpacity(.12),
+              borderRadius: BorderRadius.circular(9),
+            ),
+            child: Text(number, style: TextStyle(color: cs.primary, fontWeight: FontWeight.w800)),
+          ),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(title, style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 15)),
+                Text(subtitle, style: Theme.of(context).textTheme.bodySmall),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _levelChoices({bool includeIelts = false}) {
+    final values = ['A1', 'A2', 'B1', 'B2', 'C1', 'C2', if (includeIelts) 'IELTS'];
+    return Wrap(
+      spacing: 8,
+      runSpacing: 8,
+      children: [
+        for (final level in values)
+          ChoiceChip(
+            label: Text(level),
+            selected: _level == level,
+            onSelected: (selected) {
+              if (selected) setState(() => _level = level);
+            },
+          ),
+      ],
+    );
+  }
+
+  Widget _buildIeltsFields() {
+    const taskTypes = <String, String>{
+      'Academic Writing Task 1': 'Charts, graphs, tables, diagrams and process maps',
+      'Academic Writing Task 2': 'Opinion, discussion, problem–solution and two-part essays',
+      'General Training Writing Task 1': 'Formal, semi-formal and informal letters',
+      'Academic Reading': 'Academic passage with exam-style comprehension questions',
+      'Speaking Part 1': 'Familiar topics and natural examiner questions',
+      'Speaking Part 2': 'Cue card, preparation time and individual long turn',
+      'Speaking Part 3': 'Abstract discussion and analytical follow-up questions',
+      'Listening Practice (Transcript + Questions)': 'Transcript-based listening practice with questions and answer key',
+    };
+    const bands = ['5.0–5.5', '6.0–6.5', '7.0–7.5', '8.0+'];
+    const topics = ['Renewable Energy', 'Urbanisation', 'Digital Technology', 'Education Systems', 'Climate Change', 'Health & Medicine'];
+    const includes = [
+      'Model Answer',
+      'Band Notes',
+      'Examiner Tips',
+      'Vocabulary',
+      'Band 6/7/8 Answers',
+      'Assessment Criteria',
+    ];
+    final cs = Theme.of(context).colorScheme;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        _sectionHeading('1', 'Task type', 'Choose the exact IELTS format to generate'),
+        LayoutBuilder(builder: (context, constraints) {
+          final columns = constraints.maxWidth > 600 ? 2 : 1;
+          return GridView.count(
+            crossAxisCount: columns,
+            shrinkWrap: true,
+            physics: const NeverScrollableScrollPhysics(),
+            mainAxisSpacing: 8,
+            crossAxisSpacing: 8,
+            childAspectRatio: columns == 2 ? 3.7 : 4.5,
+            children: [
+              for (final entry in taskTypes.entries)
+                InkWell(
+                  borderRadius: BorderRadius.circular(12),
+                  onTap: () => setState(() => _ieltsType = entry.key),
+                  child: AnimatedContainer(
+                    duration: const Duration(milliseconds: 160),
+                    padding: const EdgeInsets.all(11),
+                    decoration: BoxDecoration(
+                      color: _ieltsType == entry.key ? cs.primary.withOpacity(.09) : cs.surface,
+                      borderRadius: BorderRadius.circular(12),
+                      border: Border.all(
+                        color: _ieltsType == entry.key ? cs.primary : cs.outlineVariant,
+                        width: _ieltsType == entry.key ? 1.5 : 1,
+                      ),
+                    ),
+                    child: Row(
+                      children: [
+                        Icon(_ieltsType == entry.key ? Icons.radio_button_checked : Icons.radio_button_unchecked,
+                          color: _ieltsType == entry.key ? cs.primary : cs.onSurfaceVariant, size: 19),
+                        const SizedBox(width: 9),
+                        Expanded(
+                          child: Column(
+                            mainAxisAlignment: MainAxisAlignment.center,
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(entry.key, maxLines: 1, overflow: TextOverflow.ellipsis,
+                                style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 12)),
+                              const SizedBox(height: 2),
+                              Text(entry.value, maxLines: 2, overflow: TextOverflow.ellipsis,
+                                style: Theme.of(context).textTheme.bodySmall),
+                            ],
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+            ],
+          );
+        }),
+        const SizedBox(height: 14),
+        _sectionHeading('2', 'Target band', 'Calibrate vocabulary, complexity and model responses'),
+        Wrap(
+          spacing: 8,
+          runSpacing: 8,
+          children: [
+            for (final band in bands)
+              ChoiceChip(
+                label: Text(band),
+                selected: _band == band,
+                onSelected: (selected) { if (selected) setState(() => _band = band); },
+              ),
+          ],
+        ),
+        _sectionHeading('3', 'Topic', 'Choose a suggested subject or enter your own'),
+        _field('IELTS topic', _topic, hint: 'e.g. Renewable energy, urbanisation, digital technology'),
+        Wrap(
+          spacing: 7,
+          runSpacing: 7,
+          children: [
+            for (final topic in topics)
+              ActionChip(
+                label: Text(topic),
+                onPressed: () => setState(() => _topic.text = topic),
+              ),
+          ],
+        ),
+        _sectionHeading('4', 'Include in output', 'Select all supporting components you need'),
+        Wrap(
+          spacing: 8,
+          runSpacing: 8,
+          children: [
+            for (final item in includes)
+              FilterChip(
+                label: Text(item),
+                selected: _ieltsIncludes.contains(item),
+                onSelected: (selected) => setState(() {
+                  if (selected) {
+                    _ieltsIncludes.add(item);
+                  } else {
+                    _ieltsIncludes.remove(item);
+                  }
+                }),
+              ),
+          ],
+        ),
+      ],
+    );
+  }
+
+  Widget _buildErrorFields() {
+    const feedbackTypes = <String, String>{
+      'Direct correction': 'Corrected text with clear explanations for each error',
+      'Coded feedback': 'Standard ELT codes: WW, WF, T, Sp, P, Agr, WO and Art',
+      'Metalinguistic feedback': 'Explain the linguistic rule behind each error',
+      'IELTS Writing assessment': 'Four IELTS criteria with a justified estimated band',
+    };
+    final cs = Theme.of(context).colorScheme;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        _sectionHeading('1', 'Feedback approach', 'Choose how errors should be identified and explained'),
+        for (final entry in feedbackTypes.entries)
+          Padding(
+            padding: const EdgeInsets.only(bottom: 8),
+            child: InkWell(
+              borderRadius: BorderRadius.circular(12),
+              onTap: () => setState(() => _feedback = entry.key),
+              child: AnimatedContainer(
+                duration: const Duration(milliseconds: 160),
+                padding: const EdgeInsets.all(13),
+                decoration: BoxDecoration(
+                  color: _feedback == entry.key ? cs.primary.withOpacity(.09) : cs.surface,
+                  borderRadius: BorderRadius.circular(12),
+                  border: Border.all(
+                    color: _feedback == entry.key ? cs.primary : cs.outlineVariant,
+                    width: _feedback == entry.key ? 1.5 : 1,
+                  ),
+                ),
+                child: Row(
+                  children: [
+                    Icon(_feedback == entry.key ? Icons.check_circle : Icons.circle_outlined,
+                      color: _feedback == entry.key ? cs.primary : cs.onSurfaceVariant),
+                    const SizedBox(width: 11),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(entry.key, style: const TextStyle(fontWeight: FontWeight.w700)),
+                          Text(entry.value, style: Theme.of(context).textTheme.bodySmall),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        _sectionHeading('2', 'Student level', 'Set the level used to calibrate explanations and feedback'),
+        _levelChoices(includeIelts: true),
+        if (_errorContextNote.isNotEmpty) ...[
+          Container(
+            margin: const EdgeInsets.only(bottom: 12),
+            padding: const EdgeInsets.all(11),
+            decoration: BoxDecoration(
+              color: cs.primary.withOpacity(.07),
+              borderRadius: BorderRadius.circular(10),
+              border: Border.all(color: cs.primary.withOpacity(.2)),
+            ),
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Icon(Icons.info_outline_rounded, size: 18, color: cs.primary),
+                const SizedBox(width: 8),
+                Expanded(child: Text(_errorContextNote, style: Theme.of(context).textTheme.bodySmall)),
+              ],
+            ),
+          ),
+        ],
+        _sectionHeading('3', 'Student writing', 'Paste the learner text for analysis · maximum 400 words'),
+        TextField(
+          controller: _studentText,
+          minLines: 8,
+          maxLines: 14,
+          keyboardType: TextInputType.multiline,
+          decoration: const InputDecoration(
+            hintText: 'Paste the student’s writing here…',
+            alignLabelWithHint: true,
+            border: OutlineInputBorder(),
+          ),
+        ),
+        const SizedBox(height: 7),
+        Row(
+          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          children: [
+            Text('Live word count', style: Theme.of(context).textTheme.bodySmall),
+            Text(
+              '$_studentWordCount / 400 words',
+              style: TextStyle(
+                color: _studentWordCount > 400 ? cs.error : cs.onSurfaceVariant,
+                fontWeight: FontWeight.w700,
+                fontFeatures: const [],
+              ),
+            ),
+          ],
+        ),
+        if (_studentWordCount > 400)
+          Padding(
+            padding: const EdgeInsets.only(top: 6),
+            child: Text('Please shorten the writing to 400 words or fewer before generating feedback.',
+              style: TextStyle(color: cs.error, fontSize: 12)),
+          ),
+      ],
+    );
+  }
+
+  Widget _buildWorksheetFields() {
+    const focusOptions = ['Grammar', 'Vocabulary', 'Reading', 'Writing', 'Mixed Skills', 'Speaking', 'Listening', 'Integrated Skills'];
+    const exerciseTypes = [
+      'Gap-fill',
+      'Multiple Choice',
+      'Feedback Practice',
+      'Matching',
+      'Word Order',
+      'Short Answer',
+      'Translation',
+      'Writing Task',
+    ];
+    const levels = ['A1', 'A2', 'B1', 'B2', 'C1', 'C2'];
+    final cs = Theme.of(context).colorScheme;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        _sectionHeading('1', 'Skill focus', 'Choose the main classroom skill or an integrated focus'),
+        Wrap(
+          spacing: 8,
+          runSpacing: 8,
+          children: [
+            for (final focus in focusOptions)
+              ChoiceChip(
+                label: Text(focus),
+                selected: _focus == focus,
+                onSelected: (selected) { if (selected) setState(() => _focus = focus); },
+              ),
+          ],
+        ),
+        _sectionHeading('2', 'CEFR level', 'Match task complexity and language demand to learners'),
+        Wrap(
+          spacing: 8,
+          runSpacing: 8,
+          children: [
+            for (final level in levels)
+              ChoiceChip(
+                label: Text(level),
+                selected: _level == level,
+                onSelected: (selected) { if (selected) setState(() => _level = level); },
+              ),
+          ],
+        ),
+        _sectionHeading('3', 'Topic and grammar point', 'Specify the content learners will practise'),
+        _field('Worksheet topic', _topic, hint: 'e.g. Present Perfect, Conditionals, Travel Vocabulary'),
+        _sectionHeading('4', 'Exercise types', 'Choose one or more activity formats'),
+        Wrap(
+          spacing: 8,
+          runSpacing: 8,
+          children: [
+            for (final type in exerciseTypes)
+              FilterChip(
+                label: Text(type),
+                selected: _worksheetExerciseTypes.contains(type),
+                onSelected: (selected) => setState(() {
+                  if (selected) {
+                    _worksheetExerciseTypes.add(type);
+                  } else {
+                    _worksheetExerciseTypes.remove(type);
+                  }
+                  _exerciseTypesController.text = _worksheetExerciseTypes.join(', ');
+                }),
+              ),
+          ],
+        ),
+        _sectionHeading('5', 'Worksheet options', 'Control answer key and teacher-facing support'),
+        _select<String>(
+          label: 'Answer key',
+          value: _worksheetAnswerKey,
+          values: const ['Include answer key', 'No answer key', 'Separate page'],
+          title: (v) => v,
+          onChanged: (v) => setState(() => _worksheetAnswerKey = v ?? _worksheetAnswerKey),
+        ),
+        SwitchListTile(
+          contentPadding: EdgeInsets.zero,
+          title: const Text('Include teacher notes'),
+          subtitle: const Text('Add concise delivery guidance and teaching notes'),
+          value: _includeTeacherNotes,
+          onChanged: (value) => setState(() => _includeTeacherNotes = value),
+        ),
+        if (_focus == 'Vocabulary' && (_level == 'A1' || _level == 'A2'))
+          Container(
+            margin: const EdgeInsets.only(top: 4),
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+            decoration: BoxDecoration(
+              color: cs.primary.withOpacity(.07),
+              borderRadius: BorderRadius.circular(12),
+              border: Border.all(color: cs.primary.withOpacity(.25)),
+            ),
+            child: SwitchListTile(
+              contentPadding: EdgeInsets.zero,
+              title: const Text('Add vocabulary images'),
+              subtitle: const Text('Find up to four concrete vocabulary images for A1/A2 worksheets'),
+              value: _includeVocabularyImages,
+              onChanged: (value) => setState(() => _includeVocabularyImages = value),
+            ),
+          ),
+      ],
+    );
+  }
+
+  Widget _buildToolFields() {
+    if (_tool == _NiraTool.ielts) return _buildIeltsFields();
+    if (_tool == _NiraTool.error) return _buildErrorFields();
+    if (_tool == _NiraTool.worksheet) return _buildWorksheetFields();
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        if (_tool == _NiraTool.library) ...[
+          _select<String>(
+            label: 'Curated ELT prompt',
+            value: _libraryTitle,
+            values: _libraryPrompts.keys.toList(),
+            title: (v) => v,
+            onChanged: (v) => setState(() => _libraryTitle = v ?? _libraryTitle),
+          ),
+          const Text('Select a ready-to-use prompt from the original NIRA prompt bank. NIRA will generate the requested teaching material using this prompt.'),
+          const SizedBox(height: 12),
+        ],
+        if (_tool != _NiraTool.assistant && _tool != _NiraTool.library) _field('Topic', _topic, hint: 'Enter the lesson or task topic'),
+        if (_tool == _NiraTool.lesson || _tool == _NiraTool.worksheet) ...[
+          _select<String>(
+            label: 'Skill focus',
+            value: _focus,
+            values: const ['Grammar', 'Vocabulary', 'Speaking', 'Listening', 'Reading', 'Writing', 'Integrated Skills'],
+            title: (v) => v,
+            onChanged: (v) => setState(() => _focus = v ?? _focus),
+          ),
+        ],
+        if (_tool == _NiraTool.lesson)
+          _select<String>(
+            label: 'Lesson duration',
+            value: _duration,
+            values: const ['30 minutes', '45 minutes', '60 minutes', '90 minutes', '120 minutes'],
+            title: (v) => v,
+            onChanged: (v) => setState(() => _duration = v ?? _duration),
+          ),
+        if (_tool == _NiraTool.lesson) ...[
+          _select<String>(
+            label: 'Class size',
+            value: _lessonClassSize,
+            values: const ['Small (5–10)', 'Standard (15–20)', 'Large (25–30)', 'Online 1-to-1'],
+            title: (v) => v,
+            onChanged: (v) => setState(() => _lessonClassSize = v ?? _lessonClassSize),
+          ),
+          const Text('Lesson stages · select the stages to include', style: TextStyle(fontWeight: FontWeight.w600)),
+          Wrap(spacing: 8, runSpacing: 4, children: [
+            for (final stage in const ['Warm-Up (5–10 min)', 'Presentation (10–15 min)', 'Controlled Practice (10–15 min)', 'Freer Production (10–15 min)', 'Wrap-Up & Feedback (5 min)'])
+              FilterChip(
+                label: Text(stage),
+                selected: _lessonStages.contains(stage),
+                onSelected: (selected) => setState(() {
+                  if (selected) { _lessonStages.add(stage); } else { _lessonStages.remove(stage); }
+                }),
+              ),
+          ]),
+          _field('Coursebook unit content (optional)', _unit, lines: 4),
+        ],
+        if (_tool == _NiraTool.prompt) ...[
+          _select<String>(
+            label: 'User role',
+            value: _promptRole,
+            values: const ['Teacher', 'Student'],
+            title: (v) => v,
+            onChanged: (v) => setState(() => _promptRole = v ?? _promptRole),
+          ),
+          _select<String>(
+            label: 'Goal',
+            value: _promptGoal,
+            values: const [
+              'Create a detailed lesson plan',
+              'Generate an engaging classroom activity',
+              'Design a printable worksheet',
+              'Build a test or quiz',
+              'Correct student errors with detailed feedback',
+              'Generate an academic writing task',
+              'Create speaking discussion questions',
+              'Design a vocabulary practice set',
+              'Create a reading comprehension passage',
+              'Generate an IELTS-style exam task',
+              'Practice IELTS Writing Task 2 essay',
+              'Practice IELTS Speaking Part 2 cue card',
+              'Improve everyday English conversation skills',
+              'Expand vocabulary with example sentences',
+              'Practice English grammar with exercises',
+              'Get feedback on my English writing',
+            ],
+            title: (v) => v,
+            onChanged: (v) => setState(() => _promptGoal = v ?? _promptGoal),
+          ),
+          _select<String>(
+            label: 'Prompt type',
+            value: _promptType,
+            values: const ['Advanced structured professional prompt', 'Simple, concise prompt', 'Classroom-ready activity with full instructions'],
+            title: (v) => v,
+            onChanged: (v) => setState(() => _promptType = v ?? _promptType),
+          ),
+          _select<String>(
+            label: 'Detail level',
+            value: _promptDetail,
+            values: const ['detailed with step-by-step instructions', 'medium length', 'short and concise'],
+            title: (v) => v,
+            onChanged: (v) => setState(() => _promptDetail = v ?? _promptDetail),
+          ),
+          _select<String>(
+            label: 'Style',
+            value: _promptStyle,
+            values: const ['formal and academic', 'creative and engaging', 'rigorous exam-style', 'warm and conversational'],
+            title: (v) => v,
+            onChanged: (v) => setState(() => _promptStyle = v ?? _promptStyle),
+          ),
+          if (_promptRole == 'Teacher')
+            _select<String>(
+              label: 'Class size',
+              value: _promptClassSize,
+              values: const [
+                'a standard class of 15–20 adult learners',
+                'a small group of 5–10 learners',
+                'a large class of 25–35 learners',
+                'a 1-to-1 private lesson',
+                'an online class',
+              ],
+              title: (v) => v,
+              onChanged: (v) => setState(() => _promptClassSize = v ?? _promptClassSize),
+            ),
+        ],
+        if (_tool == _NiraTool.ielts) ...[
+          const Text('Include in output', style: TextStyle(fontWeight: FontWeight.w600)),
+          Wrap(spacing: 8, runSpacing: 4, children: [
+            for (final item in const ['Model Answer', 'Band Notes', 'Examiner Tips', 'Assessment Criteria'])
+              FilterChip(
+                label: Text(item),
+                selected: _ieltsIncludes.contains(item),
+                onSelected: (selected) => setState(() {
+                  if (selected) { _ieltsIncludes.add(item); } else { _ieltsIncludes.remove(item); }
+                }),
+              ),
+          ]),
+          _select<String>(
+            label: 'IELTS task',
+            value: _ieltsType,
+            values: const ['Academic Writing Task 1', 'Academic Writing Task 2', 'General Training Writing Task 1', 'Speaking Part 1', 'Speaking Part 2', 'Speaking Part 3', 'Academic Reading', 'Listening Practice (Transcript + Questions)'],
+            title: (v) => v,
+            onChanged: (v) => setState(() => _ieltsType = v ?? _ieltsType),
+          ),
+          _select<String>(
+            label: 'Target band',
+            value: _band,
+            values: const ['5.0', '5.5', '6.0', '6.5', '7.0', '7.5', '8.0', '8.5', '9.0'],
+            title: (v) => v,
+            onChanged: (v) => setState(() => _band = v ?? _band),
+          ),
+        ],
+        if (_tool == _NiraTool.error) ...[
+          _select<String>(
+            label: 'Feedback type',
+            value: _feedback,
+            values: const ['Direct correction', 'Coded feedback', 'Metalinguistic feedback', 'IELTS Writing assessment'],
+            title: (v) => v,
+            onChanged: (v) => setState(() => _feedback = v ?? _feedback),
+          ),
+          _field('Student writing (maximum 400 words)', _studentText, lines: 7, hint: 'Paste the student text here'),
+        ],
+        if (_tool == _NiraTool.worksheet) ...[
+          if (_focus == 'Vocabulary' && (_level == 'A1' || _level == 'A2'))
+            SwitchListTile(
+              contentPadding: EdgeInsets.zero,
+              title: const Text('Add vocabulary images'),
+              subtitle: const Text('Find up to four concrete vocabulary images for this A1/A2 worksheet'),
+              value: _includeVocabularyImages,
+              onChanged: (value) => setState(() => _includeVocabularyImages = value),
+            ),
+          const Text('Exercise types · choose all that apply', style: TextStyle(fontWeight: FontWeight.w600)),
+          Wrap(spacing: 8, runSpacing: 4, children: [
+            for (final type in const ['Gap-fill', 'Multiple Choice', 'Feedback Practice', 'Matching', 'Word Order', 'Short Answer', 'Translation', 'Writing Task'])
+              FilterChip(
+                label: Text(type),
+                selected: _worksheetExerciseTypes.contains(type),
+                onSelected: (selected) => setState(() {
+                  if (selected) { _worksheetExerciseTypes.add(type); } else { _worksheetExerciseTypes.remove(type); }
+                  _exerciseTypesController.text = _worksheetExerciseTypes.join(', ');
+                }),
+              ),
+          ]),
+          _select<String>(
+            label: 'Answer key',
+            value: _worksheetAnswerKey,
+            values: const ['Include answer key', 'No answer key', 'Separate page'],
+            title: (v) => v,
+            onChanged: (v) => setState(() => _worksheetAnswerKey = v ?? _worksheetAnswerKey),
+          ),
+          SwitchListTile(
+            contentPadding: EdgeInsets.zero,
+            title: const Text('Include teacher notes'),
+            value: _includeTeacherNotes,
+            onChanged: (v) => setState(() => _includeTeacherNotes = v),
+          ),
+        ],
+        if (_tool == _NiraTool.assistant) ...[
+          _select<String>(
+            label: 'Assistant mode',
+            value: _assistantMode,
+            values: const ['Teacher Mode', 'Student Mode', 'Kids Mode', 'Free Chat'],
+            title: (v) => v,
+            onChanged: (v) => setState(() {
+              _assistantMode = v ?? _assistantMode;
+              _assistantSubmode = '';
+              _assistantDetail = '';
+              _assistantHistory.clear();
+            }),
+          ),
+          _select<String>(
+            label: 'ELT Expert Mode',
+            value: _assistantExpert,
+            values: const ['None', 'SLA Expert', 'ELT Methodology Expert', 'CEFR Expert', 'Assessment Expert', 'Linguistics Expert'],
+            title: (v) => v,
+            onChanged: (v) => setState(() {
+              _assistantExpert = v ?? 'None';
+              _assistantHistory.clear();
+            }),
+          ),
+          if ((_assistantSubmodes[_assistantMode] ?? []).isNotEmpty)
+            _select<String>(
+              label: 'Specialist area',
+              value: _assistantSubmode,
+              values: ['', ..._assistantSubmodes[_assistantMode]!],
+              title: (v) => v.isEmpty ? 'General assistance' : v,
+              onChanged: (v) => setState(() {
+                _assistantSubmode = v ?? '';
+                _assistantDetail = '';
+              }),
+            ),
+          if ((_assistantDetails[_assistantSubmode] ?? []).isNotEmpty)
+            _select<String>(
+              label: 'Specific focus',
+              value: _assistantDetail,
+              values: ['', ..._assistantDetails[_assistantSubmode]!],
+              title: (v) => v.isEmpty ? 'All areas' : v,
+              onChanged: (v) => setState(() => _assistantDetail = v ?? ''),
+            ),
+          if (_assistantHistory.isNotEmpty)
+            Container(
+              constraints: const BoxConstraints(maxHeight: 420),
+              padding: const EdgeInsets.all(12),
+              decoration: BoxDecoration(
+                borderRadius: BorderRadius.circular(16),
+                border: Border.all(color: Theme.of(context).colorScheme.outlineVariant),
+              ),
+              child: ListView.builder(
+                shrinkWrap: true,
+                itemCount: _assistantHistory.length,
+                itemBuilder: (context, index) {
+                  final message = _assistantHistory[index];
+                  final isUser = message['role'] == 'user';
+                  return Align(
+                    alignment: isUser ? AlignmentDirectional.centerEnd : AlignmentDirectional.centerStart,
+                    child: Container(
+                      constraints: const BoxConstraints(maxWidth: 560),
+                      margin: const EdgeInsets.only(bottom: 8),
+                      padding: const EdgeInsets.all(12),
+                      decoration: BoxDecoration(
+                        color: isUser ? Theme.of(context).colorScheme.primaryContainer : Theme.of(context).colorScheme.surfaceContainerHighest,
+                        borderRadius: BorderRadius.circular(14),
+                      ),
+                      child: SelectableText(message['content'] ?? ''),
+                    ),
+                  );
+                },
+              ),
+            ),
+          if (_assistantHistory.isNotEmpty)
+            Wrap(spacing: 6, runSpacing: 6, children: [
+              _assistantAction('New conversation', () => setState(() {
+                _assistantHistory.clear();
+                _assistantText.clear();
+              }), Icons.add_comment_outlined),
+              if (_assistantMode != 'Free Chat') ...[
+                _assistantAction('Classroom rescue', () => _setAssistantAction('Give me an immediate, practical classroom rescue activity for my current context.'), Icons.emergency_outlined),
+                _assistantAction('Simulate response', () => _setAssistantAction(_assistantMode == 'Teacher Mode' ? 'Simulate a realistic student response to the teaching point we discussed.' : _assistantMode == 'Student Mode' ? 'Simulate examiner feedback on my latest answer.' : 'Act as a fun game character and continue our activity.'), Icons.theater_comedy_outlined),
+                _assistantAction('Adjust difficulty', () => _setAssistantAction('Adjust the difficulty of your last response: provide a simpler and a more challenging version.'), Icons.tune_rounded),
+                _assistantAction('Improve / fix', () => _setAssistantAction('Review our conversation and identify the weakest part. Give a concrete improvement.'), Icons.build_circle_outlined),
+              ],
+            ]),
+          _field('Message', _assistantText, lines: 3),
+        ],
+        if (_tool == _NiraTool.reflection) ...[
+          _select<String>(
+            label: 'Teaching framework',
+            value: _framework,
+            values: const ['PPP', 'TBL', 'ESA', 'CLT', 'Other / Mixed'],
+            title: (v) => v,
+            onChanged: (v) => setState(() => _framework = v ?? _framework),
+          ),
+          _field('Lesson description', _unit, lines: 5),
+          _field('Specific teaching challenge (optional)', _challenge, lines: 3),
+        ],
+        if (_tool == _NiraTool.errors) ...[
+          _field('Learner error samples', _studentText, lines: 6),
+          _field('Learner first language (optional)', _challenge),
+        ],
+        if (_tool == _NiraTool.cpd) ...[
+          _select<String>(
+            label: 'Teaching experience',
+            value: _teacherExperience,
+            values: const ['0–2 years', '3–5 years', '6–10 years', '10+ years'],
+            title: (v) => v,
+            onChanged: (v) => setState(() => _teacherExperience = v ?? _teacherExperience),
+          ),
+          _select<String>(
+            label: 'Teaching context',
+            value: _teacherContext,
+            values: const ['General ELT', 'Young learners', 'Teenagers', 'Adults', 'IELTS / Exam preparation', 'Academic English'],
+            title: (v) => v,
+            onChanged: (v) => setState(() => _teacherContext = v ?? _teacherContext),
+          ),
+          _field('Teaching challenge', _challenge, lines: 4),
+        ],
+        if (_tool == _NiraTool.auditor) ...[
+          _select<String>(
+            label: 'Material type',
+            value: _auditType,
+            values: const ['Lesson Plan', 'Worksheet', 'Assessment'],
+            title: (v) => v,
+            onChanged: (v) => setState(() => _auditType = v ?? _auditType),
+          ),
+          _field('Learning objective (optional)', _objective),
+          _field('Material to audit (minimum 80 characters)', _unit, lines: 7),
+        ],
+        _select<String>(
+          label: 'CEFR level',
+          value: _level,
+          values: _tool == _NiraTool.error ? const ['A1', 'A2', 'B1', 'B2', 'C1', 'C2', 'IELTS'] : const ['A1', 'A2', 'B1', 'B2', 'C1', 'C2'],
+          title: (v) => v,
+          onChanged: (v) => setState(() => _level = v ?? _level),
+        ),
+      ],
+    );
+  }
+
+  Widget _loginPanel() {
+    final cs = Theme.of(context).colorScheme;
+    return SingleChildScrollView(
+      padding: const EdgeInsets.all(16),
+      child: Center(
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 460),
+          child: Card(
+          child: Padding(
+            padding: const EdgeInsets.all(24),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Icon(Icons.school_rounded, size: 42, color: cs.primary),
+                const SizedBox(height: 12),
+                Text(
+                  _resetPassword ? 'Reset NIRA password' : _createAccount ? 'Create NIRA account' : 'Sign in to NIRA AI',
+                  style: Theme.of(context).textTheme.headlineSmall,
+                  textAlign: TextAlign.center,
+                ),
+                const SizedBox(height: 8),
+                Text(
+                  _resetPassword
+                      ? 'Enter your NIRA account email to receive a password reset link.'
+                      : 'Use your existing NIRA account. Your NIR Intelligence account remains separate.',
+                  textAlign: TextAlign.center,
+                ),
+                const SizedBox(height: 20),
+                _field('NIRA account email', _email),
+                if (!_resetPassword)
+                  TextField(
+                    controller: _password,
+                    obscureText: true,
+                    decoration: const InputDecoration(labelText: 'Password', border: OutlineInputBorder()),
+                  ),
+                if (_error != null) ...[
+                  const SizedBox(height: 12),
+                  Text(_error!, style: TextStyle(color: cs.error)),
+                ],
+                const SizedBox(height: 18),
+                FilledButton(
+                  onPressed: _signingIn ? null : _signIn,
+                  child: _signingIn
+                      ? const SizedBox(height: 18, width: 18, child: CircularProgressIndicator(strokeWidth: 2))
+                      : Text(_resetPassword ? 'Send reset link' : _createAccount ? 'Create account' : 'Sign in securely'),
+                ),
+                const SizedBox(height: 8),
+                if (!_resetPassword)
+                  TextButton(
+                    onPressed: () => setState(() {
+                      _createAccount = !_createAccount;
+                      _error = null;
+                    }),
+                    child: Text(_createAccount ? 'Already have an account? Sign in' : 'Create a NIRA account'),
+                  ),
+                TextButton(
+                  onPressed: () => setState(() {
+                    _resetPassword = !_resetPassword;
+                    _createAccount = false;
+                    _error = null;
+                  }),
+                  child: Text(_resetPassword ? 'Back to sign in' : 'Forgot password?'),
+                ),
+                TextButton(
+                  onPressed: _signOut,
+                  child: const Text('Clear local NIRA session'),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    ),
+  );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final cs = Theme.of(context).colorScheme;
+    return ShellScaffold(
+      title: 'NIRA AI · Teacher Intelligence',
+      actions: [
+        if (_signedIn)
+          IconButton(
+            tooltip: 'Sign out of NIRA',
+            onPressed: _signOut,
+            icon: const Icon(Icons.logout_rounded),
+          ),
+        const SizedBox(width: 8),
+      ],
+      body: _signedIn
+          ? Center(
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 1000),
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 4),
+                  child: _workspace(cs),
+                ),
+              ),
+            )
+          : _loginPanel(),
+    );
+  }
+
+  Widget _savedPanel() {
+    if (_savedBusy) return const Center(child: CircularProgressIndicator());
+    if (_savedItems.isEmpty) return const Center(child: Padding(
+      padding: EdgeInsets.all(28),
+      child: Text('No saved NIRA work found. Save an output from any tool to see it here.', textAlign: TextAlign.center),
+    ));
+    return Column(
+      children: [
+        for (final item in _savedItems)
+          Card(
+            child: Padding(
+              padding: const EdgeInsets.all(14),
+              child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                Row(children: [
+                  Expanded(child: Text((item['title'] ?? 'Saved NIRA work').toString(), style: const TextStyle(fontWeight: FontWeight.w700))),
+                  IconButton(onPressed: () => _toggleSaved(item), icon: Icon(item['starred'] == true ? Icons.star_rounded : Icons.star_border_rounded)),
+                  IconButton(onPressed: () => _deleteSaved(item), icon: const Icon(Icons.delete_outline_rounded)),
+                ]),
+                Text((item['tool'] ?? 'NIRA').toString(), style: Theme.of(context).textTheme.bodySmall),
+                const SizedBox(height: 8),
+                Text((item['output'] ?? item['content'] ?? '').toString(), maxLines: 5, overflow: TextOverflow.ellipsis),
+                Align(
+                  alignment: AlignmentDirectional.centerEnd,
+                  child: TextButton.icon(
+                    onPressed: () => _openSaved(item),
+                    icon: const Icon(Icons.open_in_new_rounded, size: 16),
+                    label: const Text('Open saved output'),
+                  ),
+                ),
+              ]),
+            ),
+          ),
+      ],
+    );
+  }
+
+  Widget _overviewPanel(ColorScheme cs) {
+    if (_savedBusy) return const Center(child: CircularProgressIndicator());
+    final plan = NiraService.instance.plan;
+    final limit = plan == 'pro' ? 100 : 5;
+    final progress = (_usageCount / limit).clamp(0.0, 1.0).toDouble();
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      Text('NIRA Teacher Intelligence Overview', style: Theme.of(context).textTheme.titleLarge),
+      const SizedBox(height: 14),
+      Wrap(spacing: 12, runSpacing: 12, children: [
+        _statCard('Plan', plan.toUpperCase(), Icons.workspace_premium_outlined, cs),
+        _statCard('Today', '$_usageCount / $limit', Icons.bolt_rounded, cs),
+        _statCard('Saved work', '${_savedItems.length}', Icons.bookmarks_outlined, cs),
+        _statCard('Recent activity', '${_historyItems.length}', Icons.history_rounded, cs),
+      ]),
+      const SizedBox(height: 18),
+      Text('Daily AI usage', style: Theme.of(context).textTheme.titleMedium),
+      const SizedBox(height: 8),
+      LinearProgressIndicator(value: progress, minHeight: 8),
+      const SizedBox(height: 8),
+      Text(
+        plan == 'pro' ? 'Pro allowance: 100 generations per UTC day.' : 'Free allowance: 5 generations per UTC day. Your original NIRA plan and server-side limit remain in control.',
+        style: Theme.of(context).textTheme.bodySmall,
+      ),
+      const SizedBox(height: 18),
+      FilledButton.icon(
+        onPressed: () => setState(() {
+          _showOverview = false;
+          _showSavedWork = false;
+          _showHistory = false;
+          _tool = _NiraTool.lesson;
+        }),
+        icon: const Icon(Icons.menu_book_rounded),
+        label: const Text('Start lesson planning'),
+      ),
+    ]);
+  }
+
+  Widget _statCard(String label, String value, IconData icon, ColorScheme cs) {
+    return SizedBox(
+      width: 160,
+      child: Card(
+        child: Padding(
+          padding: const EdgeInsets.all(14),
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Icon(icon, color: cs.primary),
+            const SizedBox(height: 10),
+            Text(value, style: Theme.of(context).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w800)),
+            Text(label, style: Theme.of(context).textTheme.bodySmall),
+          ]),
+        ),
+      ),
+    );
+  }
+
+  Future<void> _sendProfilePasswordReset() async {
+    final email = NiraService.instance.email;
+    if (email == null || email.isEmpty) return;
+    try {
+      await NiraService.instance.sendPasswordReset(email);
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('If the account exists, password reset instructions have been sent.')),
+        );
+      }
+    } catch (e) {
+      if (mounted) setState(() => _error = e.toString());
+    }
+  }
+
+  Widget _profilePanel(ColorScheme cs) {
+    final metadata = _profile['user_metadata'] is Map ? _profile['user_metadata'] as Map : const {};
+    final name = (metadata['full_name'] ?? metadata['name'] ?? metadata['display_name'] ?? 'NIRA member').toString();
+    final email = (_profile['email'] ?? NiraService.instance.email ?? '').toString();
+    final created = DateTime.tryParse((_profile['created_at'] ?? '').toString());
+    final memberSince = created == null ? '—' : '${created.year}-${created.month.toString().padLeft(2, '0')}-${created.day.toString().padLeft(2, '0')}';
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.all(20),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          Row(children: [
+            CircleAvatar(radius: 28, child: Text(name.isNotEmpty ? name[0].toUpperCase() : 'N')),
+            const SizedBox(width: 14),
+            Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text(name, style: Theme.of(context).textTheme.titleLarge),
+              Text(email, style: Theme.of(context).textTheme.bodySmall),
+            ])),
+          ]),
+          const Divider(height: 28),
+          _profileRow('Account email', email),
+          _profileRow('Member since', memberSince),
+          _profileRow('Subscription', NiraService.instance.plan.toUpperCase()),
+          _profileRow('Saved work', '${_savedItems.length} items'),
+          const SizedBox(height: 16),
+          OutlinedButton.icon(
+            onPressed: _sendProfilePasswordReset,
+            icon: const Icon(Icons.lock_reset_rounded),
+            label: const Text('Send password reset link'),
+          ),
+          const SizedBox(height: 8),
+          const Text('Your NIRA identity and subscription are read from the original NIRA Supabase project. Your NIR Intelligence account remains separate.', style: TextStyle(fontSize: 12)),
+        ]),
+      ),
+    );
+  }
+
+  Widget _profileRow(String label, String value) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 8),
+      child: Row(children: [
+        Expanded(child: Text(label, style: Theme.of(context).textTheme.bodySmall)),
+        Flexible(
+          child: Text(
+            value,
+            textAlign: TextAlign.end,
+            softWrap: true,
+            style: const TextStyle(fontWeight: FontWeight.w600),
+          ),
+        ),
+      ]),
+    );
+  }
+
+  Widget _analyticsPanel(ColorScheme cs) {
+    final tools = _analytics['tools'] is Map ? Map<String, dynamic>.from(_analytics['tools'] as Map) : <String, dynamic>{};
+    final sorted = tools.entries.toList()..sort((a, b) => (b.value as num).compareTo(a.value as num));
+    final total = (_analytics['total'] as num?)?.toInt() ?? 0;
+    final successful = (_analytics['successful'] as num?)?.toInt() ?? 0;
+    final failed = (_analytics['failed'] as num?)?.toInt() ?? 0;
+    final sampled = (_analytics['sampled'] as num?)?.toInt() ?? 0;
+    final rate = sampled == 0 ? 0 : (successful / sampled * 100).round();
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      Text('NIRA Analytics', style: Theme.of(context).textTheme.titleLarge),
+      const SizedBox(height: 14),
+      Wrap(spacing: 12, runSpacing: 12, children: [
+        _statCard('Total requests', '$total', Icons.bolt_rounded, cs),
+        _statCard('Successful (sample)', '$successful', Icons.check_circle_outline, cs),
+        _statCard('Failed (sample)', '$failed', Icons.error_outline, cs),
+        _statCard('Success rate (sample)', '$rate%', Icons.insights_rounded, cs),
+      ]),
+      const SizedBox(height: 18),
+      Text('Most-used tools', style: Theme.of(context).textTheme.titleMedium),
+      const SizedBox(height: 8),
+      if (sorted.isEmpty)
+        const Text('No recorded NIRA activity yet.')
+      else
+        for (final entry in sorted.take(8))
+          ListTile(
+            dense: true,
+            contentPadding: EdgeInsets.zero,
+            title: Text(entry.key.replaceAll('_', ' ')),
+            trailing: Text('${entry.value}'),
+          ),
+      Text('Tool breakdown and success rate use the latest $sampled activity records. Total requests are counted from the original NIRA activity table.', style: Theme.of(context).textTheme.bodySmall),
+    ]);
+  }
+
+  Widget _historyPanel(ColorScheme cs) {
+    if (_savedBusy) return const Center(child: CircularProgressIndicator());
+    if (_historyItems.isEmpty) return const Center(child: Padding(
+      padding: EdgeInsets.all(28),
+      child: Text('No NIRA activity recorded yet.', textAlign: TextAlign.center),
+    ));
+    return Column(children: [
+      for (final item in _historyItems)
+        Card(child: ListTile(
+          leading: Icon(item['success'] == false ? Icons.error_outline_rounded : Icons.check_circle_outline_rounded,
+            color: item['success'] == false ? cs.error : cs.primary),
+          title: Text((item['tool'] ?? 'NIRA tool').toString().replaceAll('_', ' ')),
+          subtitle: Text(item['created_at']?.toString() ?? ''),
+          trailing: item['duration_ms'] == null ? null : Text('${(item['duration_ms'] as num) / 1000}s'),
+        )),
+    ]);
+  }
+
+  String _toolDescription(_NiraTool tool) => switch (tool) {
+        _NiraTool.prompt => 'Build structured, classroom-ready ELT prompts with clear roles, goals and quality standards.',
+        _NiraTool.lesson => 'Design practical, CEFR-aligned lesson plans with staged procedures and assessment.',
+        _NiraTool.ielts => 'Create authentic IELTS Academic and General Training tasks calibrated to a target band.',
+        _NiraTool.error => 'Analyse learner writing with direct, coded, metalinguistic or IELTS-focused feedback.',
+        _NiraTool.worksheet => 'Build print-ready worksheets with differentiated tasks, answer keys and teacher notes.',
+        _NiraTool.assistant => 'Work with a specialist pedagogical assistant for teaching, learning and assessment.',
+        _NiraTool.reflection => 'Reflect on classroom practice and turn observations into actionable development.',
+        _NiraTool.errors => 'Identify recurring learner errors and plan targeted remediation.',
+        _NiraTool.cpd => 'Create focused professional development pathways and practical learning activities.',
+        _NiraTool.auditor => 'Review ELT materials against pedagogical, CEFR and classroom quality criteria.',
+        _NiraTool.library => 'Start from a curated collection of ready-to-use ELT prompts.',
+      };
+
+  Widget _toolNavigation() {
+    return Wrap(
+      spacing: 8,
+      runSpacing: 8,
+      children: [
+        for (final tool in _NiraTool.values)
+          ChoiceChip(
+            avatar: Icon(tool.icon, size: 17),
+            label: Text(tool.label),
+            selected: _tool == tool && !_showOverview && !_showSavedWork && !_showHistory && !_showAnalytics && !_showProfile,
+            onSelected: _busy ? null : (selected) {
+              if (selected) _switchTool(tool);
+            },
+          ),
+      ],
+    );
+  }
+
+  Widget _workspace(ColorScheme cs) {
+    return LayoutBuilder(builder: (context, constraints) {
+      final wide = constraints.maxWidth > 900;
+      final form = Card(
+        clipBehavior: Clip.antiAlias,
+        child: Padding(
+          padding: EdgeInsets.all(wide ? 22 : 16),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Row(
+                children: [
+                  Container(
+                    width: 42,
+                    height: 42,
+                    decoration: BoxDecoration(
+                      color: cs.primary.withOpacity(.10),
+                      borderRadius: BorderRadius.circular(12),
+                    ),
+                    child: Icon(_tool.icon, color: cs.primary, size: 22),
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(_tool.label, style: Theme.of(context).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w800)),
+                        Text('Configure your task', style: Theme.of(context).textTheme.bodySmall),
+                      ],
+                    ),
+                  ),
+                  if (_tool == _NiraTool.ielts || _tool == _NiraTool.error || _tool == _NiraTool.worksheet)
+                    Tooltip(
+                      message: 'Original NIRA workflow adapted to the NIR Intelligence design system',
+                      child: Icon(Icons.verified_outlined, color: cs.primary),
+                    ),
+                ],
+              ),
+              const SizedBox(height: 14),
+              const Divider(height: 1),
+              const SizedBox(height: 14),
+              _buildToolFields(),
+              const SizedBox(height: 10),
+              FilledButton.icon(
+                style: FilledButton.styleFrom(
+                  minimumSize: const Size.fromHeight(50),
+                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                ),
+                onPressed: _busy || (_tool == _NiraTool.error && _studentWordCount > 400) ? null : _generate,
+                icon: _busy
+                    ? const SizedBox(height: 18, width: 18, child: CircularProgressIndicator(strokeWidth: 2))
+                    : Icon(_tool == _NiraTool.assistant ? Icons.send_rounded : Icons.auto_awesome_rounded),
+                label: Text(_busy ? 'Generating…' : _tool == _NiraTool.assistant ? 'Send Message' : _tool == _NiraTool.ielts ? 'Generate IELTS Task' : _tool == _NiraTool.error ? 'Analyse & Correct' : _tool == _NiraTool.worksheet ? 'Build Worksheet' : 'Generate with NIRA AI'),
+              ),
+              if (_error != null) ...[
+                const SizedBox(height: 12),
+                Container(
+                  padding: const EdgeInsets.all(12),
+                  decoration: BoxDecoration(
+                    color: cs.error.withOpacity(.08),
+                    borderRadius: BorderRadius.circular(10),
+                    border: Border.all(color: cs.error.withOpacity(.25)),
+                  ),
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Icon(Icons.error_outline_rounded, color: cs.error, size: 19),
+                      const SizedBox(width: 9),
+                      Expanded(child: Text(_error!, style: TextStyle(color: cs.error))),
+                    ],
+                  ),
+                ),
+              ],
+            ],
+          ),
+        ),
+      );
+
+      final result = Card(
+        clipBehavior: Clip.antiAlias,
+        child: Padding(
+          padding: EdgeInsets.all(wide ? 22 : 16),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Wrap(
+                alignment: WrapAlignment.spaceBetween,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                spacing: 8,
+                runSpacing: 8,
+                children: [
+                  Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Container(
+                        width: 36,
+                        height: 36,
+                        decoration: BoxDecoration(
+                          color: cs.primary.withOpacity(.10),
+                          borderRadius: BorderRadius.circular(10),
+                        ),
+                        child: Icon(Icons.article_outlined, color: cs.primary),
+                      ),
+                      const SizedBox(width: 10),
+                      Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(_tool == _NiraTool.ielts ? 'IELTS Task' : _tool == _NiraTool.error ? 'Feedback Report' : _tool == _NiraTool.worksheet ? 'Worksheet Preview' : 'Generated Output',
+                            style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w800)),
+                          Text(_result.isEmpty ? 'Your generated resource appears here' : 'Ready to review and export',
+                            style: Theme.of(context).textTheme.bodySmall),
+                        ],
+                      ),
+                    ],
+                  ),
+                  if (_result.isNotEmpty)
+                    Wrap(
+                      spacing: 0,
+                      crossAxisAlignment: WrapCrossAlignment.center,
+                      children: [
+                        IconButton(
+                          tooltip: 'Save to original NIRA Workspace',
+                          onPressed: _savedBusy ? null : _saveCurrentOutput,
+                          icon: const Icon(Icons.bookmark_add_outlined),
+                        ),
+                        PopupMenuButton<String>(
+                          tooltip: 'Export output',
+                          icon: const Icon(Icons.file_download_outlined),
+                          onSelected: (format) => _exportCurrentOutput(asWord: format == 'word'),
+                          itemBuilder: (context) => const [
+                            PopupMenuItem(value: 'word', child: Row(
+                              children: [Icon(Icons.description_outlined), SizedBox(width: 10), Text('Download Word (.docx)')],
+                            )),
+                            PopupMenuItem(value: 'pdf', child: Row(
+                              children: [Icon(Icons.picture_as_pdf_outlined), SizedBox(width: 10), Text('Export / Save PDF')],
+                            )),
+                          ],
+                        ),
+                        IconButton(
+                          tooltip: 'Copy output',
+                          onPressed: () async {
+                            await Clipboard.setData(ClipboardData(text: _result));
+                            if (mounted) {
+                              ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Output copied.')));
+                            }
+                          },
+                          icon: const Icon(Icons.copy_all_rounded),
+                        ),
+                        IconButton(
+                          tooltip: 'Clear output',
+                          onPressed: () => setState(() {
+                            _result = '';
+                            _toolResults.remove(_tool);
+                            _worksheetImages = [];
+                          }),
+                          icon: const Icon(Icons.delete_outline_rounded),
+                        ),
+                      ],
+                    ),
+                ],
+              ),
+              const SizedBox(height: 12),
+              if (_result.isNotEmpty)
+                Wrap(
+                  spacing: 7,
+                  runSpacing: 7,
+                  children: [
+                    Chip(
+                      avatar: Icon(_tool.icon, size: 15, color: cs.primary),
+                      label: Text(_tool.label),
+                      visualDensity: VisualDensity.compact,
+                    ),
+                    if (_tool == _NiraTool.ielts)
+                      Chip(label: Text('Target Band $_band'), visualDensity: VisualDensity.compact),
+                    if (_tool == _NiraTool.error || _tool == _NiraTool.worksheet)
+                      Chip(label: Text(_level), visualDensity: VisualDensity.compact),
+                    if (_tool == _NiraTool.worksheet)
+                      Chip(label: Text(_focus), visualDensity: VisualDensity.compact),
+                  ],
+                ),
+              const Divider(height: 22),
+              if (_busy)
+                const Padding(
+                  padding: EdgeInsets.all(32),
+                  child: Column(
+                    children: [
+                      CircularProgressIndicator(),
+                      SizedBox(height: 14),
+                      Text('NIRA is preparing your ELT resource…'),
+                    ],
+                  ),
+                )
+              else if (_result.isEmpty)
+                Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 38, horizontal: 12),
+                  child: Column(
+                    children: [
+                      Container(
+                        width: 64,
+                        height: 64,
+                        decoration: BoxDecoration(
+                          color: cs.primary.withOpacity(.09),
+                          borderRadius: BorderRadius.circular(20),
+                        ),
+                        child: Icon(_tool.icon, size: 30, color: cs.primary),
+                      ),
+                      const SizedBox(height: 14),
+                      Text(
+                        _tool == _NiraTool.ielts ? 'Your IELTS task will appear here'
+                            : _tool == _NiraTool.error ? 'Your detailed feedback report will appear here'
+                            : _tool == _NiraTool.worksheet ? 'Your print-ready worksheet will appear here'
+                            : 'Your NIRA-generated resource will appear here',
+                        textAlign: TextAlign.center,
+                        style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w700),
+                      ),
+                      const SizedBox(height: 7),
+                      Text(
+                        _tool == _NiraTool.ielts ? 'Choose a task type, target band and supporting components, then generate.'
+                            : _tool == _NiraTool.error ? 'Paste student writing, select the feedback approach and CEFR level, then analyse.'
+                            : _tool == _NiraTool.worksheet ? 'Select a skill, CEFR level, exercise formats and worksheet options.'
+                            : 'Complete the fields on the left and generate your teaching resource.',
+                        textAlign: TextAlign.center,
+                        style: Theme.of(context).textTheme.bodySmall,
+                      ),
+                    ],
+                  ),
+                )
+              else ...[
+                SelectableText(
+                  _result.replaceAll(RegExp(r'\{\{IMAGE:[a-z0-9_-]+\}\}', caseSensitive: false), '').trim(),
+                  style: const TextStyle(height: 1.62, fontSize: 14),
+                ),
+                if (_loadingWorksheetImages)
+                  const Padding(
+                    padding: EdgeInsets.symmetric(vertical: 12),
+                    child: Row(children: [SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2)), SizedBox(width: 10), Text('Finding vocabulary images…')]),
+                  ),
+                if (_worksheetImages.isNotEmpty) ...[
+                  const Divider(height: 24),
+                  const Text('Vocabulary image support', style: TextStyle(fontWeight: FontWeight.w700)),
+                  const SizedBox(height: 10),
+                  Wrap(
+                    spacing: 12,
+                    runSpacing: 12,
+                    children: [
+                      for (final item in _worksheetImages)
+                        SizedBox(
+                          width: 150,
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              ClipRRect(
+                                borderRadius: BorderRadius.circular(10),
+                                child: Image.network(
+                                  item['url']!,
+                                  width: 150,
+                                  height: 105,
+                                  fit: BoxFit.cover,
+                                  errorBuilder: (_, __, ___) => Container(
+                                    width: 150, height: 105, alignment: Alignment.center,
+                                    color: Theme.of(context).colorScheme.surfaceContainerHighest,
+                                    child: const Icon(Icons.image_not_supported_outlined),
+                                  ),
+                                ),
+                              ),
+                              const SizedBox(height: 5),
+                              Text(item['word']!, style: const TextStyle(fontWeight: FontWeight.w600)),
+                              TextButton(
+                                onPressed: () => Clipboard.setData(ClipboardData(text: item['pageURL']!)),
+                                child: const Text('Copy image source'),
+                              ),
+                            ],
+                          ),
+                        ),
+                    ],
+                  ),
+                ],
+                if (_suggestedNextTools().isNotEmpty) ...[
+                  const Divider(height: 28),
+                  const Text('Continue your teaching workflow', style: TextStyle(fontWeight: FontWeight.w700)),
+                  const SizedBox(height: 8),
+                  Wrap(
+                    spacing: 8,
+                    runSpacing: 8,
+                    children: [
+                      for (final next in _suggestedNextTools())
+                        OutlinedButton.icon(
+                          onPressed: () => _openNextTool(next),
+                          icon: Icon(next.icon, size: 16),
+                          label: Text(switch (next) {
+                            _NiraTool.worksheet => 'Create worksheet',
+                            _NiraTool.error => 'Check student writing',
+                            _NiraTool.reflection => 'Reflect on lesson',
+                            _NiraTool.cpd => 'Build Micro-CPD',
+                            _NiraTool.lesson => 'Plan a lesson',
+                            _NiraTool.errors => 'Analyse error patterns',
+                            _ => next.label,
+                          }),
+                        ),
+                    ],
+                  ),
+                ],
+              ],
+            ],
+          ),
+        ),
+      );
+
+      return SingleChildScrollView(
+        padding: const EdgeInsets.all(16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Container(
+              padding: const EdgeInsets.all(18),
+              decoration: BoxDecoration(
+                color: cs.surfaceContainerLow,
+                borderRadius: BorderRadius.circular(18),
+                border: Border.all(color: cs.outlineVariant),
+              ),
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Container(
+                    width: 46,
+                    height: 46,
+                    decoration: BoxDecoration(
+                      color: cs.primary.withOpacity(.12),
+                      borderRadius: BorderRadius.circular(14),
+                    ),
+                    child: Icon(Icons.school_rounded, color: cs.primary, size: 25),
+                  ),
+                  const SizedBox(width: 13),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text('NIRA · ELT Intelligence Workspace',
+                          style: Theme.of(context).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w900)),
+                        const SizedBox(height: 4),
+                        Text(_toolDescription(_tool), style: Theme.of(context).textTheme.bodyMedium),
+                        const SizedBox(height: 8),
+                        Wrap(
+                          spacing: 7,
+                          runSpacing: 6,
+                          children: [
+                            const _NiraInfoTag(label: 'Pedagogy first'),
+                            const _NiraInfoTag(label: 'CEFR aligned'),
+                            _NiraInfoTag(label: NiraService.instance.plan.toUpperCase() + ' plan'),
+                          ],
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(height: 14),
+            Wrap(
+              alignment: WrapAlignment.spaceBetween,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              spacing: 12,
+              runSpacing: 8,
+              children: [
+                Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Text('Workspace navigation', style: Theme.of(context).textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w800)),
+                  Text('Choose a NIRA tool or open your workspace data', style: Theme.of(context).textTheme.bodySmall),
+                ]),
+                Text('Connected as ${NiraService.instance.email ?? 'NIRA user'}', style: Theme.of(context).textTheme.bodySmall),
+              ],
+            ),
+            const SizedBox(height: 10),
+            Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              children: [
+                ChoiceChip(
+                  avatar: const Icon(Icons.apps_rounded, size: 17),
+                  label: const Text('All Tools'),
+                  selected: !_showOverview && !_showSavedWork && !_showHistory && !_showAnalytics && !_showProfile,
+                  onSelected: _savedBusy ? null : (_) => setState(() {
+                    _showOverview = false;
+                    _showSavedWork = false;
+                    _showHistory = false;
+                    _showAnalytics = false;
+                    _showProfile = false;
+                  }),
+                ),
+                ChoiceChip(
+                  avatar: const Icon(Icons.dashboard_outlined, size: 17),
+                  label: const Text('Overview'),
+                  selected: _showOverview,
+                  onSelected: _savedBusy ? null : (_) {
+                    setState(() {
+                      _showOverview = true; _showSavedWork = false; _showHistory = false;
+                      _showAnalytics = false; _showProfile = false;
+                    });
+                    _loadOverviewData();
+                  },
+                ),
+                ChoiceChip(
+                  avatar: const Icon(Icons.bookmarks_outlined, size: 17),
+                  label: const Text('Saved Work'),
+                  selected: _showSavedWork,
+                  onSelected: _savedBusy ? null : (_) {
+                    setState(() {
+                      _showSavedWork = true; _showHistory = false; _showOverview = false;
+                      _showAnalytics = false; _showProfile = false;
+                    });
+                    _loadSaved();
+                  },
+                ),
+                ChoiceChip(
+                  avatar: const Icon(Icons.history_rounded, size: 17),
+                  label: const Text('Activity History'),
+                  selected: _showHistory,
+                  onSelected: _savedBusy ? null : (_) {
+                    setState(() {
+                      _showHistory = true; _showSavedWork = false; _showOverview = false;
+                      _showAnalytics = false; _showProfile = false;
+                    });
+                    _loadHistory();
+                  },
+                ),
+                ChoiceChip(
+                  avatar: const Icon(Icons.insights_rounded, size: 17),
+                  label: const Text('Analytics'),
+                  selected: _showAnalytics,
+                  onSelected: _savedBusy ? null : (_) => setState(() {
+                    _showAnalytics = true; _showProfile = false; _showOverview = false;
+                    _showSavedWork = false; _showHistory = false;
+                  }),
+                ),
+                ChoiceChip(
+                  avatar: const Icon(Icons.account_circle_outlined, size: 17),
+                  label: const Text('Profile'),
+                  selected: _showProfile,
+                  onSelected: _savedBusy ? null : (_) => setState(() {
+                    _showProfile = true; _showAnalytics = false; _showOverview = false;
+                    _showSavedWork = false; _showHistory = false;
+                  }),
+                ),
+              ],
+            ),
+            if (!_showOverview && !_showSavedWork && !_showHistory && !_showAnalytics && !_showProfile) ...[
+              const SizedBox(height: 12),
+              Text('NIRA tools', style: Theme.of(context).textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w800)),
+              const SizedBox(height: 8),
+              _toolNavigation(),
+            ],
+            const SizedBox(height: 14),
+            if (_showOverview)
+              _overviewPanel(cs)
+            else if (_showSavedWork)
+              _savedPanel()
+            else if (_showHistory)
+              _historyPanel(cs)
+            else if (_showAnalytics)
+              _analyticsPanel(cs)
+            else if (_showProfile)
+              _profilePanel(cs)
+            else if (wide)
+              Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Expanded(flex: 5, child: form),
+                const SizedBox(width: 16),
+                Expanded(flex: 6, child: result),
+              ])
+            else ...[
+              form,
+              const SizedBox(height: 14),
+              result,
+            ],
+            const SizedBox(height: 16),
+            Text(
+              'NIRA retains its original generation service and account system. This workspace uses NIR Intelligence colours, themes and navigation.',
+              style: Theme.of(context).textTheme.bodySmall,
+              textAlign: TextAlign.center,
+            ),
+          ],
+        ),
+      );
+    });
+  }
+}
+
+class _NiraInfoTag extends StatelessWidget {
+  const _NiraInfoTag({required this.label});
+  final String label;
+
+  @override
+  Widget build(BuildContext context) {
+    final cs = Theme.of(context).colorScheme;
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 5),
+      decoration: BoxDecoration(
+        color: cs.primary.withOpacity(.08),
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(color: cs.primary.withOpacity(.2)),
+      ),
+      child: Text(label, style: TextStyle(fontSize: 11, color: cs.primary, fontWeight: FontWeight.w700)),
+    );
+  }
+}
+), '').trim();
+        if (_topic.text.isEmpty) _topic.text = 'Feedback practice';
+        _level = previousLevel == 'IELTS' ? 'B2' : previousLevel;
+        _focus = 'Grammar';
+        _worksheetExerciseTypes.add('Feedback Practice');
+        _exerciseTypesController.text = _worksheetExerciseTypes.join(', ');
+      }
+
+      if (previousTool == _NiraTool.worksheet && next == _NiraTool.lesson) {
+        _topic.text = previousTopic;
+        _level = previousLevel;
+        _focus = previousFocus;
+      }
+      if (previousTool == _NiraTool.worksheet && next == _NiraTool.error) {
+        _level = previousLevel;
+        // Preserve any text already entered in Error Correction.
+        if (_studentText.text.trim().isEmpty) {
+          _errorContextNote = 'Worksheet context: $previousTopic · $_focus · $previousLevel';
         }
       }
       if (next == _NiraTool.reflection && previousResult.isNotEmpty) {
-        _unit.text = 'Previous teaching material / lesson output:\n\n$previousResult';
+        _unit.text = 'Previous teaching material / lesson output:\\n\\n$previousResult';
       }
       if (next == _NiraTool.auditor && previousResult.isNotEmpty) {
         _unit.text = previousResult;
