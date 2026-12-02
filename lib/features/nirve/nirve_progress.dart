@@ -9,6 +9,8 @@ class NirveBandProgress {
     required this.currentAverage,
     required this.trendDelta,
     required this.trendDirection,
+    required this.trendRate,
+    required this.predictionTrend,
     required this.confidence,
     required this.prediction10,
     required this.prediction20,
@@ -20,6 +22,8 @@ class NirveBandProgress {
   final double currentAverage;
   final double trendDelta;
   final String trendDirection;
+  final double trendRate;
+  final String predictionTrend;
   final String confidence;
   final double? prediction10;
   final double? prediction20;
@@ -51,15 +55,22 @@ class NirveBandProgress {
     final currentAverage = _average(recent);
     final delta = currentAverage - firstAverage;
     final regression = _regression(bands);
+    final trendRate = regression?.slope ?? 0.0;
 
     return NirveBandProgress(
       sessionCount: bands.length,
       currentBand: bands.last,
       currentAverage: currentAverage,
       trendDelta: delta,
-      trendDirection: delta > 0.001
+      trendDirection: delta > 0
           ? 'improving'
-          : delta < -0.001
+          : delta < 0
+              ? 'declining'
+              : 'stable',
+      trendRate: trendRate,
+      predictionTrend: trendRate > 0.03
+          ? 'improving'
+          : trendRate < -0.03
               ? 'declining'
               : 'stable',
       confidence: bands.length >= 10
