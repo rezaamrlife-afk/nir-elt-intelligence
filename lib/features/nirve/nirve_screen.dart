@@ -491,19 +491,84 @@ class _NirveScreenState extends State<NirveScreen> {
     },
   );
 
+  Future<List<Map<String,dynamic>>> _loadCombinedHistory() async {
+    final local = await _api.loadEssayArchive();
+    final cloud = await _api.loadHistory();
+    final items = <Map<String,dynamic>>[];
+    for (final row in local) {
+      items.add({...row, '_local_archive': true});
+    }
+    for (final row in cloud) {
+      final preview = row['essay_preview']?.toString() ?? '';
+      final duplicate = local.any((saved) =>
+        saved['ctx']?.toString() == row['ctx']?.toString() &&
+        saved['word_count']?.toString() == row['word_count']?.toString() &&
+        preview.isNotEmpty &&
+        (saved['essay']?.toString() ?? '').startsWith(preview));
+      if (!duplicate) items.add({...row, '_local_archive': false});
+    }
+    items.sort((a,b) {
+      final da = DateTime.tryParse(a['created_at']?.toString() ?? '') ?? DateTime.fromMillisecondsSinceEpoch(0);
+      final db = DateTime.tryParse(b['created_at']?.toString() ?? '') ?? DateTime.fromMillisecondsSinceEpoch(0);
+      return db.compareTo(da);
+    });
+    return items;
+  }
+
+  void _openArchivedWriting(Map<String,dynamic> row) {
+    if (row['_local_archive'] != true) return;
+    final essay = row['essay']?.toString() ?? '';
+    final modeId = row['ctx']?.toString() ?? 'ielts_t2';
+    final mode = _modes.where((m)=>m.id==modeId).firstOrNull ?? _modes.first;
+    final rawResult = row['result'];
+    if (rawResult is! Map) {
+      setState(() {
+        _editor.text = essay;
+        _mode = mode;
+        _tab = 0;
+        _error = 'The saved essay is available, but its full report is missing.';
+      });
+      return;
+    }
+    setState(() {
+      _editor.text = essay;
+      _mode = mode;
+      _result = NirveAnalysis(
+        result: Map<String,dynamic>.from(rawResult),
+        runId: row['run_id']?.toString(),
+        plan: row['plan']?.toString(),
+        used: (row['used'] as num?)?.toInt(),
+        limit: (row['limit'] as num?)?.toInt(),
+      );
+      _evolution = null;
+      _proofread = null;
+      _exercises = [];
+      _answers.clear();
+      _exerciseIndex = 0;
+      _tab = 1;
+      _error = null;
+    });
+  }
+
   Widget _history() => FutureBuilder<List<Map<String,dynamic>>>(
-    future: _api.loadHistory(),
+    future: _loadCombinedHistory(),
     builder: (context, snapshot) {
-      if (!_api.isSignedIn) return Center(child: TextButton(onPressed:_auth,child:const Text('Sign in to view your NIRVE history')));
+      if (!_api.isSignedIn && snapshot.connectionState==ConnectionState.waiting) {
+        return const Center(child:CircularProgressIndicator());
+      }
       if (snapshot.connectionState == ConnectionState.waiting) return const Center(child:CircularProgressIndicator());
       final rows = snapshot.data ?? [];
-      if (rows.isEmpty) return const Center(child:Text('No saved writing sessions yet.'));
+      if (rows.isEmpty) return Center(child:Column(mainAxisSize:MainAxisSize.min,children:[
+        const Text('No saved writing sessions yet.'),
+        if(!_api.isSignedIn)TextButton(onPressed:_auth,child:const Text('Sign in to enable cloud history')),
+      ]));
       return ListView(padding:const EdgeInsets.all(16),children:[
         for(final row in rows) Card(child:ListTile(
-          leading:const Icon(Icons.history_rounded),
+          leading:Icon(row['_local_archive']==true?Icons.description_outlined:Icons.cloud_outlined),
           title:Text('${row['ctx'] ?? 'Writing'} · Band ${row['band'] ?? '—'}'),
-          subtitle:Text('${row['word_count'] ?? 0} words · ${row['essay_preview'] ?? ''}',maxLines:2,overflow:TextOverflow.ellipsis),
+          subtitle:Text('${row['word_count'] ?? 0} words · ${row['essay'] ?? row['essay_preview'] ?? ''}',maxLines:2,overflow:TextOverflow.ellipsis),
           trailing:Column(mainAxisAlignment:MainAxisAlignment.center,children:[Text('W ${row['writing_score'] ?? '—'}'),Text('T ${row['thinking_score'] ?? '—'}')]),
+          onTap:row['_local_archive']==true?()=>_openArchivedWriting(row):null,
         )),
       ]);
     },
