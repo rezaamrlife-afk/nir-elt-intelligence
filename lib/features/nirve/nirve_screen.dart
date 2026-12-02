@@ -727,11 +727,15 @@ class _NirveScreenState extends State<NirveScreen> {
     if (coach is! Map) return const SizedBox.shrink();
     final focus = coach['focus']?.toString().trim() ?? '';
     final action = coach['action']?.toString().trim() ?? '';
+    final aim = _recurringWeaknessesFor(_weaknessesFromResult(_result?.result))
+        .map((item) => item['label'].toString()).take(3).toList();
     if (focus.isEmpty && action.isEmpty) return const SizedBox.shrink();
     return _panel(Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
       const Text('Next Practice', style: TextStyle(fontWeight: FontWeight.w800)),
       if (focus.isNotEmpty) ListTile(dense: true, leading: const Icon(Icons.track_changes_outlined), title: const Text('Focus'), subtitle: Text(focus)),
       if (action.isNotEmpty) ListTile(dense: true, leading: const Icon(Icons.fitness_center_rounded), title: const Text('Suggested exercise'), subtitle: Text(action)),
+      ListTile(dense: true, leading: const Icon(Icons.assignment_outlined), title: const Text('New task'), subtitle: Text('${_mode.label}: a fresh task in the same format')),
+      if (aim.isNotEmpty) ListTile(dense: true, leading: const Icon(Icons.flag_outlined), title: const Text('Aim to clear'), subtitle: Text(aim.join('; '))),
       FilledButton.icon(
         onPressed: _busy ? null : _startNextPractice,
         icon: const Icon(Icons.play_arrow_rounded),
@@ -747,6 +751,8 @@ class _NirveScreenState extends State<NirveScreen> {
     if (coach is! Map) return;
     final focus = coach['focus']?.toString().trim() ?? '';
     final action = coach['action']?.toString().trim() ?? '';
+    final aim = _recurringWeaknessesFor(_weaknessesFromResult(_result?.result))
+        .map((item) => item['label'].toString()).take(3).toList();
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
