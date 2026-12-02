@@ -914,20 +914,28 @@ class _NirveScreenState extends State<NirveScreen> {
             ? Icons.trending_down_rounded
             : Icons.trending_flat_rounded;
     final deltaText = '${delta > 0 ? '+' : ''}${delta.toStringAsFixed(1)}';
+    final rateText = '${progress.trendRate > 0 ? '+' : ''}${progress.trendRate.toStringAsFixed(2)} / session';
     return _panel(Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      const Text('BAND TREND', style: TextStyle(fontWeight: FontWeight.w800)),
+      const SizedBox(height: 10),
+      Wrap(spacing: 22, runSpacing: 14, children: [
+        _metric('AVERAGE · LAST 5', progress.currentAverage.toStringAsFixed(1)),
+        _metric('CHANGE FROM FIRST 3', deltaText),
+        _metric('SESSIONS', progress.sessionCount),
+      ]),
+      const Divider(height: 24),
       Row(children: [
         const Expanded(child: Text('Band Prediction', style: TextStyle(fontWeight: FontWeight.w800))),
         Text('${progress.confidence} confidence', style: Theme.of(context).textTheme.labelSmall),
       ]),
       const SizedBox(height: 10),
       Wrap(spacing: 22, runSpacing: 14, children: [
-        _metric('CURRENT AVERAGE', progress.currentAverage.toStringAsFixed(1)),
-        _metric('BAND TREND', '$deltaText · $direction'),
-        _metric('SESSIONS', progress.sessionCount),
+        _metric('CURRENT BAND', progress.currentBand.toStringAsFixed(1)),
+        _metric('PREDICTED TREND', progress.predictionTrend),
+        _metric('TREND RATE', rateText),
       ]),
       if (progress.prediction10 != null || progress.prediction20 != null) ...[
         const Divider(height: 24),
-        const Text('Predicted band · trend-based estimate', style: TextStyle(fontWeight: FontWeight.w700)),
         Wrap(spacing: 22, runSpacing: 14, children: [
           if (progress.prediction10 != null) _metric('AFTER 10 ESSAYS', progress.prediction10!.toStringAsFixed(1)),
           if (progress.prediction20 != null) _metric('AFTER 20 ESSAYS', progress.prediction20!.toStringAsFixed(1)),
@@ -938,7 +946,7 @@ class _NirveScreenState extends State<NirveScreen> {
       Row(children: [
         Icon(icon, size: 18),
         const SizedBox(width: 6),
-        Expanded(child: Text('Estimates use your saved band history and are not guaranteed exam scores.',
+        Expanded(child: Text('Trend and projections use your saved band history. Predictions are estimates, not guaranteed exam scores.',
           style: Theme.of(context).textTheme.labelSmall)),
       ]),
     ]));
