@@ -2,6 +2,7 @@ import 'dart:math';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:pdf/pdf.dart' show PdfPageFormat;
 import 'package:pdf/widgets.dart' as pw;
 import 'package:printing/printing.dart';
 import '../shell/shell_scaffold.dart';
@@ -671,7 +672,7 @@ class _NirveScreenState extends State<NirveScreen> {
           leading:Icon(row['_local_archive']==true?Icons.description_outlined:Icons.cloud_outlined),
           title:Text('${row['ctx'] ?? 'Writing'} · Band ${row['band'] ?? '—'}'),
           subtitle:Text('${row['word_count'] ?? 0} words · ${row['essay'] ?? row['essay_preview'] ?? ''}',maxLines:2,overflow:TextOverflow.ellipsis),
-          trailing:Wrap(mainAxisSize:MainAxisSize.min,crossAxisAlignment:WrapCrossAlignment.center,children:[
+          trailing:Wrap(crossAxisAlignment:WrapCrossAlignment.center,children:[
             if(row['_local_archive']==true)IconButton(
               tooltip:_compareIds.contains(row['id']?.toString())?'Remove from comparison':'Add to comparison',
               onPressed:()=>_toggleCompare(row),
