@@ -1,29 +1,231 @@
+import 'dart:math';
 import 'package:flutter/material.dart';
-import 'package:url_launcher/url_launcher.dart';
-
+import 'package:shared_preferences/shared_preferences.dart';
 import '../shell/shell_scaffold.dart';
-import 'nirve_embed_stub.dart' if (dart.library.html) 'nirve_embed_web.dart';
+import 'nirve_service.dart';
 
-class NirveScreen extends StatelessWidget {
+class NirveScreen extends StatefulWidget {
   const NirveScreen({super.key});
-  static final Uri _workspaceUri = Uri.parse(
-    'https://nirve-nir-academy-ai.vercel.app/',
-  );
+  @override
+  State<NirveScreen> createState() => _NirveScreenState();
+}
+
+class _NirveScreenState extends State<NirveScreen> {
+  static const _draftKey = 'nirve_native_draft_v1';
+  static const _modes = <_Mode>[
+    _Mode('ielts_t2','IELTS Task 2',250,'band',['TR','CC','LR','GA'],'Discuss both views and give your own opinion.'),
+    _Mode('ielts_t1','IELTS Academic Task 1',150,'band',['TA','CC','LR','GA'],'Summarise the main features and make relevant comparisons.'),
+    _Mode('ielts_gt1','IELTS General Task 1',150,'band',['TR','CC','LR','GA'],'Write a letter addressing all three bullet points.'),
+    _Mode('toefl','TOEFL Independent',300,'toefl',['Task Response','Language Use','Development'],'State your position with specific reasons and examples.'),
+    _Mode('toefl_integrated','TOEFL Integrated',150,'toefl',['Content & Accuracy','Organization','Language Use'],'Summarise the lecture and explain how it challenges the reading.'),
+    _Mode('toefl_discussion','TOEFL Academic Discussion',100,'toefl',['Contribution','Language Use','Development'],'Contribute a clear opinion and engage with classmates.'),
+    _Mode('cambridge','Cambridge C1/C2',220,'cambridge',['Content','Communicative Achievement','Organisation','Language'],'Write in the required genre using appropriate register.'),
+    _Mode('academic','Academic Essay',500,'academic',['Argument','Structure','Evidence','Register'],'Develop an academic argument with evidence and a clear conclusion.'),
+    _Mode('research','Research Abstract',150,'academic',['Clarity','Structure','Conciseness','Register'],'Write an abstract: background, objective, method, results and conclusion.'),
+    _Mode('lit_review','Literature Review',500,'academic',['Synthesis','Critical Evaluation','Structure','Academic Register'],'Synthesize and critically compare research, identifying a gap.'),
+    _Mode('research_proposal','Research Proposal',400,'academic',['Problem & Gap','Research Questions','Methodology','Feasibility & Structure'],'Present a research problem, questions, method and contribution.'),
+    _Mode('sop','Statement of Purpose',500,'academic',['Motivation','Fit & Evidence','Structure','Voice'],'Explain your motivation, evidence, programme fit and future goals.'),
+    _Mode('report','Report',300,'academic',['Clarity','Organisation','Evidence','Tone'],'Write a report with findings, analysis and recommendations.'),
+    _Mode('article','Article',300,'academic',['Engagement','Structure','Clarity','Voice'],'Write an engaging article for an educated audience.'),
+    _Mode('business','Business Writing',200,'academic',['Clarity','Tone & Professionalism','Structure','Persuasion'],'Communicate the key message clearly and professionally.'),
+    _Mode('email_letter','Email & Letter',120,'academic',['Purpose','Tone & Register','Structure','Language'],'Write a clear message in the appropriate register.'),
+    _Mode('summary','Summary & Paraphrasing',60,'academic',['Accuracy','Concision','Paraphrase Quality','Cohesion'],'Summarise the source accurately without adding opinions.'),
+    _Mode('free','Free Writing',0,'cognitive',[],'Write freely on any topic.')
+  ];
+  final _editor = TextEditingController();
+  final _task = TextEditingController();
+  _Mode _mode = _modes.first;
+  NirveAnalysis? _result;
+  bool _busy = false, _authBusy = false;
+  String? _error;
+  int _tab = 0;
+  NirveService get _api => NirveService.instance;
+  int get _words => _editor.text.trim().isEmpty ? 0 : _editor.text.trim().split(RegExp(r'\\s+')).length;
+
+  @override
+  void initState() { super.initState(); _restore(); _editor.addListener(_onEdit); }
+  Future<void> _restore() async {
+    await _api.restore();
+    final p = await SharedPreferences.getInstance();
+    if (!mounted) return;
+    _editor.text = p.getString(_draftKey) ?? '';
+    setState(() {});
+  }
+  void _onEdit() {
+    if (mounted) setState(() {});
+    SharedPreferences.getInstance().then((p) => p.setString(_draftKey, _editor.text));
+  }
+  @override
+  void dispose() { _editor.removeListener(_onEdit); _editor.dispose(); _task.dispose(); super.dispose(); }
+
+  String _uuid() {
+    final r = Random.secure();
+    String h(int n) => List.generate(n, (_) => r.nextInt(16).toRadixString(16)).join();
+    return '${h(8)}-${h(4)}-4${h(3)}-${['8','9','a','b'][r.nextInt(4)]}${h(3)}-${h(12)}';
+  }
+  String _prompt(String essay) {
+    final c = _mode;
+    final dims = c.dims.isEmpty ? '"overall": <0-10>' : c.dims.map((d) => '"$d": <score ${c.scale == 'band' ? '0-9' : '0-10'}>').join(', ');
+    final max = c.scale == 'band' ? '9.0 in 0.5 steps' : '10';
+    return [
+      'You are NIRVE — a Writing Intelligence Platform with a unique focus on THINKING QUALITY, not just language.',
+      'Detect reasoning gaps: unsupported claims, logical leaps, missing counterarguments, overgeneralisations, assumptions, weak conclusions and undeveloped ideas.',
+      'WRITING SCORE = language quality. THINKING SCORE = reasoning quality. These two scores must be INDEPENDENT.',
+      'Analyse from three perspectives: Examiner, Teacher and Coach.',
+      'Context: ${c.label}. Task prompt: ${_task.text.trim().isEmpty ? c.prompt : _task.text.trim()}.',
+      'Student word count: $_words (${c.min > 0 ? 'task minimum ${c.min}; penalise clearly under-length responses' : 'no minimum'}).',
+      'Scoring scale: ${c.scale == 'band' ? 'IELTS band 0-9 in 0.5 steps' : '0-10 overall and per criterion'}.',
+      'Criteria: TA = Task Achievement, TR = Task Response, CC = Coherence and Cohesion, LR = Lexical Resource, GA = Grammatical Range and Accuracy. Score every listed criterion.',
+      'Student response:\n---\n$essay\n---',
+      'Return ONLY valid JSON, no markdown.',
+      '{"band":<$max>,"descriptor":"<descriptor>","writing_score":<0-10>,"thinking_score":<0-10>,"scores":{$dims},',
+      '"cognitive":{"idea_quality":<0-10>,"structure":<0-10>,"reasoning":<0-10>,"coherence":<0-10>},',
+      '"examiner":{"verdict":"<assessment>","strength":"<strength>","weakness":"<weakness>","tip":"<improvement>"},',
+      '"teacher":{"observation":"<observation>","pattern":"<pattern>","lesson":"<lesson>","example":"<example>"},',
+      '"coach":{"motivation":"<encouragement>","focus":"<focus>","action":"<action>","prediction":"<prediction>"},',
+      '"thinking_gaps":["<gap>"],"rewrite":"<improved weakest paragraph only>","insight":"<personalised insight>",',
+      '"cognitive_map":{"nodes":[{"id":"intro","type":"introduction","label":"<summary>","quality":<0-3>},{"id":"b1","type":"body","label":"<claim>","quality":<0-3>,"has_evidence":<true/false>,"has_example":<true/false>},{"id":"b2","type":"body","label":"<claim>","quality":<0-3>,"has_evidence":<true/false>,"has_example":<true/false>},{"id":"conc","type":"conclusion","label":"<summary>","quality":<0-3>}],"gaps":["<gap>"]}}'
+    ].join('\n');
+  }
+
+  Future<void> _analyze() async {
+    final essay = _editor.text.trim();
+    if (_words < 30 || _busy) return;
+    if (!_api.isSignedIn) { await _auth(); return; }
+    setState(() { _busy = true; _error = null; _tab = 1; });
+    try {
+      final result = await _api.analyze(prompt: _prompt(essay), idempotencyKey: _uuid());
+      if (mounted) setState(() => _result = result);
+    } on NirveException catch (e) {
+      if (mounted) setState(() => _error = e.message);
+    } catch (_) {
+      if (mounted) setState(() => _error = 'Connection error. Your draft has been saved; please try again.');
+    } finally { if (mounted) setState(() => _busy = false); }
+  }
+
+  Future<void> _auth() async {
+    final email = TextEditingController(text: _api.email ?? '');
+    final pass = TextEditingController();
+    bool signup = false;
+    await showDialog<void>(context: context, builder: (ctx) => StatefulBuilder(builder: (ctx, refresh) => AlertDialog(
+      title: Text(signup ? 'Create NIRVE account' : 'Sign in to NIRVE'),
+      content: Column(mainAxisSize: MainAxisSize.min, children: [
+        TextField(controller: email, keyboardType: TextInputType.emailAddress, decoration: const InputDecoration(labelText: 'Email')),
+        TextField(controller: pass, obscureText: true, decoration: const InputDecoration(labelText: 'Password')),
+        TextButton(onPressed: () => refresh(() => signup = !signup), child: Text(signup ? 'I already have an account' : 'Create an account')),
+      ]),
+      actions: [
+        TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Cancel')),
+        FilledButton(onPressed: _authBusy ? null : () async {
+          setState(() => _authBusy = true);
+          try {
+            if (signup) { await _api.signUp(email.text, pass.text); } else { await _api.signIn(email.text, pass.text); }
+            if (ctx.mounted) Navigator.pop(ctx);
+            if (mounted) setState(() {});
+          } catch (e) {
+            if (ctx.mounted) ScaffoldMessenger.of(ctx).showSnackBar(SnackBar(content: Text(e.toString())));
+          } finally { if (mounted) setState(() => _authBusy = false); }
+        }, child: Text(signup ? 'Sign up' : 'Sign in')),
+      ],
+    )));
+    email.dispose(); pass.dispose();
+  }
+
+  Widget _panel(Widget child) => Card(child: Padding(padding: const EdgeInsets.all(16), child: child));
+  Widget _feedback(String title, dynamic raw) {
+    if (raw is! Map) return const SizedBox.shrink();
+    return _panel(Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      Text(title, style: const TextStyle(fontWeight: FontWeight.w700)),
+      const SizedBox(height: 8),
+      for (final e in raw.entries) if (e.value is String && (e.value as String).isNotEmpty)
+        Padding(padding: const EdgeInsets.only(bottom: 8), child: Text('${e.key.toString().replaceAll('_',' ').toUpperCase()} · ${e.value}')),
+    ]));
+  }
+  Widget _results() {
+    final r = _result?.result;
+    if (r == null) return _panel(Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      const Text('NIRVE Writing Intelligence', style: TextStyle(fontWeight: FontWeight.w700)),
+      Text(_error ?? (_api.isSignedIn ? 'Your NIRVE account is connected.' : 'Sign in to access secure writing analysis.')),
+      if (!_api.isSignedIn) TextButton(onPressed: _auth, child: const Text('Sign in')),
+    ]));
+    final scores = r['scores'] is Map ? r['scores'] as Map : const {};
+    final cog = r['cognitive'] is Map ? r['cognitive'] as Map : const {};
+    final map = r['cognitive_map'] is Map ? r['cognitive_map'] as Map : const {};
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      _panel(Wrap(spacing: 26, runSpacing: 14, children: [
+        _metric('OVERALL',r['band']), _metric('WRITING',r['writing_score']), _metric('THINKING',r['thinking_score']),
+      ])),
+      _panel(Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        const Text('Assessment criteria', style: TextStyle(fontWeight: FontWeight.w700)),
+        for (final e in scores.entries) ListTile(dense: true, title: Text(e.key.toString()), trailing: Text(e.value.toString(), style: const TextStyle(fontWeight: FontWeight.w700))),
+      ])),
+      _panel(Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        const Text('Cognitive analysis', style: TextStyle(fontWeight: FontWeight.w700)),
+        for (final e in cog.entries) ListTile(dense: true, title: Text(e.key.toString().replaceAll('_',' ')), trailing: Text(e.value.toString())),
+      ])),
+      _feedback('Examiner feedback',r['examiner']),
+      _feedback('Teacher feedback',r['teacher']),
+      _feedback('Coach feedback',r['coach']),
+      if (r['thinking_gaps'] is List) _panel(Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        const Text('Thinking gaps', style: TextStyle(fontWeight: FontWeight.w700)),
+        for (final g in r['thinking_gaps'] as List) ListTile(dense: true, leading: const Icon(Icons.psychology_alt_outlined), title: Text(g.toString())),
+      ])),
+      if (r['insight'] != null) _panel(Column(crossAxisAlignment: CrossAxisAlignment.start, children: [const Text('Personal insight',style:TextStyle(fontWeight:FontWeight.w700)),const SizedBox(height:8),Text(r['insight'].toString())])),
+      if (r['rewrite'] != null) _panel(Column(crossAxisAlignment: CrossAxisAlignment.start, children: [const Text('Suggested rewrite',style:TextStyle(fontWeight:FontWeight.w700)),const SizedBox(height:8),SelectableText(r['rewrite'].toString())])),
+      if (map['nodes'] is List) _panel(Column(crossAxisAlignment: CrossAxisAlignment.start, children: [const Text('Cognitive map',style:TextStyle(fontWeight:FontWeight.w700)),for(final n in map['nodes'] as List) if(n is Map) ListTile(dense:true,leading:const Icon(Icons.account_tree_outlined),title:Text(n['label']?.toString()??''),subtitle:Text('Quality: ${n['quality']??'—'}'))])),
+      if (_result?.used != null) Text('Daily usage: ${_result!.used}/${_result!.limit ?? '—'}'),
+    ]);
+  }
+  Widget _metric(String title,dynamic value) => Column(crossAxisAlignment: CrossAxisAlignment.start,children:[Text(title,style:Theme.of(context).textTheme.labelSmall),Text(value?.toString()??'—',style:Theme.of(context).textTheme.headlineMedium?.copyWith(fontWeight:FontWeight.w800))]);
 
   @override
   Widget build(BuildContext context) {
     return ShellScaffold(
       title: 'NIRVE · Writing Intelligence',
       actions: [
-        IconButton(
-          tooltip: 'Open NIRVE in a separate tab',
-          onPressed: () =>
-              launchUrl(_workspaceUri, mode: LaunchMode.externalApplication),
-          icon: const Icon(Icons.open_in_new_rounded),
-        ),
-        const SizedBox(width: 8),
+        if (_api.isSignedIn) IconButton(tooltip:'Sign out of NIRVE',onPressed:() async {await _api.signOut();if(mounted)setState((){});},icon:const Icon(Icons.logout_rounded))
+        else TextButton(onPressed:_auth,child:const Text('Sign in')),
+        const SizedBox(width:8),
       ],
-      body: NirveEmbeddedWorkspace(uri: _workspaceUri),
+      body: Column(children: [
+        Padding(padding:const EdgeInsets.fromLTRB(16,10,16,4),child:Row(children:[
+          Expanded(child:Text(_api.isSignedIn?'NIRVE account · ${_api.email??'Signed in'}':'Sign in for secure analysis',style:Theme.of(context).textTheme.bodySmall)),
+          Text('$_words words',style:const TextStyle(fontWeight:FontWeight.w700)),
+        ])),
+        Padding(padding:const EdgeInsets.symmetric(horizontal:12),child:Row(children:[
+          Expanded(child:SegmentedButton<int>(segments:const[ButtonSegment(value:0,label:Text('Write')),ButtonSegment(value:1,label:Text('Results'))],selected:{_tab},onSelectionChanged:(v)=>setState(()=>_tab=v.first))),
+          const SizedBox(width:8),
+          PopupMenuButton<_Mode>(tooltip:'Writing mode',onSelected:(m)=>setState((){_mode=m;_result=null;}),itemBuilder:(_)=>_modes.map((m)=>PopupMenuItem(value:m,child:Text(m.label))).toList(),child:Chip(avatar:const Icon(Icons.tune_rounded,size:16),label:Text(_mode.label))),
+        ])),
+        Expanded(child:_tab==0?_writing():SingleChildScrollView(padding:const EdgeInsets.all(16),child:_results())),
+      ]),
     );
   }
+  Widget _writing() => ListView(padding:const EdgeInsets.all(16),children:[
+    _panel(Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+      Row(children:[Expanded(child:Text(_mode.label,style:Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight:FontWeight.w700))),Text(_mode.min>0?'Min. ${_mode.min} words':'Open writing',style:Theme.of(context).textTheme.labelSmall)]),
+      const SizedBox(height:8),Text(_mode.prompt),
+      const SizedBox(height:8),TextField(controller:_task,maxLines:2,decoration:const InputDecoration(labelText:'Task prompt (editable)',border:OutlineInputBorder())),
+    ])),
+    _panel(Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+      const Text('Writing workspace',style:TextStyle(fontWeight:FontWeight.w700)),const SizedBox(height:10),
+      TextField(controller:_editor,minLines:14,maxLines:null,keyboardType:TextInputType.multiline,decoration:const InputDecoration(hintText:'Start writing here…',alignLabelWithHint:true,border:OutlineInputBorder())),
+      const SizedBox(height:8),
+      if(_mode.min>0) LinearProgressIndicator(value:(_words/_mode.min).clamp(0.0,1.0)),
+      if(_mode.min>0) Text('$_words / ${_mode.min} words',style:Theme.of(context).textTheme.labelSmall),
+    ])),
+    Row(children:[
+      OutlinedButton.icon(onPressed:(){_editor.clear();setState(()=>_result=null);},icon:const Icon(Icons.delete_outline),label:const Text('Clear')),
+      const Spacer(),
+      FilledButton.icon(onPressed:_busy||_words<30?null:_analyze,icon:_busy?const SizedBox(width:16,height:16,child:CircularProgressIndicator(strokeWidth:2)):const Icon(Icons.auto_awesome),label:Text(_busy?'Analysing…':'Analyse writing')),
+    ]),
+    if(_error!=null) Padding(padding:const EdgeInsets.only(top:8),child:Text(_error!,style:TextStyle(color:Theme.of(context).colorScheme.error))),
+  ]);
+}
+
+class _Mode {
+  const _Mode(this.id,this.label,this.min,this.scale,this.dims,this.prompt);
+  final String id,label,scale,prompt;
+  final int min;
+  final List<String> dims;
 }
