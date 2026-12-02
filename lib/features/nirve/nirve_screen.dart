@@ -240,97 +240,15 @@ class _NirveScreenState extends State<NirveScreen> {
     email.dispose(); pass.dispose();
   }
 
-  Widget _panel(Widget child) {
-    final dark = Theme.of(context).brightness == Brightness.dark;
-    return Container(
-      margin: const EdgeInsets.only(bottom: 14),
-      decoration: BoxDecoration(
-        color: dark ? const Color(0xFF0C1018) : const Color(0xFFFFFFFF),
-        borderRadius: BorderRadius.circular(14),
-        border: Border.all(
-          color: const Color(0xFF1A9B8A).withOpacity(dark ? .22 : .16),
-        ),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withOpacity(dark ? .16 : .045),
-            blurRadius: 18,
-            offset: const Offset(0, 5),
-          ),
-        ],
-      ),
-      child: Padding(
-        padding: const EdgeInsets.all(18),
-        child: child,
-      ),
-    );
-  }
+  Widget _panel(Widget child) => Card(child: Padding(padding: const EdgeInsets.all(16), child: child));
   Widget _feedback(String title, dynamic raw) {
     if (raw is! Map) return const SizedBox.shrink();
-    final examiner = title.toLowerCase().contains('examiner');
-    final teacher = title.toLowerCase().contains('teacher');
-    final accent = examiner
-        ? const Color(0xFF22BAA6)
-        : teacher
-            ? const Color(0xFF6FA8D8)
-            : const Color(0xFFD4A017);
-    final icon = examiner
-        ? Icons.workspace_premium_outlined
-        : teacher
-            ? Icons.school_outlined
-            : Icons.psychology_alt_outlined;
-    final subtitle = examiner
-        ? 'IELTS assessment perspective'
-        : teacher
-            ? 'Pedagogical development perspective'
-            : 'Personalised coaching perspective';
-    return _panel(Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Row(children: [
-          Container(
-            width: 38,
-            height: 38,
-            decoration: BoxDecoration(
-              color: accent.withOpacity(.12),
-              borderRadius: BorderRadius.circular(10),
-              border: Border.all(color: accent.withOpacity(.25)),
-            ),
-            child: Icon(icon, color: accent, size: 20),
-          ),
-          const SizedBox(width: 12),
-          Expanded(child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(title, style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 15)),
-              const SizedBox(height: 2),
-              Text(subtitle, style: Theme.of(context).textTheme.bodySmall),
-            ],
-          )),
-        ]),
-        const SizedBox(height: 16),
-        for (final e in raw.entries)
-          if (e.value is String && (e.value as String).isNotEmpty)
-            Padding(
-              padding: const EdgeInsets.only(bottom: 12),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    e.key.toString().replaceAll('_', ' ').toUpperCase(),
-                    style: TextStyle(
-                      color: accent,
-                      fontSize: 10,
-                      fontWeight: FontWeight.w800,
-                      letterSpacing: 1.15,
-                    ),
-                  ),
-                  const SizedBox(height: 4),
-                  Text(e.value.toString(), style: const TextStyle(height: 1.55)),
-                ],
-              ),
-            ),
-      ],
-    ));
+    return _panel(Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      Text(title, style: const TextStyle(fontWeight: FontWeight.w700)),
+      const SizedBox(height: 8),
+      for (final e in raw.entries) if (e.value is String && (e.value as String).isNotEmpty)
+        Padding(padding: const EdgeInsets.only(bottom: 8), child: Text('${e.key.toString().replaceAll('_',' ').toUpperCase()} · ${e.value}')),
+    ]));
   }
   Future<void> _generateExercises() async {
     final result = _result;
@@ -465,53 +383,12 @@ class _NirveScreenState extends State<NirveScreen> {
         _metric('OVERALL',r['band']), _metric('WRITING',r['writing_score']), _metric('THINKING',r['thinking_score']),
       ])),
       _panel(Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        const Text('Assessment criteria', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 16)),
-        const SizedBox(height: 4),
-        Text('Performance against the selected writing rubric', style: Theme.of(context).textTheme.bodySmall),
-        const SizedBox(height: 14),
-        for (final e in scores.entries) ...[
-          Row(children: [
-            Expanded(child: Text(e.key.toString(), style: const TextStyle(fontWeight: FontWeight.w600))),
-            Text(e.value.toString(), style: const TextStyle(fontWeight: FontWeight.w800, color: Color(0xFF22BAA6))),
-          ]),
-          const SizedBox(height: 6),
-          LinearProgressIndicator(
-            value: (((e.value as num?)?.toDouble() ?? double.tryParse(e.value.toString()) ?? 0) / 10).clamp(0.0, 1.0),
-            minHeight: 6,
-            borderRadius: BorderRadius.circular(8),
-            backgroundColor: const Color(0xFF1A9B8A).withOpacity(.12),
-            color: const Color(0xFF22BAA6),
-          ),
-          const SizedBox(height: 13),
-        ],
+        const Text('Assessment criteria', style: TextStyle(fontWeight: FontWeight.w700)),
+        for (final e in scores.entries) ListTile(dense: true, title: Text(e.key.toString()), trailing: Text(e.value.toString(), style: const TextStyle(fontWeight: FontWeight.w700))),
       ])),
       _panel(Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        const Text('Cognitive analysis', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 16)),
-        const SizedBox(height: 4),
-        Text('Reasoning and organisation indicators', style: Theme.of(context).textTheme.bodySmall),
-        const SizedBox(height: 14),
-        Wrap(
-          spacing: 10,
-          runSpacing: 10,
-          children: [
-            for (final e in cog.entries)
-              Container(
-                width: 138,
-                padding: const EdgeInsets.all(12),
-                decoration: BoxDecoration(
-                  color: const Color(0xFF1A9B8A).withOpacity(.07),
-                  borderRadius: BorderRadius.circular(10),
-                  border: Border.all(color: const Color(0xFF1A9B8A).withOpacity(.18)),
-                ),
-                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  Text(e.key.toString().replaceAll('_', ' ').toUpperCase(),
-                    style: const TextStyle(fontSize: 10, letterSpacing: .8, fontWeight: FontWeight.w700)),
-                  const SizedBox(height: 6),
-                  Text(e.value.toString(), style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w800, color: Color(0xFF22BAA6))),
-                ]),
-              ),
-          ],
-        ),
+        const Text('Cognitive analysis', style: TextStyle(fontWeight: FontWeight.w700)),
+        for (final e in cog.entries) ListTile(dense: true, title: Text(e.key.toString().replaceAll('_',' ')), trailing: Text(e.value.toString())),
       ])),
       _feedback('Examiner feedback',r['examiner']),
       _feedback('Teacher feedback',r['teacher']),
@@ -656,122 +533,38 @@ class _NirveScreenState extends State<NirveScreen> {
     },
   );
 
-  Widget _metric(String title, dynamic value) {
-    final dark = Theme.of(context).brightness == Brightness.dark;
-    return Container(
-      constraints: const BoxConstraints(minWidth: 112),
-      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-      decoration: BoxDecoration(
-        color: const Color(0xFF1A9B8A).withOpacity(dark ? .09 : .055),
-        borderRadius: BorderRadius.circular(11),
-        border: Border.all(
-          color: const Color(0xFF1A9B8A).withOpacity(dark ? .2 : .16),
-        ),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Text(
-            title.toUpperCase(),
-            style: Theme.of(context).textTheme.labelSmall?.copyWith(
-              letterSpacing: 1.15,
-              fontWeight: FontWeight.w700,
-              color: const Color(0xFF22BAA6),
-            ),
-          ),
-          const SizedBox(height: 5),
-          Text(
-            value?.toString() ?? '—',
-            style: Theme.of(context).textTheme.headlineMedium?.copyWith(
-              fontWeight: FontWeight.w800,
-              fontFamily: 'Plus Jakarta Sans',
-              color: dark ? const Color(0xFFEDE8DC) : const Color(0xFF17252B),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
+  Widget _metric(String title,dynamic value) => Column(crossAxisAlignment: CrossAxisAlignment.start,children:[Text(title,style:Theme.of(context).textTheme.labelSmall),Text(value?.toString()??'—',style:Theme.of(context).textTheme.headlineMedium?.copyWith(fontWeight:FontWeight.w800))]);
 
   Widget _nirveHeader(BuildContext context) {
-    final dark = Theme.of(context).brightness == Brightness.dark;
-    const teal = Color(0xFF22BAA6);
+    final colors = Theme.of(context).colorScheme;
     return Container(
-      padding: EdgeInsets.all(MediaQuery.sizeOf(context).width < 380 ? 16 : 22),
+      padding: EdgeInsets.all(MediaQuery.sizeOf(context).width < 380 ? 14 : 20),
       decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(17),
-        color: dark ? const Color(0xFF0C1018) : const Color(0xFFFFFFFF),
+        borderRadius: BorderRadius.circular(20),
         gradient: LinearGradient(
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-          colors: dark
-              ? const [Color(0xFF131B24), Color(0xFF0A1117)]
-              : const [Color(0xFFF7FCFB), Color(0xFFFFFFFF)],
+          colors: [colors.primary.withOpacity(.16), colors.secondary.withOpacity(.08)],
         ),
-        border: Border.all(color: teal.withOpacity(.3)),
-        boxShadow: [
-          BoxShadow(
-            color: const Color(0xFF1A9B8A).withOpacity(dark ? .08 : .06),
-            blurRadius: 28,
-            offset: const Offset(0, 10),
-          ),
-        ],
+        border: Border.all(color: colors.primary.withOpacity(.18)),
       ),
       child: Row(children: [
         Container(
-          width: 50,
-          height: 50,
+          width: 48, height: 48,
           decoration: BoxDecoration(
-            color: const Color(0xFF1A9B8A).withOpacity(.13),
-            borderRadius: BorderRadius.circular(12),
-            border: Border.all(color: teal.withOpacity(.28)),
+            color: colors.primary.withOpacity(.14),
+            borderRadius: BorderRadius.circular(14),
           ),
-          child: const Center(
-            child: Text(
-              'N',
-              style: TextStyle(
-                fontFamily: 'Cinzel',
-                fontSize: 27,
-                fontWeight: FontWeight.w700,
-                color: teal,
-              ),
-            ),
-          ),
+          child: Icon(Icons.edit_note_rounded, color: colors.primary, size: 29),
         ),
-        const SizedBox(width: 16),
+        const SizedBox(width: 14),
         const Expanded(child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text(
-              'NIRVE',
-              style: TextStyle(
-                fontFamily: 'Cinzel',
-                fontSize: 23,
-                fontWeight: FontWeight.w600,
-                letterSpacing: 2.8,
-                color: teal,
-              ),
-            ),
+            Text('NIRVE', style: TextStyle(fontSize: 22, fontWeight: FontWeight.w800)),
             SizedBox(height: 4),
-            Text(
-              'WRITING INTELLIGENCE SYSTEM',
-              style: TextStyle(
-                fontSize: 10,
-                fontWeight: FontWeight.w700,
-                letterSpacing: 1.65,
-                color: Color(0xFF22BAA6),
-              ),
-            ),
-            SizedBox(height: 5),
-            Text(
-              'Academic writing · Reasoning · Progress',
-              style: TextStyle(fontSize: 12.5, color: Color(0xFF928F87)),
-            ),
+            Text('Writing Intelligence Workspace', style: TextStyle(fontSize: 13)),
           ],
         )),
-        const SizedBox(width: 8),
-        const Icon(Icons.auto_awesome_rounded, color: teal, size: 22),
+        Icon(Icons.auto_awesome_rounded, color: colors.primary, size: 22),
       ]),
     );
   }
