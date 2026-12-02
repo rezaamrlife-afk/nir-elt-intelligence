@@ -1719,70 +1719,113 @@ RESPONSE STANDARDS:
               ],
             ),
             const SizedBox(height: 14),
-            Wrap(spacing: 8, runSpacing: 8, children: [
-              OutlinedButton.icon(
-                onPressed: _savedBusy ? null : () {
-                  setState(() { _showOverview = true; _showSavedWork = false; _showHistory = false; _showAnalytics = false; _showProfile = false; });
-                  _loadOverviewData();
-                },
-                icon: const Icon(Icons.dashboard_outlined),
-                label: const Text('Overview'),
-              ),
-              OutlinedButton.icon(
-                onPressed: _savedBusy ? null : () {
-                  setState(() { _showSavedWork = true; _showHistory = false; _showOverview = false; _showAnalytics = false; _showProfile = false; });
-                  _loadSaved();
-                },
-                icon: const Icon(Icons.bookmarks_outlined),
-                label: const Text('Saved Work'),
-              ),
-              OutlinedButton.icon(
-                onPressed: _savedBusy ? null : () {
-                  setState(() { _showHistory = true; _showSavedWork = false; _showOverview = false; _showAnalytics = false; _showProfile = false; });
-                  _loadHistory();
-                },
-                icon: const Icon(Icons.history_rounded),
-                label: const Text('Activity History'),
-              ),
-              OutlinedButton.icon(
-                onPressed: () => setState(() {
-                  _showOverview = false;
-                  _showSavedWork = false;
-                  _showHistory = false;
-                  _showAnalytics = false;
-                  _showProfile = false;
-                  _error = null;
-                }),
-                icon: const Icon(Icons.apps_rounded),
-                label: const Text('All Tools'),
-              ),
-              OutlinedButton.icon(
-                onPressed: _savedBusy ? null : () {
-                  setState(() {
-                    _showAnalytics = true;
-                    _showProfile = false;
-                    _showOverview = false;
-                    _showSavedWork = false;
-                    _showHistory = false;
-                  });
-                },
-                icon: const Icon(Icons.insights_rounded),
-                label: const Text('Analytics'),
-              ),
-              OutlinedButton.icon(
-                onPressed: _savedBusy ? null : () {
-                  setState(() {
-                    _showProfile = true;
-                    _showAnalytics = false;
-                    _showOverview = false;
-                    _showSavedWork = false;
-                    _showHistory = false;
-                  });
-                },
-                icon: const Icon(Icons.account_circle_outlined),
-                label: const Text('Profile'),
-              ),
-            ]),
+            LayoutBuilder(
+              builder: (context, navConstraints) {
+                final columns = navConstraints.maxWidth >= 900
+                    ? 3
+                    : navConstraints.maxWidth >= 520
+                        ? 3
+                        : 2;
+                final buttonHeight = navConstraints.maxWidth < 520 ? 64.0 : 54.0;
+                final destinations = <Widget>[
+                  OutlinedButton.icon(
+                    style: OutlinedButton.styleFrom(
+                      minimumSize: Size.fromHeight(buttonHeight),
+                      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                    ),
+                    onPressed: _savedBusy ? null : () {
+                      setState(() { _showOverview = true; _showSavedWork = false; _showHistory = false; _showAnalytics = false; _showProfile = false; });
+                      _loadOverviewData();
+                    },
+                    icon: const Icon(Icons.dashboard_outlined),
+                    label: const Text('Overview', textAlign: TextAlign.center, maxLines: 2, overflow: TextOverflow.ellipsis),
+                  ),
+                  OutlinedButton.icon(
+                    style: OutlinedButton.styleFrom(
+                      minimumSize: Size.fromHeight(buttonHeight),
+                      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                    ),
+                    onPressed: _savedBusy ? null : () {
+                      setState(() { _showSavedWork = true; _showHistory = false; _showOverview = false; _showAnalytics = false; _showProfile = false; });
+                      _loadSaved();
+                    },
+                    icon: const Icon(Icons.bookmarks_outlined),
+                    label: const Text('Saved Work', textAlign: TextAlign.center, maxLines: 2, overflow: TextOverflow.ellipsis),
+                  ),
+                  OutlinedButton.icon(
+                    style: OutlinedButton.styleFrom(
+                      minimumSize: Size.fromHeight(buttonHeight),
+                      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                    ),
+                    onPressed: _savedBusy ? null : () {
+                      setState(() { _showHistory = true; _showSavedWork = false; _showOverview = false; _showAnalytics = false; _showProfile = false; });
+                      _loadHistory();
+                    },
+                    icon: const Icon(Icons.history_rounded),
+                    label: const Text('Activity History', textAlign: TextAlign.center, maxLines: 2, overflow: TextOverflow.ellipsis),
+                  ),
+                  OutlinedButton.icon(
+                    style: OutlinedButton.styleFrom(
+                      minimumSize: Size.fromHeight(buttonHeight),
+                      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                    ),
+                    onPressed: () => setState(() {
+                      _showOverview = false;
+                      _showSavedWork = false;
+                      _showHistory = false;
+                      _showAnalytics = false;
+                      _showProfile = false;
+                      _error = null;
+                    }),
+                    icon: const Icon(Icons.apps_rounded),
+                    label: const Text('All Tools', textAlign: TextAlign.center, maxLines: 2, overflow: TextOverflow.ellipsis),
+                  ),
+                  OutlinedButton.icon(
+                    style: OutlinedButton.styleFrom(
+                      minimumSize: Size.fromHeight(buttonHeight),
+                      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                    ),
+                    onPressed: _savedBusy ? null : () {
+                      setState(() {
+                        _showAnalytics = true;
+                        _showProfile = false;
+                        _showOverview = false;
+                        _showSavedWork = false;
+                        _showHistory = false;
+                      });
+                    },
+                    icon: const Icon(Icons.insights_rounded),
+                    label: const Text('Analytics', textAlign: TextAlign.center, maxLines: 2, overflow: TextOverflow.ellipsis),
+                  ),
+                  OutlinedButton.icon(
+                    style: OutlinedButton.styleFrom(
+                      minimumSize: Size.fromHeight(buttonHeight),
+                      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                    ),
+                    onPressed: _savedBusy ? null : () {
+                      setState(() {
+                        _showProfile = true;
+                        _showAnalytics = false;
+                        _showOverview = false;
+                        _showSavedWork = false;
+                        _showHistory = false;
+                      });
+                    },
+                    icon: const Icon(Icons.account_circle_outlined),
+                    label: const Text('Profile', textAlign: TextAlign.center, maxLines: 2, overflow: TextOverflow.ellipsis),
+                  ),
+                ];
+                return GridView.count(
+                  crossAxisCount: columns,
+                  crossAxisSpacing: 10,
+                  mainAxisSpacing: 10,
+                  childAspectRatio: navConstraints.maxWidth < 520 ? 2.25 : 3.2,
+                  shrinkWrap: true,
+                  physics: const NeverScrollableScrollPhysics(),
+                  children: destinations,
+                );
+              },
+            ),
             const SizedBox(height: 12),
             if (!_showOverview && !_showSavedWork && !_showHistory && !_showAnalytics && !_showProfile)
               DropdownButtonFormField<_NiraTool>(
