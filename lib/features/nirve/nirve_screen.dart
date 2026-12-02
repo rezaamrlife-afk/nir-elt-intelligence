@@ -240,7 +240,30 @@ class _NirveScreenState extends State<NirveScreen> {
     email.dispose(); pass.dispose();
   }
 
-  Widget _panel(Widget child) => Card(child: Padding(padding: const EdgeInsets.all(16), child: child));
+  Widget _panel(Widget child) {
+    final dark = Theme.of(context).brightness == Brightness.dark;
+    return Container(
+      margin: const EdgeInsets.only(bottom: 14),
+      decoration: BoxDecoration(
+        color: dark ? const Color(0xFF0C1018) : const Color(0xFFFFFFFF),
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(
+          color: const Color(0xFF1A9B8A).withOpacity(dark ? .22 : .16),
+        ),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withOpacity(dark ? .16 : .045),
+            blurRadius: 18,
+            offset: const Offset(0, 5),
+          ),
+        ],
+      ),
+      child: Padding(
+        padding: const EdgeInsets.all(18),
+        child: child,
+      ),
+    );
+  }
   Widget _feedback(String title, dynamic raw) {
     if (raw is! Map) return const SizedBox.shrink();
     return _panel(Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -533,38 +556,122 @@ class _NirveScreenState extends State<NirveScreen> {
     },
   );
 
-  Widget _metric(String title,dynamic value) => Column(crossAxisAlignment: CrossAxisAlignment.start,children:[Text(title,style:Theme.of(context).textTheme.labelSmall),Text(value?.toString()??'—',style:Theme.of(context).textTheme.headlineMedium?.copyWith(fontWeight:FontWeight.w800))]);
+  Widget _metric(String title, dynamic value) {
+    final dark = Theme.of(context).brightness == Brightness.dark;
+    return Container(
+      constraints: const BoxConstraints(minWidth: 112),
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+      decoration: BoxDecoration(
+        color: const Color(0xFF1A9B8A).withOpacity(dark ? .09 : .055),
+        borderRadius: BorderRadius.circular(11),
+        border: Border.all(
+          color: const Color(0xFF1A9B8A).withOpacity(dark ? .2 : .16),
+        ),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Text(
+            title.toUpperCase(),
+            style: Theme.of(context).textTheme.labelSmall?.copyWith(
+              letterSpacing: 1.15,
+              fontWeight: FontWeight.w700,
+              color: const Color(0xFF22BAA6),
+            ),
+          ),
+          const SizedBox(height: 5),
+          Text(
+            value?.toString() ?? '—',
+            style: Theme.of(context).textTheme.headlineMedium?.copyWith(
+              fontWeight: FontWeight.w800,
+              fontFamily: 'Plus Jakarta Sans',
+              color: dark ? const Color(0xFFEDE8DC) : const Color(0xFF17252B),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
 
   Widget _nirveHeader(BuildContext context) {
-    final colors = Theme.of(context).colorScheme;
+    final dark = Theme.of(context).brightness == Brightness.dark;
+    const teal = Color(0xFF22BAA6);
     return Container(
-      padding: EdgeInsets.all(MediaQuery.sizeOf(context).width < 380 ? 14 : 20),
+      padding: EdgeInsets.all(MediaQuery.sizeOf(context).width < 380 ? 16 : 22),
       decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(20),
+        borderRadius: BorderRadius.circular(17),
+        color: dark ? const Color(0xFF0C1018) : const Color(0xFFFFFFFF),
         gradient: LinearGradient(
-          colors: [colors.primary.withOpacity(.16), colors.secondary.withOpacity(.08)],
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: dark
+              ? const [Color(0xFF131B24), Color(0xFF0A1117)]
+              : const [Color(0xFFF7FCFB), Color(0xFFFFFFFF)],
         ),
-        border: Border.all(color: colors.primary.withOpacity(.18)),
+        border: Border.all(color: teal.withOpacity(.3)),
+        boxShadow: [
+          BoxShadow(
+            color: const Color(0xFF1A9B8A).withOpacity(dark ? .08 : .06),
+            blurRadius: 28,
+            offset: const Offset(0, 10),
+          ),
+        ],
       ),
       child: Row(children: [
         Container(
-          width: 48, height: 48,
+          width: 50,
+          height: 50,
           decoration: BoxDecoration(
-            color: colors.primary.withOpacity(.14),
-            borderRadius: BorderRadius.circular(14),
+            color: const Color(0xFF1A9B8A).withOpacity(.13),
+            borderRadius: BorderRadius.circular(12),
+            border: Border.all(color: teal.withOpacity(.28)),
           ),
-          child: Icon(Icons.edit_note_rounded, color: colors.primary, size: 29),
+          child: const Center(
+            child: Text(
+              'N',
+              style: TextStyle(
+                fontFamily: 'Cinzel',
+                fontSize: 27,
+                fontWeight: FontWeight.w700,
+                color: teal,
+              ),
+            ),
+          ),
         ),
-        const SizedBox(width: 14),
+        const SizedBox(width: 16),
         const Expanded(child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text('NIRVE', style: TextStyle(fontSize: 22, fontWeight: FontWeight.w800)),
+            Text(
+              'NIRVE',
+              style: TextStyle(
+                fontFamily: 'Cinzel',
+                fontSize: 23,
+                fontWeight: FontWeight.w600,
+                letterSpacing: 2.8,
+                color: teal,
+              ),
+            ),
             SizedBox(height: 4),
-            Text('Writing Intelligence Workspace', style: TextStyle(fontSize: 13)),
+            Text(
+              'WRITING INTELLIGENCE SYSTEM',
+              style: TextStyle(
+                fontSize: 10,
+                fontWeight: FontWeight.w700,
+                letterSpacing: 1.65,
+                color: Color(0xFF22BAA6),
+              ),
+            ),
+            SizedBox(height: 5),
+            Text(
+              'Academic writing · Reasoning · Progress',
+              style: TextStyle(fontSize: 12.5, color: Color(0xFF928F87)),
+            ),
           ],
         )),
-        Icon(Icons.auto_awesome_rounded, color: colors.primary, size: 22),
+        const SizedBox(width: 8),
+        const Icon(Icons.auto_awesome_rounded, color: teal, size: 22),
       ]),
     );
   }
