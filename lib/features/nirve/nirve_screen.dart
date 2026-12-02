@@ -1,5 +1,6 @@
 import 'dart:math';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../shell/shell_scaffold.dart';
 import 'nirve_service.dart';
@@ -307,6 +308,7 @@ class _NirveScreenState extends State<NirveScreen> {
       if (r['insight'] != null) _panel(Column(crossAxisAlignment: CrossAxisAlignment.start, children: [const Text('Personal insight',style:TextStyle(fontWeight:FontWeight.w700)),const SizedBox(height:8),Text(r['insight'].toString())])),
       if (r['rewrite'] != null) _panel(Column(crossAxisAlignment: CrossAxisAlignment.start, children: [const Text('Suggested rewrite',style:TextStyle(fontWeight:FontWeight.w700)),const SizedBox(height:8),SelectableText(r['rewrite'].toString())])),
       if (map['nodes'] is List) _panel(Column(crossAxisAlignment: CrossAxisAlignment.start, children: [const Text('Cognitive map',style:TextStyle(fontWeight:FontWeight.w700)),for(final n in map['nodes'] as List) if(n is Map) ListTile(dense:true,leading:const Icon(Icons.account_tree_outlined),title:Text(n['label']?.toString()??''),subtitle:Text('Quality: ${n['quality']??'—'}'))])),
+      Align(alignment:Alignment.centerLeft,child:Wrap(spacing:8,children:[OutlinedButton.icon(onPressed:_copyReport,icon:const Icon(Icons.copy_all_outlined),label:const Text('Copy full report')),OutlinedButton.icon(onPressed:()=>setState(()=>_tab=0),icon:const Icon(Icons.edit_outlined),label:const Text('Back to writing'))])),
       _evolutionPanel(),
       _thinkingPanel(),
       _proofreadPanel(),
@@ -314,6 +316,92 @@ class _NirveScreenState extends State<NirveScreen> {
       if (_result?.used != null) Text('Daily usage: ${_result!.used}/${_result!.limit ?? '—'}'),
     ]);
   }
+
+  Future<void> _copyReport() async {
+    final result=_result?.result;
+    if(result==null)return;
+    final lines=<String>[
+      'NIRVE · WRITING INTELLIGENCE REPORT',
+      'Mode: '+_mode.label,
+      'Date: '+DateTime.now().toLocal().toString(),
+      'Words: '+_words.toString(),
+      'Overall: '+(result['band']??'—').toString(),
+      'Writing score: '+(result['writing_score']??'—').toString(),
+      'Thinking score: '+(result['thinking_score']??'—').toString(),
+      '',
+      'ASSESSMENT CRITERIA',
+      if(result['scores'] is Map) for(final e in (result['scores'] as Map).entries) e.key.toString()+': '+e.value.toString(),
+      '',
+      'EXAMINER',
+      if(result['examiner'] is Map) for(final e in (result['examiner'] as Map).entries) e.key.toString()+': '+e.value.toString(),
+      '',
+      'TEACHER',
+      if(result['teacher'] is Map) for(final e in (result['teacher'] as Map).entries) e.key.toString()+': '+e.value.toString(),
+      '',
+      'COACH',
+      if(result['coach'] is Map) for(final e in (result['coach'] as Map).entries) e.key.toString()+': '+e.value.toString(),
+      '',
+      'THINKING GAPS',
+      if(result['thinking_gaps'] is List) ...(result['thinking_gaps'] as List).map((e)=>'• '+e.toString()),
+      '',
+      'SUGGESTED REWRITE',
+      result['rewrite']?.toString()??'—',
+      '',
+      'PERSONAL INSIGHT',
+      result['insight']?.toString()??'—',
+      '',
+      'ORIGINAL WRITING',
+      _editor.text,
+    ];
+    await Clipboard.setData(ClipboardData(text:lines.join('\n')));
+    if(mounted)ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('Full report copied to clipboard.')));
+  }
+
+  Widget _profile() => FutureBuilder<List<Map<String,dynamic>>>(
+    future:_api.loadHistory(),
+    builder:(context,snapshot){
+      final rows=snapshot.data??const <Map<String,dynamic>>[];
+      final bands=rows.map((e)=>e['band']).whereType<num>().toList();
+      final best=bands.isEmpty?null:bands.reduce((a,b)=>a>b?a:b);
+      final current=bands.isEmpty?null:bands.first;
+      final week=DateTime.now().toUtc().subtract(const Duration(days:7));
+      final recent=rows.where((e){
+        final raw=e['created_at'];
+        final date=raw is String?DateTime.tryParse(raw):null;
+        return date!=null&&date.isAfter(week);
+      }).length;
+      return ListView(padding:const EdgeInsets.all(16),children:[
+        _panel(Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+          const Text('NIRVE Account',style:TextStyle(fontWeight:FontWeight.w800,fontSize:18)),
+          Text(_api.email??'Not signed in'),
+          const SizedBox(height:8),
+          Text(_api.isSignedIn?'Secure NIRVE identity · Separate from NIR Intelligence':'Sign in to unlock analysis and cloud profile'),
+          if(!_api.isSignedIn)FilledButton(onPressed:_auth,child:const Text('Sign in / Create account')),
+        ])),
+        _panel(Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+          const Text('Writing progress',style:TextStyle(fontWeight:FontWeight.w700)),
+          if(snapshot.connectionState==ConnectionState.waiting)const LinearProgressIndicator(),
+          Wrap(spacing:24,runSpacing:18,children:[
+            _metric('SESSIONS',rows.length),
+            _metric('CURRENT BAND',current),
+            _metric('BEST BAND',best),
+            _metric('LAST 7 DAYS',recent),
+          ]),
+        ])),
+        _panel(Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+          const Text('Daily analysis allowance',style:TextStyle(fontWeight:FontWeight.w700)),
+          Text('Plan: '+(_result?.plan?.toUpperCase()??'Sign in to check')),
+          if(_result?.used!=null)Text('Used today: '+_result!.used.toString()+' / '+(_result!.limit??'—').toString()),
+          const Text('The server enforces the official daily quota and follow-up limits.'),
+        ])),
+        if(_api.isSignedIn)Align(alignment:Alignment.centerLeft,child:OutlinedButton.icon(
+          onPressed:()async{await _api.signOut();if(mounted)setState((){});},
+          icon:const Icon(Icons.logout),label:const Text('Sign out of NIRVE'),
+        )),
+      ]);
+    },
+  );
+
   Widget _metric(String title,dynamic value) => Column(crossAxisAlignment: CrossAxisAlignment.start,children:[Text(title,style:Theme.of(context).textTheme.labelSmall),Text(value?.toString()??'—',style:Theme.of(context).textTheme.headlineMedium?.copyWith(fontWeight:FontWeight.w800))]);
 
   @override
@@ -331,11 +419,11 @@ class _NirveScreenState extends State<NirveScreen> {
           Text('$_words words',style:const TextStyle(fontWeight:FontWeight.w700)),
         ])),
         Padding(padding:const EdgeInsets.symmetric(horizontal:12),child:Row(children:[
-          Expanded(child:SegmentedButton<int>(segments:const[ButtonSegment(value:0,label:Text('Write')),ButtonSegment(value:1,label:Text('Results')),ButtonSegment(value:2,label:Text('History')),ButtonSegment(value:3,label:Text('DNA'))],selected:{_tab},onSelectionChanged:(v)=>setState(()=>_tab=v.first))),
+          Expanded(child:SegmentedButton<int>(segments:const[ButtonSegment(value:0,label:Text('Write')),ButtonSegment(value:1,label:Text('Results')),ButtonSegment(value:2,label:Text('History')),ButtonSegment(value:3,label:Text('Memory')),ButtonSegment(value:4,label:Text('Profile'))],selected:{_tab},onSelectionChanged:(v)=>setState(()=>_tab=v.first))),
           const SizedBox(width:8),
           PopupMenuButton<_Mode>(tooltip:'Writing mode',onSelected:(m)=>setState((){_mode=m;_result=null;}),itemBuilder:(_)=>_modes.map((m)=>PopupMenuItem(value:m,child:Text(m.label))).toList(),child:Chip(avatar:const Icon(Icons.tune_rounded,size:16),label:Text(_mode.label))),
         ])),
-        Expanded(child:_tab==0?_writing():_tab==1?SingleChildScrollView(padding:const EdgeInsets.all(16),child:_results()):_tab==2?_history():_dna()),
+        Expanded(child:_tab==0?_writing():_tab==1?SingleChildScrollView(padding:const EdgeInsets.all(16),child:_results()):_tab==2?_history():_tab==3?_dna():_profile()),
       ]),
     );
   }
