@@ -875,7 +875,12 @@ RESPONSE STANDARDS:
         value: value,
         isExpanded: true,
         decoration: InputDecoration(labelText: label, border: const OutlineInputBorder()),
-        items: values.map((v) => DropdownMenuItem<T>(value: v, child: Text(title(v)))).toList(),
+        items: values
+            .map((v) => DropdownMenuItem<T>(
+                  value: v,
+                  child: Text(title(v), maxLines: 1, overflow: TextOverflow.ellipsis),
+                ))
+            .toList(),
         onChanged: onChanged,
       ),
     );
@@ -1218,10 +1223,12 @@ RESPONSE STANDARDS:
 
   Widget _loginPanel() {
     final cs = Theme.of(context).colorScheme;
-    return Center(
-      child: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: 460),
-        child: Card(
+    return SingleChildScrollView(
+      padding: const EdgeInsets.all(16),
+      child: Center(
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 460),
+          child: Card(
           child: Padding(
             padding: const EdgeInsets.all(24),
             child: Column(
@@ -1464,7 +1471,14 @@ RESPONSE STANDARDS:
       padding: const EdgeInsets.symmetric(vertical: 8),
       child: Row(children: [
         Expanded(child: Text(label, style: Theme.of(context).textTheme.bodySmall)),
-        Text(value, style: const TextStyle(fontWeight: FontWeight.w600)),
+        Flexible(
+          child: Text(
+            value,
+            textAlign: TextAlign.end,
+            softWrap: true,
+            style: const TextStyle(fontWeight: FontWeight.w600),
+          ),
+        ),
       ]),
     );
   }
@@ -1560,49 +1574,61 @@ RESPONSE STANDARDS:
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              Row(
+              Wrap(
+                alignment: WrapAlignment.spaceBetween,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                spacing: 8,
+                runSpacing: 4,
                 children: [
-                  const Icon(Icons.article_outlined),
-                  const SizedBox(width: 8),
-                  Expanded(child: Text('Generated output', style: Theme.of(context).textTheme.titleLarge)),
+                  Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      const Icon(Icons.article_outlined),
+                      const SizedBox(width: 8),
+                      Text('Generated output', style: Theme.of(context).textTheme.titleLarge),
+                    ],
+                  ),
                   if (_result.isNotEmpty)
-                    IconButton(
-                      tooltip: 'Save to original NIRA Workspace',
-                      onPressed: _savedBusy ? null : _saveCurrentOutput,
-                      icon: const Icon(Icons.bookmark_add_outlined),
-                    ),
-                  if (_result.isNotEmpty)
-                    PopupMenuButton<String>(
-                      tooltip: 'Export output',
-                      icon: const Icon(Icons.file_download_outlined),
-                      onSelected: (format) => _exportCurrentOutput(asWord: format == 'word'),
-                      itemBuilder: (context) => const [
-                        PopupMenuItem(value: 'word', child: Row(
-                          children: [Icon(Icons.description_outlined), SizedBox(width: 10), Text('Download Word (.docx)')],
-                        )),
-                        PopupMenuItem(value: 'pdf', child: Row(
-                          children: [Icon(Icons.picture_as_pdf_outlined), SizedBox(width: 10), Text('Export / Save PDF')],
-                        )),
+                    Wrap(
+                      spacing: 0,
+                      crossAxisAlignment: WrapCrossAlignment.center,
+                      children: [
+                        IconButton(
+                          tooltip: 'Save to original NIRA Workspace',
+                          onPressed: _savedBusy ? null : _saveCurrentOutput,
+                          icon: const Icon(Icons.bookmark_add_outlined),
+                        ),
+                        PopupMenuButton<String>(
+                          tooltip: 'Export output',
+                          icon: const Icon(Icons.file_download_outlined),
+                          onSelected: (format) => _exportCurrentOutput(asWord: format == 'word'),
+                          itemBuilder: (context) => const [
+                            PopupMenuItem(value: 'word', child: Row(
+                              children: [Icon(Icons.description_outlined), SizedBox(width: 10), Text('Download Word (.docx)')],
+                            )),
+                            PopupMenuItem(value: 'pdf', child: Row(
+                              children: [Icon(Icons.picture_as_pdf_outlined), SizedBox(width: 10), Text('Export / Save PDF')],
+                            )),
+                          ],
+                        ),
+                        IconButton(
+                          tooltip: 'Copy output',
+                          onPressed: () async {
+                            await Clipboard.setData(ClipboardData(text: _result));
+                            if (mounted) {
+                              ScaffoldMessenger.of(context).showSnackBar(
+                                const SnackBar(content: Text('Output copied.')),
+                              );
+                            }
+                          },
+                          icon: const Icon(Icons.copy_all_rounded),
+                        ),
+                        IconButton(
+                          tooltip: 'Clear output',
+                          onPressed: () => setState(() => _result = ''),
+                          icon: const Icon(Icons.delete_outline_rounded),
+                        ),
                       ],
-                    ),
-                  if (_result.isNotEmpty)
-                    IconButton(
-                      tooltip: 'Copy output',
-                      onPressed: () async {
-                        await Clipboard.setData(ClipboardData(text: _result));
-                        if (mounted) {
-                          ScaffoldMessenger.of(context).showSnackBar(
-                            const SnackBar(content: Text('Output copied.')),
-                          );
-                        }
-                      },
-                      icon: const Icon(Icons.copy_all_rounded),
-                    ),
-                  if (_result.isNotEmpty)
-                    IconButton(
-                      tooltip: 'Clear output',
-                      onPressed: () => setState(() => _result = ''),
-                      icon: const Icon(Icons.delete_outline_rounded),
                     ),
                 ],
               ),
@@ -1721,9 +1747,14 @@ RESPONSE STANDARDS:
             const SizedBox(height: 14),
             LayoutBuilder(
               builder: (context, navConstraints) {
-                final columns = navConstraints.maxWidth >= 760 ? 3 : 2;
+                final columns = navConstraints.maxWidth >= 760
+                    ? 3
+                    : navConstraints.maxWidth < 380
+                        ? 1
+                        : 2;
                 final buttonHeight = navConstraints.maxWidth < 520 ? 64.0 : 56.0;
-                final buttonAspectRatio = navConstraints.maxWidth >= 760
+                final buttonAspectRatio = navConstraints.maxWidth >= 760 ||
+                        navConstraints.maxWidth < 380
                     ? 4.2
                     : navConstraints.maxWidth >= 520
                         ? 3.4
