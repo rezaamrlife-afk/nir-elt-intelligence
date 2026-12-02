@@ -50,7 +50,7 @@ class _NirveScreenState extends State<NirveScreen> {
   @override
   void initState() { super.initState(); _restore(); _editor.addListener(_onEdit); }
   Future<void> _restore() async {
-    await _api.restore();
+    try { await _api.restore(); } catch (_) {}
     final p = await SharedPreferences.getInstance();
     if (!mounted) return;
     _editor.text = p.getString(_draftKey) ?? '';
@@ -68,6 +68,27 @@ class _NirveScreenState extends State<NirveScreen> {
     String h(int n) => List.generate(n, (_) => r.nextInt(16).toRadixString(16)).join();
     return '${h(8)}-${h(4)}-4${h(3)}-${['8','9','a','b'][r.nextInt(4)]}${h(3)}-${h(12)}';
   }
+  String _rubric(_Mode c) => switch (c.id) {
+    'ielts_t2' => 'Use the four public IELTS Writing Task 2 descriptors: Task Response, Coherence and Cohesion, Lexical Resource, Grammatical Range and Accuracy. Penalise under 250 words and unanswered parts of the question.',
+    'ielts_t1' => 'IELTS Academic Task 1: assess Task Achievement, overview, selection/grouping of key features, accurate data and comparisons. No opinion or speculation. Penalise under 150 words.',
+    'ielts_gt1' => 'IELTS General Training Task 1: assess coverage of all bullet points, purpose, tone/register, opening and closing, and clarity. Penalise under 150 words.',
+    'toefl' => 'TOEFL Independent Writing: assess development, task fulfilment, language use and specific supporting reasons/examples. Report the 0-10 scale as official 0-5 rubric multiplied by two.',
+    'toefl_integrated' => 'TOEFL Integrated: accurately summarise lecture points and explain how they challenge specific reading points. Penalise personal opinion, copied reading and inaccurate/missing lecture details.',
+    'toefl_discussion' => 'TOEFL Academic Discussion: assess a clear opinion, meaningful engagement with a classmate, a new supported contribution and natural discussion-board language.',
+    'cambridge' => 'Cambridge C1/C2: assess Content, Communicative Achievement, Organisation and Language. Use 0-10 equal to Cambridge 0-5 band multiplied by two.',
+    'academic' => 'Formal academic essay: assess thesis clarity, argument depth, counterargument and rebuttal, evidence quality, paragraph structure and formal register. Flag invented or unverifiable claims.',
+    'research' => 'Research abstract: assess background, aim, method, results and conclusion; accuracy of provided data, concision and formal register. Do not invent data.',
+    'report' => 'Professional report: assess headings, accurate use of supplied information, objective formal tone, analysis rather than listing, and specific justified recommendations.',
+    'article' => 'Magazine/feature article: assess title and hook, consistent audience-aware voice, smooth structure, concrete examples and engaging accurate language. Do not require formal essay structure.',
+    'business' => 'Professional business writing: assess clarity, concise respectful tone, logical structure, practical call to action and absence of filler.',
+    'email_letter' => 'Email/letter: assess purpose, greeting and sign-off, appropriate register, polite direct requests and paragraphing.',
+    'sop' => 'Statement of Purpose: assess specific motivation, concrete evidence, programme fit, future goals and authentic voice. Penalise clichés and generic claims.',
+    'lit_review' => 'Literature review: assess thematic synthesis, critical comparison, research gap and academic register. Do not reward invented citations; flag claims needing sources.',
+    'research_proposal' => 'Research proposal: assess clear problem/gap, focused researchable questions, justified methodology, realistic scope and expected contribution.',
+    'summary' => 'Summary/paraphrase: assess accuracy, concision, meaning preservation, original wording/structure and cohesion. Penalise copied phrases and added opinions.',
+    _ => 'Free writing: assess clarity, coherence, language quality and depth of thought without a fixed task rubric.'
+  };
+
   String _prompt(String essay) {
     final c = _mode;
     final dims = c.dims.isEmpty ? '"overall": <0-10>' : c.dims.map((d) => '"$d": <score ${c.scale == 'band' ? '0-9' : '0-10'}>').join(', ');
@@ -77,10 +98,14 @@ class _NirveScreenState extends State<NirveScreen> {
       'Detect reasoning gaps: unsupported claims, logical leaps, missing counterarguments, overgeneralisations, assumptions, weak conclusions and undeveloped ideas.',
       'WRITING SCORE = language quality. THINKING SCORE = reasoning quality. These two scores must be INDEPENDENT.',
       'Analyse from three perspectives: Examiner, Teacher and Coach.',
-      'Context: ${c.label}. Task prompt: ${_task.text.trim().isEmpty ? c.prompt : _task.text.trim()}.',
+      'Context: ${c.label}.',
+      'Task prompt: ${_task.text.trim().isEmpty ? c.prompt : _task.text.trim()}.',
+      'Official task rubric: ${_rubric(c)}',
       'Student word count: $_words (${c.min > 0 ? 'task minimum ${c.min}; penalise clearly under-length responses' : 'no minimum'}).',
-      'Scoring scale: ${c.scale == 'band' ? 'IELTS band 0-9 in 0.5 steps' : '0-10 overall and per criterion'}.',
-      'Criteria: TA = Task Achievement, TR = Task Response, CC = Coherence and Cohesion, LR = Lexical Resource, GA = Grammatical Range and Accuracy. Score every listed criterion.',
+      'Scoring scale: ${c.scale == 'band' ? 'IELTS band 0-9 in 0.5 steps' : c.scale == 'toefl' ? '0-10 equal to official TOEFL 0-5 multiplied by two' : c.scale == 'cambridge' ? '0-10 equal to Cambridge 0-5 multiplied by two' : '0-10 overall and per criterion'}.',
+      'Criteria keys: ${c.dims.join(', ')}. Score each criterion using its exact task descriptor. TA = Task Achievement, TR = Task Response, CC = Coherence and Cohesion, LR = Lexical Resource, GA = Grammatical Range and Accuracy.',
+      'For thinking score, detect claims without evidence, logical leaps, missing counterarguments, overgeneralisations, unsupported assumptions, weak conclusions and undeveloped ideas. Writing and thinking scores must remain independent.',
+      'For cognitive map, treat introduction as opening/purpose/overview, body as main content points/stages, conclusion as closing/call to action. Include all main body points, up to three.',
       'Student response:\n---\n$essay\n---\n\nReturn ONLY valid JSON, no markdown, no extra text.',
       'Return ONLY valid JSON, no markdown.',
       '{"band":<$max>,"descriptor":"<descriptor>","writing_score":<0-10>,"thinking_score":<0-10>,"scores":{$dims},',
@@ -89,7 +114,7 @@ class _NirveScreenState extends State<NirveScreen> {
       '"teacher":{"observation":"<observation>","pattern":"<pattern>","lesson":"<lesson>","example":"<example>"},',
       '"coach":{"motivation":"<encouragement>","focus":"<focus>","action":"<action>","prediction":"<prediction>"},',
       '"thinking_gaps":["<gap>"],"rewrite":"<improved weakest paragraph only>","insight":"<personalised insight>",',
-      '"cognitive_map":{"nodes":[{"id":"intro","type":"introduction","label":"<summary>","quality":<0-3>},{"id":"b1","type":"body","label":"<claim>","quality":<0-3>,"has_evidence":<true/false>,"has_example":<true/false>},{"id":"b2","type":"body","label":"<claim>","quality":<0-3>,"has_evidence":<true/false>,"has_example":<true/false>},{"id":"conc","type":"conclusion","label":"<summary>","quality":<0-3>}],"gaps":["<gap>"]}}'
+      '"cognitive_map":{"nodes":[{"id":"intro","type":"introduction","label":"<summary>","quality":<0-3>},{"id":"b1","type":"body","label":"<claim>","quality":<0-3>,"has_evidence":<true/false>,"has_example":<true/false>},{"id":"b2","type":"body","label":"<claim>","quality":<0-3>,"has_evidence":<true/false>,"has_example":<true/false>},{"id":"b3","type":"body","label":"<claim or null>","quality":<0-3>,"has_evidence":<true/false>,"has_example":<true/false>},{"id":"conc","type":"conclusion","label":"<summary>","quality":<0-3>}],"gaps":["<gap>"]}}'
     ].join('\n');
   }
 
