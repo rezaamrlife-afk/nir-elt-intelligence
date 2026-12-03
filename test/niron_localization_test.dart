@@ -25,8 +25,7 @@ void main() {
         locale: entry.key,
         supportedLocales: supported,
         localizationsDelegates: const [
-          GlobalMaterialLocalizations.delegate,
-          GlobalWidgetsLocalizations.delegate,
+          ...GlobalMaterialLocalizations.delegates,
         ],
         home: const Scaffold(body: NironText('Vocabulary')),
       ));
@@ -56,8 +55,7 @@ void main() {
         locale: locale,
         supportedLocales: supported,
         localizationsDelegates: const [
-          GlobalMaterialLocalizations.delegate,
-          GlobalWidgetsLocalizations.delegate,
+          ...GlobalMaterialLocalizations.delegates,
         ],
         home: Builder(builder: (context) {
           direction = Directionality.of(context);
