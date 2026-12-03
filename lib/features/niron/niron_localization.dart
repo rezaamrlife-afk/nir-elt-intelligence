@@ -34,6 +34,7 @@ class NironL10n {
         _ => value,
       };
     }
+
     m = RegExp(r'^Question (\d+) of (\d+)$').firstMatch(value);
     if (m != null) {
       final a = m.group(1)!;
@@ -46,6 +47,20 @@ class NironL10n {
         _ => value,
       };
     }
+
+    m = RegExp(r'^Word (\d+) of (\d+)$').firstMatch(value);
+    if (m != null) {
+      final a = m.group(1)!;
+      final b = m.group(2)!;
+      return switch (code) {
+        'fa' => 'واژه ' + a + ' از ' + b,
+        'tr' => b + ' kelimeden ' + a + '.',
+        'ar' => 'الكلمة ' + a + ' من ' + b,
+        'zh' => '第 ' + a + ' / ' + b + ' 个词',
+        _ => value,
+      };
+    }
+
     m = RegExp(r'^(Saved|Due now): (\d+)$').firstMatch(value);
     if (m != null) {
       final saved = m.group(1) == 'Saved';
@@ -58,6 +73,20 @@ class NironL10n {
         _ => value,
       };
     }
+
+    m = RegExp(r'^(Saved|Due|Mastered) (\d+)$').firstMatch(value);
+    if (m != null) {
+      final n = m.group(2)!;
+      final kind = m.group(1)!;
+      return switch (code) {
+        'fa' => (kind == 'Saved' ? 'ذخیره‌شده ' : kind == 'Due' ? 'سررسید ' : 'مسلط‌شده ') + n,
+        'tr' => (kind == 'Saved' ? 'Kaydedilen ' : kind == 'Due' ? 'Zamanı gelen ' : 'Öğrenilen ') + n,
+        'ar' => (kind == 'Saved' ? 'المحفوظ ' : kind == 'Due' ? 'المستحق ' : 'المتقن ') + n,
+        'zh' => (kind == 'Saved' ? '已保存 ' : kind == 'Due' ? '待复习 ' : '已掌握 ') + n,
+        _ => value,
+      };
+    }
+
     m = RegExp(r'^Score (\d+)$').firstMatch(value);
     if (m != null) {
       final n = m.group(1)!;
@@ -69,6 +98,7 @@ class NironL10n {
         _ => value,
       };
     }
+
     m = RegExp(r'^(Meaning|Collocation) Lv (\d+)$').firstMatch(value);
     if (m != null) {
       final meaning = m.group(1) == 'Meaning';
@@ -81,6 +111,7 @@ class NironL10n {
         _ => value,
       };
     }
+
     m = RegExp(r'^(\d+) words$').firstMatch(value);
     if (m != null) {
       final n = m.group(1)!;
@@ -92,6 +123,67 @@ class NironL10n {
         _ => value,
       };
     }
+
+    m = RegExp(r'^Accuracy: (\d+)%$').firstMatch(value);
+    if (m != null) {
+      final n = m.group(1)!;
+      return switch (code) {
+        'fa' => 'دقت: ' + n + '%',
+        'tr' => 'Doğruluk: ' + n + '%',
+        'ar' => 'الدقة: ' + n + '%',
+        'zh' => '准确率：' + n + '%',
+        _ => value,
+      };
+    }
+
+    m = RegExp(r'^Review queue · (\d+) due$').firstMatch(value);
+    if (m != null) {
+      final n = m.group(1)!;
+      return switch (code) {
+        'fa' => 'صف مرور · ' + n + ' مورد سررسیدشده',
+        'tr' => 'Tekrar kuyruğu · ' + n + ' bekleyen',
+        'ar' => 'قائمة المراجعة · ' + n + ' مستحق',
+        'zh' => '复习队列 · ' + n + ' 项待复习',
+        _ => value,
+      };
+    }
+
+    m = RegExp(r'^Suggested session: (\d+)$').firstMatch(value);
+    if (m != null) {
+      final n = m.group(1)!;
+      return switch (code) {
+        'fa' => 'جلسه پیشنهادی: ' + n,
+        'tr' => 'Önerilen oturum: ' + n,
+        'ar' => 'الجلسة المقترحة: ' + n,
+        'zh' => '建议练习量：' + n,
+        _ => value,
+      };
+    }
+
+    m = RegExp(r'^Accepted answer: (.+)$').firstMatch(value);
+    if (m != null) {
+      final answer = m.group(1)!;
+      return switch (code) {
+        'fa' => 'پاسخ پذیرفته‌شده: ' + answer,
+        'tr' => 'Kabul edilen yanıt: ' + answer,
+        'ar' => 'الإجابة المقبولة: ' + answer,
+        'zh' => '可接受答案：' + answer,
+        _ => value,
+      };
+    }
+
+    m = RegExp(r'^Example: (.+)$').firstMatch(value);
+    if (m != null) {
+      final example = m.group(1)!;
+      return switch (code) {
+        'fa' => 'مثال: ' + example,
+        'tr' => 'Örnek: ' + example,
+        'ar' => 'مثال: ' + example,
+        'zh' => '例句：' + example,
+        _ => value,
+      };
+    }
+
     if (value.startsWith('Hint: ')) {
       final hint = value.substring(6);
       return switch (code) {
@@ -102,7 +194,7 @@ class NironL10n {
         _ => value,
       };
     }
-    m = RegExp(r'^Accuracy: (\\d+)%
+    return value;
   }
 
   static const Map<String, Map<String, String>> _strings = {
