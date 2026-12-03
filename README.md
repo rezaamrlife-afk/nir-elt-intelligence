@@ -4,7 +4,7 @@ NIR Intelligence is a unified, responsive Flutter web/PWA and Android ELT worksp
 
 **Production web app:** https://nir-elt-intelligence.vercel.app/
 
-The native NIRVE workspace is included in the NIR Intelligence app as a dedicated Flutter section, alongside the separate NIRA and NIRON workspaces.
+The native NIRVE workspace is included in the NIR Intelligence app as a dedicated Flutter section, alongside the separate NIRA and NIRON workspaces. NIRVO is available as its own dedicated speaking workspace, preserving the original hosted NIRVO experience and account boundary.
 
 ## Product structure
 
@@ -23,6 +23,15 @@ The shared chat workspace includes nine modes:
 - NIR CEFR Checker — Text-level analysis
 
 These chat modes use the shared Groq-backed chat service with mode-specific guidance. They are distinct from the dedicated native NIRON, NIRA and NIRVE workspaces.
+
+### NIRVO Speaking Intelligence workspace
+
+- Dedicated NIRVO navigation and workspace inside NIR Intelligence.
+- Embeds the original NIRVO application at `https://nirvo-nir-academy-ai.vercel.app/` on web, with microphone, autoplay and clipboard permissions.
+- On Android and other non-web targets, opens the original secure NIRVO workspace in the platform browser.
+- Preserves original NIRVO sign-in, Google OAuth, password reset, speaking chat, live voice, Gemini TTS, speech practice, IELTS Speaking Parts 1–3, learning memory, learning path, dashboard, progress, profile and preferences.
+- NIRVO keeps its original Supabase project, user identity, session archive and server-side Groq/Gemini credentials. No cross-project identity linking, data copying or database migration is performed.
+- The shared NIRVO chat mode remains available separately; the dedicated workspace provides access to the full original feature set.
 
 ### NIRON workspace
 
@@ -71,7 +80,7 @@ Worker endpoint: https://niron-api-bridge.reza-amrlife.workers.dev
 - Responsive web/mobile layout, navigation, themes and five UI languages: English, Persian, Turkish, Arabic and Chinese; Persian and Arabic layouts support RTL.
 - Nine shared AI chat modes, live Groq-backed chat, chat history, saved conversations, profile/settings and local persistence.
 - NIRON API integration, Learning Lab, local spaced repetition, grammar notes, practice history, saved outputs, progress and local backup/restore.
-- Native NIRA and NIRON sections remain separate from the NIRVE workspace.
+- Native NIRA, NIRON and NIRVO sections remain separate from the NIRVE workspace.
 - GitHub Actions runs Flutter analysis, automated tests, a Web release build and a debug Android APK build.
 
 ### Known limitations / release checks
