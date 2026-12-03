@@ -300,4 +300,45 @@ void main() {
     );
   });
 
+  test('preserves vocabulary set metadata and adaptive difficulty in existing local records', () async {
+    final store = NironLocalStore();
+    await store.addVocabulary({
+      'word': 'allocate',
+      'meaning': 'distribute resources',
+      'set': 'Academic Resource Management',
+    }, cefr: 'B2');
+    await store.recordPractice(
+      kind: 'meaning-drill',
+      itemId: (await store.getItems()).single['id'].toString(),
+      category: 'Meaning recall',
+      correct: true,
+      adaptiveLevelAfter: 3,
+      adaptiveRunAfter: 1,
+    );
+
+    final item = (await store.getItems()).single;
+    final log = await store.getPracticeLog(kind: 'meaning-drill');
+    expect(item['set'], 'Academic Resource Management');
+    expect(log.single['adaptiveLevelAfter'], 3);
+    expect(log.single['adaptiveRunAfter'], 1);
+  });
+
+  test('stores selected wrong vocabulary distractor IDs for future confusable-word insights', () async {
+    final store = NironLocalStore();
+    await store.recordPractice(
+      kind: 'meaning-drill',
+      itemId: 'affect-id',
+      category: 'Meaning recall',
+      correct: false,
+      answer: 'a result',
+      confusedWithId: 'effect-id',
+    );
+
+    final log = await store.getPracticeLog(kind: 'meaning-drill');
+    expect(log.single['itemId'], 'affect-id');
+    expect(log.single['confusedWithId'], 'effect-id');
+    expect(log.single['correct'], isFalse);
+  });
+
+
 }

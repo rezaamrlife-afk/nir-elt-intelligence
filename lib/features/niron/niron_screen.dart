@@ -7,6 +7,7 @@ import 'package:flutter_tts/flutter_tts.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import 'niron_journey_panel.dart';
+import 'niron_localization.dart';
 
 import '../../core/ext.dart';
 import '../shell/shell_scaffold.dart';
@@ -43,6 +44,8 @@ class _NironScreenState extends State<NironScreen> {
   bool? _productionSelfRating;
   int _grammarIndex = 0;
   String _drillMode = 'mixed';
+  Map<String, dynamic>? _drillCurrentQuestion;
+  final List<String> _drillRecentIds = <String>[];
   int _drillQuestionIndex = 0;
   int _drillCorrect = 0;
   int _drillAnswered = 0;
@@ -66,6 +69,7 @@ class _NironScreenState extends State<NironScreen> {
   String _vocabMode = 'passive';
   int _count = 5;
   bool _busy = false;
+  bool _focusMode = false;
   String? _error;
   String? _successMessage;
   List<Map<String, dynamic>> _learningLabHistory = [];
@@ -135,10 +139,24 @@ class _NironScreenState extends State<NironScreen> {
 
   Future<void> _openFullNiron() async {
     final uri = Uri.parse('https://nir-elt-intelligence.vercel.app/niron/');
-    final opened = await launchUrl(uri, mode: LaunchMode.platformDefault);
+    var opened = false;
+    // Keep the complete original NIRON workspace accessible from the app
+    // while Native parity is being completed. Prefer an in-app browser surface.
+    try {
+      opened = await launchUrl(uri, mode: LaunchMode.inAppBrowserView);
+    } catch (_) {
+      // Some platforms do not provide an in-app browser implementation.
+    }
+    if (!opened) {
+      try {
+        opened = await launchUrl(uri, mode: LaunchMode.platformDefault);
+      } catch (_) {
+        // Report through the existing fallback below.
+      }
+    }
     if (!opened && mounted) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Unable to open the full NIRON workspace.')),
+        const SnackBar(content: NironText('Unable to open the full NIRON workspace.')),
       );
     }
   }
@@ -160,7 +178,7 @@ class _NironScreenState extends State<NironScreen> {
     } catch (_) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Speech is not available on this device.')),
+          const SnackBar(content: NironText('Speech is not available on this device.')),
         );
       }
     }
@@ -269,19 +287,40 @@ class _NironScreenState extends State<NironScreen> {
           child: ListView(
             padding: EdgeInsets.all(MediaQuery.sizeOf(context).width < 600 ? 12 : 20),
             children: [
-              _header(context),
-              const SizedBox(height: 10),
-              Align(
-                alignment: AlignmentDirectional.centerEnd,
-                child: OutlinedButton.icon(
-                  onPressed: _openFullNiron,
-                  icon: const Icon(Icons.open_in_new),
-                  label: const Text('Open full NIRON workspace'),
+              if (_focusMode) ...[
+                Align(
+                  alignment: AlignmentDirectional.centerEnd,
+                  child: OutlinedButton.icon(
+                    onPressed: () => setState(() => _focusMode = false),
+                    icon: const Icon(Icons.close_fullscreen),
+                    label: NironText('Exit Focus Mode · ' + _tab.name),
+                  ),
                 ),
-              ),
-              const SizedBox(height: 12),
-              _tabs(context),
-              const SizedBox(height: 18),
+                const SizedBox(height: 12),
+              ] else ...[
+                _header(context),
+                const SizedBox(height: 10),
+                Wrap(
+                  alignment: WrapAlignment.end,
+                  spacing: 8,
+                  runSpacing: 8,
+                  children: [
+                    OutlinedButton.icon(
+                      onPressed: _openFullNiron,
+                      icon: const Icon(Icons.open_in_new),
+                      label: const NironText('Open full NIRON workspace'),
+                    ),
+                    OutlinedButton.icon(
+                      onPressed: () => setState(() => _focusMode = true),
+                      icon: const Icon(Icons.center_focus_strong),
+                      label: const NironText('Focus Mode'),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 12),
+                _tabs(context),
+                const SizedBox(height: 18),
+              ],
               if (_error != null) _errorCard(context),
               if (_successMessage != null) _successCard(context),
               if (_busy) const LinearProgressIndicator(),
@@ -344,9 +383,9 @@ class _NironScreenState extends State<NironScreen> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text('NIRON', style: TextStyle(fontSize: 22, fontWeight: FontWeight.w800)),
+                NironText('NIRON', style: TextStyle(fontSize: 22, fontWeight: FontWeight.w800)),
                 SizedBox(height: 4),
-                Text('Grammar & Vocabulary Intelligence', style: TextStyle(fontSize: 13)),
+                NironText('Grammar & Vocabulary Intelligence', style: TextStyle(fontSize: 13)),
               ],
             ),
           ),
@@ -374,6 +413,51 @@ class _NironScreenState extends State<NironScreen> {
       (_NironTab.dashboard, 'Progress', Icons.insights_outlined),
       (_NironTab.backup, 'Backup', Icons.backup_outlined),
     ];
+    void selectTab(_NironTab? value) {
+      if (value == null) return;
+      setState(() {
+        _tab = value;
+        _error = null;
+        _successMessage = null;
+      });
+    }
+
+    // On phones, expose every module in a single full-width selector instead
+    // of requiring users to discover and horizontally swipe a long chip row.
+    if (MediaQuery.sizeOf(context).width < 600) {
+      return DropdownButtonFormField<_NironTab>(
+        value: _tab,
+        isExpanded: true,
+        decoration: InputDecoration(
+          labelText: NironL10n.translate(context, 'NIRON module'),
+          prefixIcon: Icon(Icons.grid_view_rounded),
+          border: OutlineInputBorder(),
+        ),
+        selectedItemBuilder: (context) => [
+          for (final item in tabs)
+            Align(
+              alignment: AlignmentDirectional.centerStart,
+              child: NironText(item.$2, maxLines: 1, overflow: TextOverflow.ellipsis),
+            ),
+        ],
+        items: [
+          for (final item in tabs)
+            DropdownMenuItem<_NironTab>(
+              value: item.$1,
+              child: Row(
+                children: [
+                  Icon(item.$3, size: 18),
+                  const SizedBox(width: 10),
+                  Expanded(child: NironText(item.$2, maxLines: 1, overflow: TextOverflow.ellipsis)),
+                  if (item.$1 == _tab) const Icon(Icons.check_rounded, size: 18),
+                ],
+              ),
+            ),
+        ],
+        onChanged: _busy ? null : selectTab,
+      );
+    }
+
     return SingleChildScrollView(
       scrollDirection: Axis.horizontal,
       physics: const BouncingScrollPhysics(),
@@ -386,12 +470,8 @@ class _NironScreenState extends State<NironScreen> {
               child: ChoiceChip(
                 selected: _tab == item.$1,
                 avatar: Icon(item.$3, size: 17),
-                label: Text(item.$2),
-                onSelected: (_) => setState(() {
-                  _tab = item.$1;
-                  _error = null;
-                  _successMessage = null;
-                }),
+                label: NironText(item.$2),
+                onSelected: (_) => selectTab(item.$1),
               ),
             ),
         ],
@@ -406,7 +486,7 @@ class _NironScreenState extends State<NironScreen> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            const Text('Learning settings', style: TextStyle(fontWeight: FontWeight.w700)),
+            const NironText('Learning settings', style: TextStyle(fontWeight: FontWeight.w700)),
             const SizedBox(height: 12),
             Wrap(
               spacing: 12,
@@ -416,7 +496,7 @@ class _NironScreenState extends State<NironScreen> {
                   width: 150,
                   child: DropdownButtonFormField<String>(
                     value: _cefr,
-                    decoration: const InputDecoration(labelText: 'CEFR level'),
+                    decoration: InputDecoration(labelText: NironL10n.translate(context, 'CEFR level')),
                     items: _levels.map((v) => DropdownMenuItem(value: v, child: Text(v))).toList(),
                     onChanged: _busy ? null : (v) => setState(() => _cefr = v ?? _cefr),
                   ),
@@ -425,7 +505,7 @@ class _NironScreenState extends State<NironScreen> {
                   width: 150,
                   child: DropdownButtonFormField<String>(
                     value: _ielts,
-                    decoration: const InputDecoration(labelText: 'IELTS target'),
+                    decoration: InputDecoration(labelText: NironL10n.translate(context, 'IELTS target')),
                     items: _bands.map((v) => DropdownMenuItem(value: v, child: Text(v))).toList(),
                     onChanged: _busy ? null : (v) => setState(() => _ielts = v ?? _ielts),
                   ),
@@ -450,14 +530,14 @@ class _NironScreenState extends State<NironScreen> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                const Text('NIRON Core Intelligence', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 17)),
+                const NironText('NIRON Core Intelligence', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 17)),
                 const SizedBox(height: 6),
-                const Text('Analyse grammar structures or vocabulary with CEFR and IELTS alignment.'),
+                const NironText('Analyse grammar structures or vocabulary with CEFR and IELTS alignment.'),
                 const SizedBox(height: 14),
                 SegmentedButton<String>(
                   segments: const [
-                    ButtonSegment(value: 'vocabulary', label: Text('Vocabulary'), icon: Icon(Icons.menu_book_outlined)),
-                    ButtonSegment(value: 'grammar', label: Text('Grammar'), icon: Icon(Icons.rule_folder_outlined)),
+                    ButtonSegment(value: 'vocabulary', label: NironText('Vocabulary'), icon: Icon(Icons.menu_book_outlined)),
+                    ButtonSegment(value: 'grammar', label: NironText('Grammar'), icon: Icon(Icons.rule_folder_outlined)),
                   ],
                   selected: {_coreType},
                   onSelectionChanged: _busy ? null : (v) => setState(() => _coreType = v.first),
@@ -467,9 +547,9 @@ class _NironScreenState extends State<NironScreen> {
                   controller: _topic,
                   minLines: 1,
                   maxLines: 3,
-                  decoration: const InputDecoration(
-                    labelText: 'Word, phrase, or grammar structure',
-                    hintText: 'e.g. present perfect / sustainable development',
+                  decoration: InputDecoration(
+                    labelText: NironL10n.translate(context, 'Word, phrase, or grammar structure'),
+                    hintText: NironL10n.translate(context, 'e.g. present perfect / sustainable development'),
                     border: OutlineInputBorder(),
                   ),
                   textInputAction: TextInputAction.done,
@@ -479,7 +559,7 @@ class _NironScreenState extends State<NironScreen> {
                 FilledButton.icon(
                   onPressed: _busy ? null : _analyze,
                   icon: const Icon(Icons.auto_awesome),
-                  label: const Text('Analyse with NIRON'),
+                  label: const NironText('Analyse with NIRON'),
                 ),
               ],
             ),
@@ -494,12 +574,12 @@ class _NironScreenState extends State<NironScreen> {
                 await _localStore.saveGrammarNote(title: _topic.text, analysis: _coreOutput!);
                 if (mounted) {
                   ScaffoldMessenger.of(context).showSnackBar(
-                    const SnackBar(content: Text('Grammar analysis saved in NIR Intelligence.')),
+                    const SnackBar(content: NironText('Grammar analysis saved in NIR Intelligence.')),
                   );
                 }
               },
               icon: const Icon(Icons.bookmark_add_outlined),
-              label: const Text('Save to Grammar Lab'),
+              label: const NironText('Save to Grammar Lab'),
             ),
         ],
       ],
@@ -542,17 +622,17 @@ class _NironScreenState extends State<NironScreen> {
             if (entry is Map) children.add(_renderMap(context, Map<String, dynamic>.from(entry), title: 'Definition ' + (index + 1).toString()));
           }
         }
-        if (children.isEmpty) children.add(const Card(child: Padding(padding: EdgeInsets.all(14), child: Text('No definitions were returned for this analysis.'))));
+        if (children.isEmpty) children.add(const Card(child: Padding(padding: EdgeInsets.all(14), child: NironText('No definitions were returned for this analysis.'))));
         break;
     }
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-      const Text('NIRON Intelligence Report', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
+      const NironText('NIRON Intelligence Report', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
       const SizedBox(height: 10),
       SingleChildScrollView(scrollDirection: Axis.horizontal, child: Row(children: [
         for (final section in sections)
           Padding(padding: const EdgeInsetsDirectional.only(end: 8), child: ChoiceChip(
             avatar: Icon(section.$3, size: 17),
-            label: Text(section.$2),
+            label: NironText(section.$2),
             selected: _coreResultSection == section.$1,
             onSelected: (_) => setState(() => _coreResultSection = section.$1),
           )),
@@ -573,15 +653,15 @@ class _NironScreenState extends State<NironScreen> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                const Text('Vocabulary Hub', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 17)),
+                const NironText('Vocabulary Hub', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 17)),
                 const SizedBox(height: 6),
-                const Text('Generate vocabulary from a word, phrase, or topic.'),
+                const NironText('Generate vocabulary from a word, phrase, or topic.'),
                 const SizedBox(height: 12),
                 SegmentedButton<String>(
                   segments: const [
-                    ButtonSegment(value: 'word', label: Text('Word')),
-                    ButtonSegment(value: 'phrase', label: Text('Phrase')),
-                    ButtonSegment(value: 'topic', label: Text('Topic')),
+                    ButtonSegment(value: 'word', label: NironText('Word')),
+                    ButtonSegment(value: 'phrase', label: NironText('Phrase')),
+                    ButtonSegment(value: 'topic', label: NironText('Topic')),
                   ],
                   selected: {_sourceType},
                   onSelectionChanged: _busy ? null : (v) => setState(() => _sourceType = v.first),
@@ -589,9 +669,9 @@ class _NironScreenState extends State<NironScreen> {
                 const SizedBox(height: 12),
                 TextField(
                   controller: _vocabValue,
-                  decoration: const InputDecoration(
-                    labelText: 'Input',
-                    hintText: 'e.g. research / climate change',
+                  decoration: InputDecoration(
+                    labelText: NironL10n.translate(context, 'Input'),
+                    hintText: NironL10n.translate(context, 'e.g. research / climate change'),
                     border: OutlineInputBorder(),
                   ),
                   onSubmitted: (_) => _generateVocabulary(),
@@ -601,16 +681,16 @@ class _NironScreenState extends State<NironScreen> {
                   spacing: 8,
                   crossAxisAlignment: WrapCrossAlignment.center,
                   children: [
-                    const Text('Words'),
+                    const NironText('Words'),
                     for (final n in [3, 5, 7])
-                      ChoiceChip(label: Text('$n'), selected: _count == n, onSelected: _busy ? null : (_) => setState(() => _count = n)),
+                      ChoiceChip(label: NironText('$n'), selected: _count == n, onSelected: _busy ? null : (_) => setState(() => _count = n)),
                     const SizedBox(width: 8),
                     DropdownButton<String>(
                       value: _vocabMode,
                       items: const [
-                        DropdownMenuItem(value: 'passive', child: Text('Passive')),
-                        DropdownMenuItem(value: 'active', child: Text('Active')),
-                        DropdownMenuItem(value: 'ielts', child: Text('IELTS')),
+                        DropdownMenuItem(value: 'passive', child: NironText('Passive')),
+                        DropdownMenuItem(value: 'active', child: NironText('Active')),
+                        DropdownMenuItem(value: 'ielts', child: NironText('IELTS')),
                       ],
                       onChanged: _busy ? null : (v) => setState(() {
                         _vocabMode = v ?? 'passive';
@@ -623,7 +703,7 @@ class _NironScreenState extends State<NironScreen> {
                 FilledButton.icon(
                   onPressed: _busy ? null : _generateVocabulary,
                   icon: const Icon(Icons.auto_awesome),
-                  label: const Text('Generate vocabulary'),
+                  label: const NironText('Generate vocabulary'),
                 ),
               ],
             ),
@@ -649,7 +729,7 @@ class _NironScreenState extends State<NironScreen> {
           children: [
             Row(
               children: [
-                Text('Word ${_wordIndex + 1} of ${_words.length}', style: TextStyle(color: c.primary, fontWeight: FontWeight.w600)),
+                NironText('Word ${_wordIndex + 1} of ${_words.length}', style: TextStyle(color: c.primary, fontWeight: FontWeight.w600)),
                 const Spacer(),
                 Text(word['cefr']?.toString() ?? _cefr, style: const TextStyle(fontWeight: FontWeight.w700)),
               ],
@@ -668,21 +748,24 @@ class _NironScreenState extends State<NironScreen> {
             ] else
               const Padding(
                 padding: EdgeInsets.symmetric(vertical: 18),
-                child: Text('Think of the meaning and an example. Reveal when ready.', textAlign: TextAlign.center),
+                child: NironText('Think of the meaning and an example. Reveal when ready.', textAlign: TextAlign.center),
               ),
             if (isActive && !_revealed)
-              OutlinedButton(onPressed: () => setState(() => _revealed = true), child: const Text('Reveal answer')),
+              OutlinedButton(onPressed: () => setState(() => _revealed = true), child: const NironText('Reveal answer')),
             const SizedBox(height: 8),
             OutlinedButton.icon(
               onPressed: () async {
-                await _localStore.addVocabulary(word, cefr: _cefr);
+                final savedWord = Map<String, dynamic>.from(word);
+                final sourceSet = _vocabValue.text.trim();
+                if (sourceSet.isNotEmpty) savedWord.putIfAbsent('set', () => sourceSet);
+                await _localStore.addVocabulary(savedWord, cefr: _cefr);
                 if (!mounted) return;
                 ScaffoldMessenger.of(context).showSnackBar(
-                  const SnackBar(content: Text('Saved to your NIR Intelligence Learning Lab.')),
+                  const SnackBar(content: NironText('Saved to your NIR Intelligence Learning Lab.')),
                 );
               },
               icon: const Icon(Icons.bookmark_add_outlined),
-              label: const Text('Add to Learning Lab'),
+              label: const NironText('Add to Learning Lab'),
             ),
             const SizedBox(height: 10),
             if (compactNavigation)
@@ -697,7 +780,7 @@ class _NironScreenState extends State<NironScreen> {
                       _revealed = _vocabMode != 'active';
                     }),
                     icon: const Icon(Icons.chevron_left),
-                    label: const Text('Previous'),
+                    label: const NironText('Previous'),
                   ),
                   FilledButton.icon(
                     onPressed: _wordIndex >= _words.length - 1 ? null : () => setState(() {
@@ -705,7 +788,7 @@ class _NironScreenState extends State<NironScreen> {
                       _revealed = _vocabMode != 'active';
                     }),
                     icon: const Icon(Icons.chevron_right),
-                    label: const Text('Next'),
+                    label: const NironText('Next'),
                   ),
                 ],
               )
@@ -718,7 +801,7 @@ class _NironScreenState extends State<NironScreen> {
                       _revealed = _vocabMode != 'active';
                     }),
                     icon: const Icon(Icons.chevron_left),
-                    label: const Text('Previous'),
+                    label: const NironText('Previous'),
                   ),
                   const Spacer(),
                   FilledButton.icon(
@@ -727,7 +810,7 @@ class _NironScreenState extends State<NironScreen> {
                       _revealed = _vocabMode != 'active';
                     }),
                     icon: const Icon(Icons.chevron_right),
-                    label: const Text('Next'),
+                    label: const NironText('Next'),
                   ),
                 ],
               ),
@@ -749,15 +832,15 @@ class _NironScreenState extends State<NironScreen> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                const Text('Learner’s Dictionary', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 17)),
+                const NironText('Learner’s Dictionary', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 17)),
                 const SizedBox(height: 6),
-                const Text('Definitions, IPA, examples, patterns, collocations and learner notes.'),
+                const NironText('Definitions, IPA, examples, patterns, collocations and learner notes.'),
                 const SizedBox(height: 12),
                 TextField(
                   controller: _dictionaryWord,
-                  decoration: const InputDecoration(
-                    labelText: 'English word or phrase',
-                    hintText: 'e.g. sustainable',
+                  decoration: InputDecoration(
+                    labelText: NironL10n.translate(context, 'English word or phrase'),
+                    hintText: NironL10n.translate(context, 'e.g. sustainable'),
                     border: OutlineInputBorder(),
                   ),
                   onSubmitted: (_) => _lookupDictionary(),
@@ -766,7 +849,7 @@ class _NironScreenState extends State<NironScreen> {
                 FilledButton.icon(
                   onPressed: _busy ? null : () => _lookupDictionary(),
                   icon: const Icon(Icons.search),
-                  label: const Text('Look up'),
+                  label: const NironText('Look up'),
                 ),
               ],
             ),
@@ -780,7 +863,7 @@ class _NironScreenState extends State<NironScreen> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  const Text('Did you mean?', style: TextStyle(fontWeight: FontWeight.w700)),
+                  const NironText('Did you mean?', style: TextStyle(fontWeight: FontWeight.w700)),
                   const SizedBox(height: 8),
                   Wrap(
                     spacing: 8,
@@ -801,7 +884,7 @@ class _NironScreenState extends State<NironScreen> {
             child: OutlinedButton.icon(
               onPressed: () => _speakWord(_dictionaryEntry!['headword']?.toString() ?? _dictionaryWord.text),
               icon: const Icon(Icons.volume_up_outlined),
-              label: const Text('Pronounce word'),
+              label: const NironText('Pronounce word'),
             ),
           ),
           _renderMap(context, _dictionaryEntry!, title: _dictionaryEntry!['headword']?.toString() ?? 'Dictionary entry'),
@@ -844,25 +927,24 @@ class _NironScreenState extends State<NironScreen> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    const Text('Learning Lab', style: TextStyle(fontSize: 19, fontWeight: FontWeight.w800)),
+                    const NironText('Learning Lab', style: TextStyle(fontSize: 19, fontWeight: FontWeight.w800)),
                     const SizedBox(height: 6),
-                    const Text('Your independent NIR Intelligence vocabulary memory and spaced-repetition workspace.'),
+                    const NironText('Your independent NIR Intelligence vocabulary memory and spaced-repetition workspace.'),
                     const SizedBox(height: 14),
                     Wrap(
                       spacing: 10,
                       runSpacing: 8,
                       children: [
-                        Chip(label: Text('Saved: ${items.length}')),
-                        Chip(label: Text('Due now: ${dueItems.length}')),
-                        Chip(label: Text('New: $newWords')),
-                        Chip(label: Text('Learning: $learning')),
-                        Chip(label: Text('Mastered: $mastered')),
-                        Chip(label: Text('Reviews: $totalReviews')),
+                        Chip(label: NironText('Saved: ${items.length}')),
+                        Chip(label: NironText('Due now: ${dueItems.length}')),
+                        Chip(label: NironText('New: $newWords')),
+                        Chip(label: NironText('Learning: $learning')),
+                        Chip(label: NironText('Mastered: $mastered')),
+                        Chip(label: NironText('Reviews: $totalReviews')),
                       ],
                     ),
                     const SizedBox(height: 8),
-                    const Text(
-                      'This Learning Lab stores data only in NIR Intelligence on this device. It does not read or modify original NIRON accounts, browser storage, or Supabase.',
+                    const NironText('This Learning Lab stores data only in NIR Intelligence on this device. It does not read or modify original NIRON accounts, browser storage, or Supabase.',
                       style: TextStyle(fontSize: 12),
                     ),
                   ],
@@ -876,14 +958,13 @@ class _NironScreenState extends State<NironScreen> {
               const Card(
                 child: Padding(
                   padding: EdgeInsets.all(20),
-                  child: Text('Your Learning Lab is empty. Generate vocabulary in Vocabulary Hub and tap “Add to Learning Lab”.'),
+                  child: NironText('Your Learning Lab is empty. Generate vocabulary in Vocabulary Hub and tap “Add to Learning Lab”.'),
                 ),
               )
             else ...[
-              Text('Review queue · ${dueItems.length} due', style: const TextStyle(fontWeight: FontWeight.w700)),
+              NironText('Review queue · ${dueItems.length} due', style: const TextStyle(fontWeight: FontWeight.w700)),
               const SizedBox(height: 4),
-              const Text(
-                'Reviews are ordered by due time, with the oldest due item first. Choose Again, Hard, Good or Easy after revealing the answer.',
+              const NironText('Reviews are ordered by due time, with the oldest due item first. Choose Again, Hard, Good or Easy after revealing the answer.',
                 style: TextStyle(fontSize: 12),
               ),
               const SizedBox(height: 8),
@@ -898,7 +979,7 @@ class _NironScreenState extends State<NironScreen> {
                           children: [
                             Expanded(child: Text(item['term']?.toString() ?? '', style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800))),
                             IconButton(
-                              tooltip: 'Pronounce word',
+                              tooltip: NironL10n.translate(context, 'Pronounce word'),
                               onPressed: () => _speakWord(item['term']?.toString() ?? ''),
                               icon: const Icon(Icons.volume_up_outlined),
                             ),
@@ -915,7 +996,7 @@ class _NironScreenState extends State<NironScreen> {
                             Text(item['example'].toString(), style: const TextStyle(fontStyle: FontStyle.italic)),
                           ],
                           const SizedBox(height: 10),
-                          const Text('How well did you recall it?', style: TextStyle(fontWeight: FontWeight.w700)),
+                          const NironText('How well did you recall it?', style: TextStyle(fontWeight: FontWeight.w700)),
                           const SizedBox(height: 6),
                           Wrap(
                             spacing: 8,
@@ -933,7 +1014,7 @@ class _NironScreenState extends State<NironScreen> {
                                     if (!mounted) return;
                                     setState(() => _revealedReviewIds.remove(item['id'].toString()));
                                   },
-                                  child: Text(grade.$2),
+                                  child: NironText(grade.$2),
                                 ),
                             ],
                           ),
@@ -941,19 +1022,19 @@ class _NironScreenState extends State<NironScreen> {
                           const SizedBox(height: 10),
                           FilledButton.tonal(
                             onPressed: () => setState(() => _revealedReviewIds.add(item['id'].toString())),
-                            child: const Text('Reveal meaning & example'),
+                            child: const NironText('Reveal meaning & example'),
                           ),
                         ],
                         OutlinedButton.icon(
                           onPressed: _busy ? null : () => _createVocabularyAiPractice(item),
                           icon: const Icon(Icons.auto_awesome),
-                          label: const Text('Create AI practice'),
+                          label: const NironText('Create AI practice'),
                         ),
                         _learningLabPracticeResult(item),
                         Align(
                           alignment: AlignmentDirectional.centerEnd,
                           child: IconButton(
-                            tooltip: 'Remove from this Learning Lab',
+                            tooltip: NironL10n.translate(context, 'Remove from this Learning Lab'),
                             onPressed: () async {
                               await _localStore.remove(item['id'].toString());
                               if (mounted) setState(() => _revealedReviewIds.remove(item['id'].toString()));
@@ -966,9 +1047,9 @@ class _NironScreenState extends State<NironScreen> {
                   ),
                 ),
               if (dueItems.isEmpty)
-                const Card(child: Padding(padding: EdgeInsets.all(16), child: Text('You are up to date. Come back when your next review is due.'))),
+                const Card(child: Padding(padding: EdgeInsets.all(16), child: NironText('You are up to date. Come back when your next review is due.'))),
               const SizedBox(height: 8),
-              const Text('All saved vocabulary', style: TextStyle(fontWeight: FontWeight.w700)),
+              const NironText('All saved vocabulary', style: TextStyle(fontWeight: FontWeight.w700)),
               for (final item in items.where((entry) => !dueItems.contains(entry)))
                 Card(
                   child: Padding(
@@ -996,10 +1077,10 @@ class _NironScreenState extends State<NironScreen> {
                             OutlinedButton.icon(
                               onPressed: _busy ? null : () => _createVocabularyAiPractice(item),
                               icon: const Icon(Icons.auto_awesome),
-                              label: const Text('Create AI practice'),
+                              label: const NironText('Create AI practice'),
                             ),
                             IconButton(
-                              tooltip: 'Remove',
+                              tooltip: NironL10n.translate(context, 'Remove'),
                               icon: const Icon(Icons.delete_outline),
                               onPressed: () async {
                                 await _localStore.remove(item['id'].toString());
@@ -1035,14 +1116,14 @@ class _NironScreenState extends State<NironScreen> {
           const Card(child: Padding(
             padding: EdgeInsets.all(16),
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text('Dictionary+', style: TextStyle(fontSize: 19, fontWeight: FontWeight.w800)),
+              NironText('Dictionary+', style: TextStyle(fontSize: 19, fontWeight: FontWeight.w800)),
               SizedBox(height: 6),
-              Text('Your personal dictionary collection. Look up a word in Learner’s Dictionary, then save its entry and your own note here.'),
+              NironText('Your personal dictionary collection. Look up a word in Learner’s Dictionary, then save its entry and your own note here.'),
             ]),
           )),
           TextField(
             controller: _dictionaryPlusSearch,
-            decoration: const InputDecoration(prefixIcon: Icon(Icons.search), labelText: 'Search saved words', border: OutlineInputBorder()),
+            decoration: InputDecoration(prefixIcon: Icon(Icons.search), labelText: NironL10n.translate(context, 'Search saved words'), border: OutlineInputBorder()),
             onChanged: (_) => setState(() {}),
           ),
           const SizedBox(height: 10),
@@ -1050,7 +1131,7 @@ class _NironScreenState extends State<NironScreen> {
             Card(child: Padding(
               padding: const EdgeInsets.all(14),
               child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-                Text('Current lookup: ${_dictionaryEntry!['headword'] ?? _dictionaryWord.text}', style: const TextStyle(fontWeight: FontWeight.w700)),
+                NironText('Current lookup: ${_dictionaryEntry!['headword'] ?? _dictionaryWord.text}', style: const TextStyle(fontWeight: FontWeight.w700)),
                 const SizedBox(height: 8),
                 OutlinedButton.icon(
                   onPressed: () async {
@@ -1058,12 +1139,12 @@ class _NironScreenState extends State<NironScreen> {
                     if (mounted) setState(() {});
                   },
                   icon: const Icon(Icons.bookmark_add_outlined),
-                  label: const Text('Save current dictionary entry'),
+                  label: const NironText('Save current dictionary entry'),
                 ),
               ]),
             )),
           if (filtered.isEmpty)
-            const Card(child: Padding(padding: EdgeInsets.all(16), child: Text('No matching saved entries. Look up a word and save it from Learner’s Dictionary.'))),
+            const Card(child: Padding(padding: EdgeInsets.all(16), child: NironText('No matching saved entries. Look up a word and save it from Learner’s Dictionary.'))),
           for (final item in filtered)
             Card(child: ExpansionTile(
               title: Text(item['headword']?.toString() ?? ''),
@@ -1078,7 +1159,7 @@ class _NironScreenState extends State<NironScreen> {
                       initialValue: item['note']?.toString() ?? '',
                       minLines: 1,
                       maxLines: 4,
-                      decoration: const InputDecoration(labelText: 'My learner note', border: OutlineInputBorder()),
+                      decoration: InputDecoration(labelText: NironL10n.translate(context, 'My learner note'), border: OutlineInputBorder()),
                       onChanged: (note) async {
                         await _localStore.saveDictionaryEntry(
                           Map<String, dynamic>.from(item['entry'] as Map),
@@ -1087,7 +1168,7 @@ class _NironScreenState extends State<NironScreen> {
                       },
                     ),
                     Align(alignment: AlignmentDirectional.centerEnd, child: IconButton(
-                      tooltip: 'Remove from Dictionary+',
+                      tooltip: NironL10n.translate(context, 'Remove from Dictionary+'),
                       onPressed: () async {
                         await _localStore.removeDictionaryEntry(item['id'].toString());
                         if (mounted) setState(() {});
@@ -1110,22 +1191,22 @@ class _NironScreenState extends State<NironScreen> {
         final items = snapshot.data ?? [];
         return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
           Row(children: [
-            const Expanded(child: Text('Recent activity', style: TextStyle(fontSize: 19, fontWeight: FontWeight.w800))),
+            const Expanded(child: NironText('Recent activity', style: TextStyle(fontSize: 19, fontWeight: FontWeight.w800))),
             TextButton(
               onPressed: items.isEmpty ? null : () async {
                 await _localStore.clearHistory();
                 if (mounted) setState(() {});
               },
-              child: const Text('Clear history'),
+              child: const NironText('Clear history'),
             ),
           ]),
           if (items.isEmpty)
-            const Card(child: Padding(padding: EdgeInsets.all(16), child: Text('Your NIR Intelligence activity will appear here.'))),
+            const Card(child: Padding(padding: EdgeInsets.all(16), child: NironText('Your NIR Intelligence activity will appear here.'))),
           for (final item in items)
             Card(child: ListTile(
               leading: const Icon(Icons.history),
               title: Text(item['title']?.toString() ?? ''),
-              subtitle: Text('${item['type'] ?? 'Activity'} · ${item['createdAt']?.toString().split('T').first ?? ''}'),
+              subtitle: NironText('${item['type'] ?? 'Activity'} · ${item['createdAt']?.toString().split('T').first ?? ''}'),
               trailing: const Icon(Icons.chevron_right),
               onTap: () {
                 final data = item['data'];
@@ -1143,7 +1224,7 @@ class _NironScreenState extends State<NironScreen> {
                           ),
                         ),
                       ),
-                      actions: [TextButton(onPressed: () => Navigator.pop(dialogContext), child: const Text('Close'))],
+                      actions: [TextButton(onPressed: () => Navigator.pop(dialogContext), child: const NironText('Close'))],
                     ),
                   );
                 }
@@ -1160,7 +1241,7 @@ class _NironScreenState extends State<NironScreen> {
       builder: (context, snapshot) {
         final items = snapshot.data ?? [];
         return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-          const Text('Saved Outputs', style: TextStyle(fontSize: 19, fontWeight: FontWeight.w800)),
+          const NironText('Saved Outputs', style: TextStyle(fontSize: 19, fontWeight: FontWeight.w800)),
           const SizedBox(height: 8),
           if (_coreOutput != null)
             OutlinedButton.icon(
@@ -1169,7 +1250,7 @@ class _NironScreenState extends State<NironScreen> {
                 if (mounted) setState(() {});
               },
               icon: const Icon(Icons.bookmark_add_outlined),
-              label: const Text('Save current Core analysis'),
+              label: const NironText('Save current Core analysis'),
             ),
           if (_dictionaryEntry != null)
             OutlinedButton.icon(
@@ -1178,19 +1259,19 @@ class _NironScreenState extends State<NironScreen> {
                 if (mounted) setState(() {});
               },
               icon: const Icon(Icons.bookmark_add_outlined),
-              label: const Text('Save current dictionary entry'),
+              label: const NironText('Save current dictionary entry'),
             ),
           if (items.isEmpty)
-            const Card(child: Padding(padding: EdgeInsets.all(16), child: Text('No saved outputs yet. Save a Core analysis or dictionary entry here.'))),
+            const Card(child: Padding(padding: EdgeInsets.all(16), child: NironText('No saved outputs yet. Save a Core analysis or dictionary entry here.'))),
           for (final item in items)
             Card(child: ExpansionTile(
               title: Text(item['title']?.toString() ?? ''),
-              subtitle: Text('${item['type'] ?? ''} · ${item['createdAt']?.toString().split('T').first ?? ''}'),
+              subtitle: NironText('${item['type'] ?? ''} · ${item['createdAt']?.toString().split('T').first ?? ''}'),
               children: [
                 if (item['data'] is Map)
                   Padding(padding: const EdgeInsets.all(12), child: _renderMap(context, Map<String, dynamic>.from(item['data'] as Map), title: 'Saved output')),
                 Align(alignment: AlignmentDirectional.centerEnd, child: IconButton(
-                  tooltip: 'Remove saved output',
+                  tooltip: NironL10n.translate(context, 'Remove saved output'),
                   onPressed: () async {
                     await _localStore.removeSavedOutput(item['id'].toString());
                     if (mounted) setState(() {});
@@ -1227,10 +1308,15 @@ class _NironScreenState extends State<NironScreen> {
         final correct = practice.where((entry) => entry['correct'] == true).length;
         final accuracy = practice.isEmpty ? null : (correct * 100 / practice.length).round();
         final now = DateTime.now();
-        final lastSevenDays = practice.where((entry) {
+        final lastSevenEntries = practice.where((entry) {
           final date = DateTime.tryParse((entry['createdAt'] ?? '').toString());
           return date != null && !date.isBefore(now.subtract(const Duration(days: 7)));
-        }).length;
+        }).toList();
+        final lastSevenDays = lastSevenEntries.length;
+        final lastSevenCorrect = lastSevenEntries.where((entry) => entry['correct'] == true).length;
+        final lastSevenAccuracy = lastSevenEntries.isEmpty
+            ? null
+            : (lastSevenCorrect * 100 / lastSevenEntries.length).round();
         final activeDays = practice.map((entry) {
           final date = DateTime.tryParse((entry['createdAt'] ?? '').toString());
           return date == null ? null : DateTime(date.year, date.month, date.day);
@@ -1255,12 +1341,12 @@ class _NironScreenState extends State<NironScreen> {
         Widget metric(String label, String value, IconData icon) => Card(
           child: Padding(padding: const EdgeInsets.all(14), child: Row(children: [
             Icon(icon), const SizedBox(width: 12),
-            Expanded(child: Text(label)),
-            Text(value, style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w800)),
+            Expanded(child: NironText(label)),
+            NironText(value, style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w800)),
           ])),
         );
         return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-          const Text('Progress Dashboard', style: TextStyle(fontSize: 19, fontWeight: FontWeight.w800)),
+          const NironText('Progress Dashboard', style: TextStyle(fontSize: 19, fontWeight: FontWeight.w800)),
           const SizedBox(height: 8),
           metric('Vocabulary saved', (vocab['total'] ?? 0).toString(), Icons.menu_book_outlined),
           metric('Reviews due', (vocab['due'] ?? 0).toString(), Icons.schedule),
@@ -1268,13 +1354,14 @@ class _NironScreenState extends State<NironScreen> {
           metric('Practice attempts', practice.length.toString(), Icons.fact_check_outlined),
           metric('Practice accuracy', accuracy == null ? 'Not enough data' : '$accuracy%', Icons.track_changes_outlined),
           metric('Practice sessions · last 7 days', lastSevenDays.toString(), Icons.calendar_today_outlined),
+          metric('7-day accuracy', lastSevenAccuracy == null ? 'Not enough data' : '$lastSevenAccuracy%', Icons.insights_outlined),
           metric('Current activity streak', '$streak days', Icons.local_fire_department_outlined),
           metric('Grammar notes', grammar.length.toString(), Icons.rule_outlined),
           metric('Dictionary+ entries', dictionary.length.toString(), Icons.library_books_outlined),
           metric('Saved outputs', saved.length.toString(), Icons.bookmarks_outlined),
           metric('History records', history.length.toString(), Icons.history),
           const SizedBox(height: 12),
-          const Text('Mastery pathway', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800)),
+          const NironText('Mastery pathway', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800)),
           const SizedBox(height: 6),
           Builder(builder: (context) {
             const stages = ['Recognition', 'Controlled', 'Semi-controlled', 'Free production', 'Consolidated'];
@@ -1289,7 +1376,7 @@ class _NironScreenState extends State<NironScreen> {
                 for (var i = 0; i < stages.length; i++) ...[
                   Row(children: [
                     Expanded(child: Text(stages[i])),
-                    Text('${counts[i]}'),
+                    NironText('${counts[i]}'),
                   ]),
                   const SizedBox(height: 4),
                   LinearProgressIndicator(
@@ -1301,7 +1388,7 @@ class _NironScreenState extends State<NironScreen> {
             ));
           }),
           const SizedBox(height: 8),
-          const Text('CEFR vocabulary progress', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800)),
+          const NironText('CEFR vocabulary progress', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800)),
           const SizedBox(height: 6),
           Card(child: Padding(
             padding: const EdgeInsets.all(14),
@@ -1319,11 +1406,11 @@ class _NironScreenState extends State<NironScreen> {
                 }),
                 const SizedBox(height: 10),
               ],
-              const Text('These are saved-word mastery indicators based on recall, context and production records. They are not an official CEFR placement result.', style: TextStyle(fontSize: 12)),
+              const NironText('These are saved-word mastery indicators based on recall, context and production records. They are not an official CEFR placement result.', style: TextStyle(fontSize: 12)),
             ]),
           )),
           const SizedBox(height: 8),
-          const Text('Activity · last 14 days', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800)),
+          const NironText('Activity · last 14 days', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800)),
           const SizedBox(height: 6),
           Builder(builder: (context) {
             final today = DateTime(now.year, now.month, now.day);
@@ -1362,25 +1449,25 @@ class _NironScreenState extends State<NironScreen> {
             ));
           }),
           const SizedBox(height: 12),
-          const Text('Evidence-based learning diagnosis', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800)),
+          const NironText('Evidence-based learning diagnosis', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800)),
           const SizedBox(height: 6),
           if (practice.isEmpty)
             const Card(child: Padding(
               padding: EdgeInsets.all(14),
-              child: Text('No practice evidence yet. Complete Grammar Lab, Context Practice, or rate a sentence in Production to build your personal diagnosis.'),
+              child: NironText('No practice evidence yet. Complete Grammar Lab, Context Practice, or rate a sentence in Production to build your personal diagnosis.'),
             ))
           else
             Card(child: Padding(
               padding: const EdgeInsets.all(14),
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Text('${practice.length} recorded responses', style: const TextStyle(fontWeight: FontWeight.w700)),
+                NironText('${practice.length} recorded responses', style: const TextStyle(fontWeight: FontWeight.w700)),
                 const SizedBox(height: 4),
-                const Text('Accuracy combines scored grammar and cloze answers with your own production self-ratings. It is not an external proficiency estimate.'),
+                const NironText('Accuracy combines scored grammar and cloze answers with your own production self-ratings. It is not an external proficiency estimate.'),
                 const SizedBox(height: 10),
                 for (final entry in byCategory.entries) ...[
                   Row(children: [
                     Expanded(child: Text(entry.key)),
-                    Text('${entry.value.where((item) => item['correct'] == true).length}/${entry.value.length}'),
+                    NironText('${(entry.value.where((item) => item['correct'] == true).length * 100 / entry.value.length).round()}% · ${entry.value.where((item) => item['correct'] == true).length}/${entry.value.length}'),
                   ]),
                   const SizedBox(height: 4),
                   LinearProgressIndicator(
@@ -1389,14 +1476,14 @@ class _NironScreenState extends State<NironScreen> {
                   const SizedBox(height: 10),
                 ],
                 if (evidence.isNotEmpty)
-                  Text('Area needing attention: ${evidence.first.category} (${(evidence.first.accuracy * 100).round()}% across ${evidence.first.attempts} attempts).',
+                  NironText('Area needing attention: ${evidence.first.category} (${(evidence.first.accuracy * 100).round()}% across ${evidence.first.attempts} attempts).',
                     style: const TextStyle(fontWeight: FontWeight.w700)),
                 if (evidence.isEmpty)
-                  const Text('Complete at least two responses in one category to identify a reliable area for attention.'),
+                  const NironText('Complete at least two responses in one category to identify a reliable area for attention.'),
               ]),
             )),
           const SizedBox(height: 8),
-          const Text('All figures are based only on NIR Intelligence data stored locally on this device. Original NIRON account data and cloud progress are not connected here.', style: TextStyle(fontSize: 12)),
+          const NironText('All figures are based only on NIR Intelligence data stored locally on this device. Original NIRON account data and cloud progress are not connected here.', style: TextStyle(fontSize: 12)),
         ]);
       },
     );
@@ -1407,9 +1494,9 @@ class _NironScreenState extends State<NironScreen> {
       const Card(child: Padding(
         padding: EdgeInsets.all(16),
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Text('Backup & Recovery', style: TextStyle(fontSize: 19, fontWeight: FontWeight.w800)),
+          NironText('Backup & Recovery', style: TextStyle(fontSize: 19, fontWeight: FontWeight.w800)),
           SizedBox(height: 6),
-          Text('Export or restore only NIR Intelligence local data. This does not connect to, import from, or modify original NIRON.'),
+          NironText('Export or restore only NIR Intelligence local data. This does not connect to, import from, or modify original NIRON.'),
         ]),
       )),
       FilledButton.icon(
@@ -1418,11 +1505,11 @@ class _NironScreenState extends State<NironScreen> {
           if (mounted) setState(() => _backupExport = data);
         },
         icon: const Icon(Icons.download_outlined),
-        label: const Text('Generate backup JSON'),
+        label: const NironText('Generate backup JSON'),
       ),
       if (_backupExport.isNotEmpty) ...[
         const SizedBox(height: 8),
-        const Text('Copy this JSON and keep it somewhere safe:'),
+        const NironText('Copy this JSON and keep it somewhere safe:'),
         SelectableText(_backupExport, style: const TextStyle(fontSize: 11)),
       ],
       const SizedBox(height: 16),
@@ -1430,8 +1517,8 @@ class _NironScreenState extends State<NironScreen> {
         controller: _backupImport,
         minLines: 4,
         maxLines: 8,
-        decoration: const InputDecoration(
-          labelText: 'Paste a NIR Intelligence backup JSON',
+        decoration: InputDecoration(
+          labelText: NironL10n.translate(context, 'Paste a NIR Intelligence backup JSON'),
           border: OutlineInputBorder(),
         ),
       ),
@@ -1442,7 +1529,7 @@ class _NironScreenState extends State<NironScreen> {
             final count = await _localStore.importBackup(_backupImport.text);
             if (!mounted) return;
             setState(() {});
-            ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Restored $count new records. Existing local data was kept.')));
+            ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: NironText('Restored $count new records. Existing local data was kept.')));
           } on FormatException catch (error) {
             setState(() => _error = error.message);
           } catch (_) {
@@ -1450,7 +1537,7 @@ class _NironScreenState extends State<NironScreen> {
           }
         },
         icon: const Icon(Icons.restore),
-        label: const Text('Restore backup'),
+        label: const NironText('Restore backup'),
       ),
     ]);
   }
@@ -1781,40 +1868,55 @@ class _NironScreenState extends State<NironScreen> {
   }
 
   Widget _vocabularyDrillsPanel(BuildContext context) {
-    return FutureBuilder<List<Map<String, dynamic>>>(
-      future: _localStore.getItems(),
+    return FutureBuilder<List<dynamic>>(
+      future: Future.wait<dynamic>([
+        _localStore.getItems(),
+        _localStore.getPracticeLog(),
+      ]),
       builder: (context, snapshot) {
-        final allItems = snapshot.data ?? [];
+        if (snapshot.connectionState == ConnectionState.waiting) {
+          return const Center(child: CircularProgressIndicator());
+        }
+        final allItems = snapshot.data == null
+            ? <Map<String, dynamic>>[]
+            : List<Map<String, dynamic>>.from(snapshot.data![0] as List);
+        final practiceLog = snapshot.data == null
+            ? <Map<String, dynamic>>[]
+            : List<Map<String, dynamic>>.from(snapshot.data![1] as List);
         final meaningItems = allItems.where((item) =>
           (item['term'] ?? '').toString().trim().isNotEmpty &&
           (item['meaning'] ?? '').toString().trim().isNotEmpty).toList();
         List<String> collocations(Map<String, dynamic> item) {
           final raw = item['collocations'];
-          if (raw is List) return raw.map((value) => value.toString().trim()).where((value) => value.isNotEmpty).toList();
-          if (raw is String) return raw.split(RegExp(r'[,;|\\n]')).map((value) => value.trim()).where((value) => value.isNotEmpty).toList();
+          if (raw is List) {
+            return raw.map((value) => value.toString().trim())
+                .where((value) => value.isNotEmpty).toList();
+          }
+          if (raw is String) {
+            return raw.split(RegExp(r'[,;|\n]'))
+                .map((value) => value.trim())
+                .where((value) => value.isNotEmpty).toList();
+          }
           return [];
         }
-        final collocationItems = meaningItems.where((item) => collocations(item).isNotEmpty).toList();
-        final useCollocations = _drillMode == 'collocation' ||
-            (_drillMode == 'mixed' && _drillQuestionIndex.isOdd && collocationItems.length >= 4);
-        final pool = useCollocations ? collocationItems : meaningItems;
-        if (snapshot.connectionState == ConnectionState.waiting) {
-          return const Center(child: CircularProgressIndicator());
-        }
-        if (meaningItems.length < 4 || (_drillMode == 'collocation' && collocationItems.length < 4)) {
+        final collocationItems = meaningItems.where((item) =>
+          collocations(item).isNotEmpty).toList();
+        if (meaningItems.length < 4 ||
+            (_drillMode == 'collocation' && collocationItems.isEmpty)) {
           return Card(child: Padding(
             padding: const EdgeInsets.all(18),
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              const Text('Adaptive Vocabulary Drills', style: TextStyle(fontSize: 19, fontWeight: FontWeight.w800)),
+              const NironText('Adaptive Vocabulary Drills',
+                  style: TextStyle(fontSize: 19, fontWeight: FontWeight.w800)),
               const SizedBox(height: 8),
               Text(_drillMode == 'collocation'
-                  ? 'Save at least four vocabulary items with collocations to unlock collocation drills.'
+                  ? 'Save at least one vocabulary item with collocations and four words with meanings to unlock collocation drills.'
                   : 'Save at least four vocabulary items with meanings to unlock adaptive multiple-choice drills.'),
               const SizedBox(height: 10),
               OutlinedButton.icon(
                 onPressed: () => setState(() => _tab = _NironTab.vocabulary),
                 icon: const Icon(Icons.menu_book_outlined),
-                label: const Text('Open Vocabulary Hub'),
+                label: const NironText('Open Vocabulary Hub'),
               ),
             ]),
           ));
@@ -1824,12 +1926,14 @@ class _NironScreenState extends State<NironScreen> {
             Card(child: Padding(
               padding: const EdgeInsets.all(18),
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                const Text('Drill session complete', style: TextStyle(fontSize: 20, fontWeight: FontWeight.w800)),
+                const NironText('Drill session complete',
+                    style: TextStyle(fontSize: 20, fontWeight: FontWeight.w800)),
                 const SizedBox(height: 10),
-                Text('$_drillCorrect / 8 correct', style: const TextStyle(fontSize: 26, fontWeight: FontWeight.w800)),
-                Text('Accuracy: ${(_drillCorrect * 100 / 8).round()}%'),
+                NironText('$_drillCorrect / 8 correct',
+                    style: const TextStyle(fontSize: 26, fontWeight: FontWeight.w800)),
+                NironText('Accuracy: ${(_drillCorrect * 100 / 8).round()}%'),
                 const SizedBox(height: 8),
-                const Text('The next session will prioritise vocabulary with lower recorded mastery. This is a practice indicator, not a CEFR or IELTS score.'),
+                const NironText('Difficulty adapts independently for meaning and collocation practice: two consecutive correct answers raise the level; one incorrect answer lowers it. This is a practice indicator, not a CEFR or IELTS score.'),
                 const SizedBox(height: 12),
                 FilledButton.icon(
                   onPressed: () => setState(() {
@@ -1838,50 +1942,58 @@ class _NironScreenState extends State<NironScreen> {
                     _drillAnswered = 0;
                     _drillSelectedId = null;
                     _drillWasCorrect = null;
+                    _drillCurrentQuestion = null;
+                    _drillRecentIds.clear();
                   }),
                   icon: const Icon(Icons.replay),
-                  label: const Text('Start another 8-question session'),
+                  label: const NironText('Start another 8-question session'),
                 ),
               ]),
             )),
           ]);
         }
-        final ordered = pool.toList()
-          ..sort((a, b) => NironLearningEngine.vocabularyMastery(a).compareTo(NironLearningEngine.vocabularyMastery(b)));
-        final target = ordered[_drillQuestionIndex % ordered.length];
-        final targetId = target['id'].toString();
-        final distractors = ordered.where((item) => item['id'].toString() != targetId).toList();
-        final start = distractors.isEmpty ? 0 : _drillQuestionIndex % distractors.length;
-        final selectedItems = <Map<String, dynamic>>[target];
-        for (var i = 0; i < distractors.length && selectedItems.length < 4; i++) {
-          selectedItems.add(distractors[(start + i) % distractors.length]);
+
+        _drillCurrentQuestion ??= NironLearningEngine.nextAdaptiveQuestion(
+          vocabulary: meaningItems,
+          practiceLog: practiceLog,
+          mode: _drillMode,
+          recentItemIds: _drillRecentIds.toSet(),
+          random: math.Random(7919 + _drillQuestionIndex * 31 + practiceLog.length),
+        );
+        final question = _drillCurrentQuestion;
+        if (question == null) {
+          return const Card(child: Padding(
+            padding: EdgeInsets.all(18),
+            child: NironText('There is not enough varied material for this drill yet. Add more words with distinct meanings and collocations.'),
+          ));
         }
-        final choices = selectedItems.map((item) => {
-          'id': item['id'].toString(),
-          'label': useCollocations ? collocations(item).first : item['meaning'].toString(),
-        }).toList();
-        final rotated = choices.length < 2 ? choices : <Map<String, String>>[
-          ...choices.skip(_drillQuestionIndex % choices.length),
-          ...choices.take(_drillQuestionIndex % choices.length),
-        ];
-        final correctLabel = useCollocations ? collocations(target).first : target['meaning'].toString();
-        final selectedLabel = rotated.firstWhere(
-          (choice) => choice['id'] == _drillSelectedId,
-          orElse: () => {'id': '', 'label': ''},
-        )['label'] ?? '';
+        final target = Map<String, dynamic>.from(question['target'] as Map);
+        final targetId = question['targetId'].toString();
+        final kind = question['kind'].toString();
+        final isCollocation = kind == 'collocation-drill';
+        final choices = (question['options'] as List)
+            .map((value) => Map<String, dynamic>.from(value as Map)).toList();
+        final selectedOption = choices.firstWhere(
+          (choice) => choice['id'].toString() == _drillSelectedId,
+          orElse: () => <String, dynamic>{'id': '', 'label': ''},
+        );
+        final selectedLabel = (selectedOption['label'] ?? '').toString();
+        final correctLabel = (question['correctLabel'] ?? '').toString();
+        final level = (question['level'] as num?)?.toInt() ?? 2;
         return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
           Card(child: Padding(
             padding: const EdgeInsets.all(16),
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              const Text('Adaptive Vocabulary Drills', style: TextStyle(fontSize: 19, fontWeight: FontWeight.w800)),
+              const NironText('Adaptive Vocabulary Drills',
+                  style: TextStyle(fontSize: 19, fontWeight: FontWeight.w800)),
               const SizedBox(height: 6),
-              const Text('Eight questions per session. The weakest saved words are prioritised using your own review and practice evidence.'),
+              const NironText('Question selection prioritises weaker, less-retrievable words, avoids recent repeats and adjusts difficulty from your own answers.'),
               const SizedBox(height: 12),
               SegmentedButton<String>(
                 segments: const [
-                  ButtonSegment(value: 'mixed', label: Text('Mixed')),
-                  ButtonSegment(value: 'meaning', label: Text('Meaning')),
-                  ButtonSegment(value: 'collocation', label: Text('Collocations')),
+                  ButtonSegment(value: 'mixed', label: NironText('Mixed')),
+                  ButtonSegment(value: 'meaning', label: NironText('Meaning')),
+                  ButtonSegment(value: 'collocation', label: NironText('Collocations')),
                 ],
                 selected: {_drillMode},
                 onSelectionChanged: (value) => setState(() {
@@ -1891,12 +2003,18 @@ class _NironScreenState extends State<NironScreen> {
                   _drillAnswered = 0;
                   _drillSelectedId = null;
                   _drillWasCorrect = null;
+                  _drillCurrentQuestion = null;
+                  _drillRecentIds.clear();
                 }),
               ),
               const SizedBox(height: 12),
+              Wrap(spacing: 8, runSpacing: 8, children: [
+                Chip(label: NironText('Meaning Lv ${NironLearningEngine.adaptiveState(practiceLog, 'meaning-drill')['level']}')),
+                Chip(label: NironText('Collocation Lv ${NironLearningEngine.adaptiveState(practiceLog, 'collocation-drill')['level']}')),
+              ]),
               Row(children: [
-                Expanded(child: Text('Question ${_drillAnswered + 1} of 8')),
-                Text('Score $_drillCorrect'),
+                Expanded(child: NironText('Question ${_drillAnswered + 1} of 8')),
+                NironText('Score $_drillCorrect'),
               ]),
               const SizedBox(height: 6),
               LinearProgressIndicator(value: _drillAnswered / 8),
@@ -1905,49 +2023,81 @@ class _NironScreenState extends State<NironScreen> {
           Card(child: Padding(
             padding: const EdgeInsets.all(16),
             child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-              Text(useCollocations ? 'Choose the collocation connected to:' : 'Choose the best meaning for:',
-                style: const TextStyle(fontWeight: FontWeight.w700)),
+              Text(question['prompt'].toString(),
+                  style: const TextStyle(fontWeight: FontWeight.w700)),
               const SizedBox(height: 8),
-              Text(target['term'].toString(), style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w800)),
-              if ((target['cefr'] ?? '').toString().isNotEmpty)
-                Align(alignment: AlignmentDirectional.centerStart, child: Chip(label: Text(target['cefr'].toString()))),
+              Text(target['term'].toString(),
+                  style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w800)),
+              Wrap(spacing: 8, children: [
+                if ((target['cefr'] ?? '').toString().isNotEmpty)
+                  Chip(label: Text(target['cefr'].toString())),
+                Chip(label: NironText('${isCollocation ? 'Collocation' : 'Meaning'} level $level')),
+              ]),
+              if ((question['hint'] ?? '').toString().isNotEmpty) ...[
+                const SizedBox(height: 4),
+                NironText('Hint: ${question['hint']}',
+                    style: TextStyle(color: Theme.of(context).colorScheme.secondary)),
+              ],
               const SizedBox(height: 8),
-              for (var i = 0; i < rotated.length; i++)
+              for (final choice in choices)
                 Padding(
                   padding: const EdgeInsets.only(bottom: 8),
                   child: RadioListTile<String>(
-                    value: rotated[i]['id']!,
+                    value: choice['id'].toString(),
                     groupValue: _drillSelectedId,
-                    onChanged: _drillWasCorrect == null ? (value) => setState(() => _drillSelectedId = value) : null,
-                    title: Text(rotated[i]['label']!),
+                    onChanged: _drillWasCorrect == null
+                        ? (value) => setState(() => _drillSelectedId = value)
+                        : null,
+                    title: Text(choice['label'].toString()),
                     dense: true,
                     contentPadding: const EdgeInsets.symmetric(horizontal: 8),
                   ),
                 ),
               if (_drillWasCorrect != null) ...[
-                Text(_drillWasCorrect! ? 'Correct.' : 'Not quite. Correct answer: $correctLabel',
-                  style: TextStyle(fontWeight: FontWeight.w800, color: _drillWasCorrect! ? Colors.green : Theme.of(context).colorScheme.error)),
+                Text(
+                  _drillWasCorrect!
+                      ? 'Correct.'
+                      : 'Not quite. Correct answer: $correctLabel',
+                  style: TextStyle(
+                    fontWeight: FontWeight.w800,
+                    color: _drillWasCorrect!
+                        ? Colors.green
+                        : Theme.of(context).colorScheme.error,
+                  ),
+                ),
                 const SizedBox(height: 8),
               ],
               if (_drillWasCorrect == null)
                 FilledButton(
                   onPressed: _drillSelectedId == null ? null : () async {
                     final correct = _drillSelectedId == targetId;
+                    final nextState = NironLearningEngine.nextAdaptiveState(
+                      practiceLog: practiceLog,
+                      kind: kind,
+                      correct: correct,
+                    );
                     await _localStore.recordPractice(
-                      kind: useCollocations ? 'collocation-drill' : 'meaning-drill',
+                      kind: kind,
                       itemId: targetId,
-                      category: useCollocations ? 'Collocation recall' : 'Meaning recall',
+                      category: isCollocation ? 'Collocation recall' : 'Meaning recall',
                       correct: correct,
                       answer: selectedLabel,
+                      confusedWithId: correct ? null : _drillSelectedId,
+                      adaptiveLevelAfter: nextState['level'],
+                      adaptiveRunAfter: nextState['run'],
                     );
                     if (!mounted) return;
                     setState(() {
                       _drillWasCorrect = correct;
                       _drillAnswered++;
                       if (correct) _drillCorrect++;
+                      if (!_drillRecentIds.contains(targetId)) {
+                        _drillRecentIds.add(targetId);
+                        if (_drillRecentIds.length > 3) _drillRecentIds.removeAt(0);
+                      }
                     });
                   },
-                  child: const Text('Check answer'),
+                  child: const NironText('Check answer'),
                 )
               else
                 FilledButton.icon(
@@ -1955,6 +2105,7 @@ class _NironScreenState extends State<NironScreen> {
                     _drillQuestionIndex++;
                     _drillSelectedId = null;
                     _drillWasCorrect = null;
+                    _drillCurrentQuestion = null;
                   }),
                   icon: const Icon(Icons.arrow_forward),
                   label: Text(_drillAnswered >= 8 ? 'View session result' : 'Next question'),
@@ -1975,9 +2126,9 @@ class _NironScreenState extends State<NironScreen> {
         return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
           const Card(child: Padding(padding: EdgeInsets.all(16), child: Column(
             crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text('Adaptive Grammar Practice', style: TextStyle(fontSize: 19, fontWeight: FontWeight.w800)),
+              NironText('Adaptive Grammar Practice', style: TextStyle(fontSize: 19, fontWeight: FontWeight.w800)),
               SizedBox(height: 6),
-              Text('Rewrite the sentence without changing its meaning. Practice covers key academic structures and prioritises categories with lower accuracy.'),
+              NironText('Rewrite the sentence without changing its meaning. Practice covers key academic structures and prioritises categories with lower accuracy.'),
             ],
           ))),
           Card(child: Padding(padding: const EdgeInsets.all(16), child: Column(
@@ -1996,20 +2147,20 @@ class _NironScreenState extends State<NironScreen> {
               const SizedBox(height: 12),
               Text((q['a'] as String) + ' … ' + (q['b'] as String), style: const TextStyle(fontSize: 16)),
               if (_grammarResult == null) ...[
-                TextField(controller: _grammarAnswer, decoration: const InputDecoration(
-                  labelText: 'Complete the missing words', border: OutlineInputBorder()),
+                TextField(controller: _grammarAnswer, decoration: InputDecoration(
+                  labelText: NironL10n.translate(context, 'Complete the missing words'), border: OutlineInputBorder()),
                   onSubmitted: (_) => _checkGrammar()),
                 const SizedBox(height: 10),
                 Wrap(spacing: 8, children: [
-                  FilledButton(onPressed: _busy ? null : _checkGrammar, child: const Text('Check')),
-                  OutlinedButton(onPressed: () => setState(() => _grammarHint = !_grammarHint), child: const Text('Hint')),
+                  FilledButton(onPressed: _busy ? null : _checkGrammar, child: const NironText('Check')),
+                  OutlinedButton(onPressed: () => setState(() => _grammarHint = !_grammarHint), child: const NironText('Hint')),
                 ]),
                 if (_grammarHint) Padding(padding: const EdgeInsets.only(top: 10), child: Text(q['hint'] as String)),
               ] else ...[
                 const SizedBox(height: 12),
                 Text(_grammarResult!['correct'] == true ? 'Correct — well done.' : 'Not quite. Review the structure and revisit it later.',
                   style: TextStyle(fontWeight: FontWeight.w800, color: _grammarResult!['correct'] == true ? Colors.green : Theme.of(context).colorScheme.error)),
-                if (_grammarResult!['correct'] != true) Text('Accepted answer: ' + (q['answers'] as List).join(' / ')),
+                if (_grammarResult!['correct'] != true) NironText('Accepted answer: ' + (q['answers'] as List).join(' / ')),
                 Text(q['rule'] as String),
                 if ((_grammarResult!['aiNote'] ?? '').toString().isNotEmpty)
                   Padding(
@@ -2017,7 +2168,7 @@ class _NironScreenState extends State<NironScreen> {
                     child: Text(_grammarResult!['aiNote'].toString()),
                   ),
                 const SizedBox(height: 12),
-                FilledButton.icon(onPressed: _nextGrammar, icon: const Icon(Icons.skip_next), label: const Text('Next adaptive item')),
+                FilledButton.icon(onPressed: _nextGrammar, icon: const Icon(Icons.skip_next), label: const NironText('Next adaptive item')),
               ],
             ],
           ))),
@@ -2030,11 +2181,11 @@ class _NironScreenState extends State<NironScreen> {
           ),
           if (_grammarExplanation != null)
             _renderMap(context, _grammarExplanation!, title: 'AI Grammar Explanation'),
-          const Text('Saved grammar analyses', style: TextStyle(fontWeight: FontWeight.w800)),
+          const NironText('Saved grammar analyses', style: TextStyle(fontWeight: FontWeight.w800)),
           if (snapshot.connectionState == ConnectionState.waiting)
             const Center(child: CircularProgressIndicator())
           else if (notes.isEmpty)
-            const Card(child: Padding(padding: EdgeInsets.all(16), child: Text('No saved analyses yet. You can still practise above.')))
+            const Card(child: Padding(padding: EdgeInsets.all(16), child: NironText('No saved analyses yet. You can still practise above.')))
           else
             for (final note in notes)
               Card(child: ExpansionTile(
@@ -2047,7 +2198,7 @@ class _NironScreenState extends State<NironScreen> {
                   Align(
                     alignment: AlignmentDirectional.centerEnd,
                     child: IconButton(
-                      tooltip: 'Remove saved grammar note',
+                      tooltip: NironL10n.translate(context, 'Remove saved grammar note'),
                       onPressed: () async {
                         await _localStore.removeGrammarNote(note['id'].toString());
                         if (mounted) setState(() {});
@@ -2086,25 +2237,25 @@ class _NironScreenState extends State<NironScreen> {
         return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
           const Card(child: Padding(padding: EdgeInsets.all(16), child: Column(
             crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text('Context Practice · Cloze', style: TextStyle(fontSize: 19, fontWeight: FontWeight.w800)),
+              NironText('Context Practice · Cloze', style: TextStyle(fontSize: 19, fontWeight: FontWeight.w800)),
               SizedBox(height: 6),
-              Text('Complete an example sentence using a word from your Learning Lab. Choose an answer or type the missing form.'),
+              NironText('Complete an example sentence using a word from your Learning Lab. Choose an answer or type the missing form.'),
             ],
           ))),
           if (usable.isEmpty)
-            const Card(child: Padding(padding: EdgeInsets.all(16), child: Text('Save vocabulary with example sentences containing the target word to unlock Cloze practice.')))
+            const Card(child: Padding(padding: EdgeInsets.all(16), child: NironText('Save vocabulary with example sentences containing the target word to unlock Cloze practice.')))
           else
             Card(child: Padding(padding: const EdgeInsets.all(16), child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch, children: [
                 DropdownButtonFormField<String>(
                   value: chosenItem['id'].toString(),
-                  decoration: const InputDecoration(labelText: 'Vocabulary item'),
+                  decoration: InputDecoration(labelText: NironL10n.translate(context, 'Vocabulary item')),
                   items: usable.map((item) => DropdownMenuItem(value: item['id'].toString(), child: Text(item['term'].toString()))).toList(),
                   onChanged: (id) => setState(() { _clozeItemId = id; _clozeAnswer.clear(); _clozeCorrect = null; _clozeGiven = null; }),
                 ),
                 const SizedBox(height: 10),
                 SegmentedButton<String>(
-                  segments: const [ButtonSegment(value: 'choose', label: Text('Choose')), ButtonSegment(value: 'type', label: Text('Type'))],
+                  segments: const [ButtonSegment(value: 'choose', label: NironText('Choose')), ButtonSegment(value: 'type', label: NironText('Type'))],
                   selected: {_clozeMode},
                   onSelectionChanged: (value) => setState(() { _clozeMode = value.first; _clozeCorrect = null; _clozeGiven = null; _clozeAnswer.clear(); }),
                 ),
@@ -2118,12 +2269,12 @@ class _NironScreenState extends State<NironScreen> {
                     child: Text(option),
                   )).toList())
                 else if (_clozeCorrect == null)
-                  TextField(controller: _clozeAnswer, decoration: const InputDecoration(labelText: 'Missing word or form', border: OutlineInputBorder()))
+                  TextField(controller: _clozeAnswer, decoration: InputDecoration(labelText: NironL10n.translate(context, 'Missing word or form'), border: OutlineInputBorder()))
                 else ...[
                   Text(_clozeCorrect! ? 'Correct.' : 'Not quite. Correct form: ' + surface,
                     style: TextStyle(fontWeight: FontWeight.w800, color: _clozeCorrect! ? Colors.green : Theme.of(context).colorScheme.error)),
                   Text(chosenItem['meaning']?.toString() ?? ''),
-                  Text('Example: ' + example),
+                  NironText('Example: ' + example),
                   if ((chosenItem['translation'] ?? '').toString().isNotEmpty) Text(chosenItem['translation'].toString()),
                 ],
                 const SizedBox(height: 12),
@@ -2137,19 +2288,19 @@ class _NironScreenState extends State<NironScreen> {
                     await _localStore.recordPractice(kind: 'cloze', itemId: chosenItem['id'].toString(),
                       category: chosenItem['cefr']?.toString() ?? 'Vocabulary', correct: correct, answer: given);
                     if (mounted) setState(() => _clozeCorrect = correct);
-                  }, child: const Text('Check answer'))
+                  }, child: const NironText('Check answer'))
                 else
                   FilledButton.icon(onPressed: () => setState(() {
                     _clozeItemId = null; _clozeAnswer.clear(); _clozeCorrect = null; _clozeGiven = null;
-                  }), icon: const Icon(Icons.skip_next), label: const Text('Next sentence')),
+                  }), icon: const Icon(Icons.skip_next), label: const NironText('Next sentence')),
               ],
             ))),
           const SizedBox(height: 14),
-          const Text('Sentence production self-check', style: TextStyle(fontWeight: FontWeight.w800)),
+          const NironText('Sentence production self-check', style: TextStyle(fontWeight: FontWeight.w800)),
           Card(child: Padding(padding: const EdgeInsets.all(16), child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch, children: [
               TextField(controller: _practiceSentence, minLines: 3, maxLines: 7,
-                decoration: const InputDecoration(labelText: 'Write a sentence or short paragraph', border: OutlineInputBorder()),
+                decoration: InputDecoration(labelText: NironL10n.translate(context, 'Write a sentence or short paragraph'), border: OutlineInputBorder()),
                 onChanged: (_) => setState(() { _practiceFeedback = null; _contextAiFeedback = null; _productionSelfRating = null; })),
               const SizedBox(height: 10),
               FilledButton.icon(
@@ -2161,7 +2312,7 @@ class _NironScreenState extends State<NironScreen> {
                     (punctuation ? 'Sentence punctuation detected. ' : 'Consider adding clear sentence punctuation. ') +
                     (connector ? 'A linking expression is used.' : 'Try adding a linking expression to show the relationship between ideas.');
                 }),
-                icon: const Icon(Icons.fact_check_outlined), label: const Text('Check my practice')),
+                icon: const Icon(Icons.fact_check_outlined), label: const NironText('Check my practice')),
               if (_practiceFeedback != null) ...[
                 const SizedBox(height: 12),
                 Text(_practiceFeedback!),
@@ -2169,7 +2320,7 @@ class _NironScreenState extends State<NironScreen> {
                 FilledButton.tonalIcon(
                   onPressed: _busy ? null : _reviewSentenceWithAi,
                   icon: const Icon(Icons.auto_awesome),
-                  label: const Text('Get grammar & vocabulary feedback'),
+                  label: const NironText('Get grammar & vocabulary feedback'),
                 ),
                 if (_contextAiFeedback != null) ...[
                   const SizedBox(height: 10),
@@ -2178,8 +2329,8 @@ class _NironScreenState extends State<NironScreen> {
                     child: SelectableText(_contextAiFeedback!),
                   )),
                 ],
-                const Text('Self-assess your sentence', style: TextStyle(fontWeight: FontWeight.w700)),
-                const Text('This is a learner self-rating, not an AI grammar score.'),
+                const NironText('Self-assess your sentence', style: TextStyle(fontWeight: FontWeight.w700)),
+                const NironText('This is a learner self-rating, not an AI grammar score.'),
                 const SizedBox(height: 8),
                 if (_productionSelfRating == null)
                   Wrap(spacing: 8, runSpacing: 8, children: [
@@ -2193,7 +2344,7 @@ class _NironScreenState extends State<NironScreen> {
                         if (mounted) setState(() => _productionSelfRating = true);
                       },
                       icon: const Icon(Icons.thumb_up_outlined),
-                      label: const Text('Sounds natural'),
+                      label: const NironText('Sounds natural'),
                     ),
                     OutlinedButton.icon(
                       onPressed: () async {
@@ -2205,7 +2356,7 @@ class _NironScreenState extends State<NironScreen> {
                         if (mounted) setState(() => _productionSelfRating = false);
                       },
                       icon: const Icon(Icons.edit_outlined),
-                      label: const Text('Needs more work'),
+                      label: const NironText('Needs more work'),
                     ),
                   ])
                 else
@@ -2226,14 +2377,17 @@ class _NironScreenState extends State<NironScreen> {
         final byId = <String, Map<String, dynamic>>{
           for (final item in items) item['id'].toString(): item,
         };
+        final graphItems = items.take(36).toList();
         final sharedTerms = <String, Set<String>>{};
         final familyGroups = <String, Set<String>>{};
+        final setGroups = <String, Set<String>>{};
+        final setLabels = <String, String>{};
         const stopWords = {
           'about', 'after', 'also', 'been', 'being', 'from', 'have', 'into',
           'more', 'over', 'such', 'than', 'that', 'their', 'them', 'then',
           'there', 'these', 'they', 'this', 'through', 'with', 'would',
         };
-        for (final item in items) {
+        for (final item in graphItems) {
           final id = item['id'].toString();
           final raw = item['collocations'];
           final collocations = raw is List
@@ -2242,7 +2396,10 @@ class _NironScreenState extends State<NironScreen> {
           final seen = <String>{};
           for (final phrase in collocations) {
             for (final token in phrase.toLowerCase().replaceAll(RegExp(r'[^a-z ]'), ' ').split(RegExp(r'\s+'))) {
-              if (token.length < 4 || stopWords.contains(token) || !seen.add(token)) continue;
+              final root = (item['term'] ?? '').toString().toLowerCase().replaceAll(RegExp(r'[^a-z]'), '');
+              final rootPrefix = root.length >= 5 ? root.substring(0, 5) : root;
+              if (token.length < 4 || stopWords.contains(token) ||
+                  (rootPrefix.isNotEmpty && token.startsWith(rootPrefix)) || !seen.add(token)) continue;
               sharedTerms.putIfAbsent(token, () => <String>{}).add(id);
             }
           }
@@ -2250,14 +2407,21 @@ class _NironScreenState extends State<NironScreen> {
           if (word.length >= 6) {
             familyGroups.putIfAbsent(word.substring(0, 6), () => <String>{}).add(id);
           }
+          final setName = (item['set'] ?? item['setName'] ?? item['sourceSet'] ?? '').toString().trim();
+          if (setName.isNotEmpty) {
+            final setKey = setName.toLowerCase();
+            setLabels.putIfAbsent(setKey, () => setName);
+            setGroups.putIfAbsent(setKey, () => <String>{}).add(id);
+          }
         }
         final activeHubs = sharedTerms.entries.where((entry) => entry.value.length >= 2).toList()
           ..sort((a, b) => b.value.length.compareTo(a.value.length));
-        final activeFamilies = familyGroups.entries.where((entry) => entry.value.length >= 2).toList();
-        final graphItems = items.take(36).toList();
+        if (activeHubs.length > 12) activeHubs.removeRange(12, activeHubs.length);
+        final activeFamilies = familyGroups.entries.where((entry) => entry.value.length >= 2).take(6).toList();
+        final activeSets = setGroups.entries.where((entry) => entry.value.length >= 2).take(6).toList();
         final graphIds = graphItems.map((item) => item['id'].toString()).toSet();
         final graphEdges = <(String, String)>[];
-        for (final group in [...activeHubs, ...activeFamilies]) {
+        for (final group in [...activeHubs, ...activeFamilies, ...activeSets]) {
           final ids = group.value.where(graphIds.contains).toList();
           if (ids.length < 2) continue;
           for (var i = 1; i < ids.length; i++) {
@@ -2270,19 +2434,24 @@ class _NironScreenState extends State<NironScreen> {
         }
         final selectedId = selectedItem?['id']?.toString();
         final related = <String, String>{};
+        void addRelated(String id, String reason) {
+          if (id == selectedId) return;
+          related[id] = related.containsKey(id) ? related[id]! + ' · ' + reason : reason;
+        }
         if (selectedId != null) {
           for (final hub in activeHubs) {
             if (hub.value.contains(selectedId)) {
-              for (final id in hub.value) {
-                if (id != selectedId) related[id] = 'Shared collocation: ${hub.key}';
-              }
+              for (final id in hub.value) addRelated(id, 'Shared collocation: ${hub.key}');
             }
           }
           for (final family in activeFamilies) {
             if (family.value.contains(selectedId)) {
-              for (final id in family.value) {
-                if (id != selectedId) related[id] = 'Word family';
-              }
+              for (final id in family.value) addRelated(id, 'Word family');
+            }
+          }
+          for (final set in activeSets) {
+            if (set.value.contains(selectedId)) {
+              for (final id in set.value) addRelated(id, 'Same set: ${setLabels[set.key] ?? set.key}');
             }
           }
         }
@@ -2290,22 +2459,23 @@ class _NironScreenState extends State<NironScreen> {
           const Card(child: Padding(
             padding: EdgeInsets.all(16),
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text('Intelligent Vocabulary Network', style: TextStyle(fontSize: 19, fontWeight: FontWeight.w800)),
+              NironText('Intelligent Vocabulary Network', style: TextStyle(fontSize: 19, fontWeight: FontWeight.w800)),
               SizedBox(height: 6),
-              Text('Words connect through shared collocation terms and word-family patterns. Select a word to inspect its links.'),
+              NironText('Words connect through shared collocation terms and word-family patterns. Select a word to inspect its links.'),
             ]),
           )),
           if (snapshot.connectionState == ConnectionState.waiting)
             const Center(child: CircularProgressIndicator())
           else if (items.isEmpty)
-            const Card(child: Padding(padding: EdgeInsets.all(16), child: Text('Save vocabulary first to start building your personal word network.')))
+            const Card(child: Padding(padding: EdgeInsets.all(16), child: NironText('Save vocabulary first to start building your personal word network.')))
           else ...[
             Card(child: Padding(
               padding: const EdgeInsets.all(14),
               child: Wrap(spacing: 8, runSpacing: 8, children: [
-                Chip(label: Text('${items.length} words')),
-                Chip(label: Text('${activeHubs.length} shared-term hubs')),
-                Chip(label: Text('${activeFamilies.length} word-family links')),
+                Chip(label: NironText('${items.length} words')),
+                Chip(label: NironText('${activeHubs.length} shared-term hubs')),
+                Chip(label: NironText('${activeFamilies.length} word-family links')),
+                Chip(label: NironText('${activeSets.length} same-set groups')),
               ]),
             )),
             Card(
@@ -2325,13 +2495,28 @@ class _NironScreenState extends State<NironScreen> {
               Card(child: Padding(
                 padding: const EdgeInsets.all(14),
                 child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  const Text('Shared collocation hubs', style: TextStyle(fontWeight: FontWeight.w800)),
+                  const NironText('Shared collocation hubs', style: TextStyle(fontWeight: FontWeight.w800)),
                   const SizedBox(height: 8),
                   Wrap(spacing: 8, runSpacing: 8, children: [
                     for (final hub in activeHubs.take(24))
                       InputChip(
-                        label: Text('${hub.key} · ${hub.value.length}'),
+                        label: NironText('${hub.key} · ${hub.value.length}'),
                         onPressed: () => setState(() => _networkSelectedId = hub.value.first),
+                      ),
+                  ]),
+                ]),
+              )),
+            if (activeSets.isNotEmpty)
+              Card(child: Padding(
+                padding: const EdgeInsets.all(14),
+                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  const NironText('Vocabulary sets', style: TextStyle(fontWeight: FontWeight.w800)),
+                  const SizedBox(height: 8),
+                  Wrap(spacing: 8, runSpacing: 8, children: [
+                    for (final set in activeSets)
+                      InputChip(
+                        label: NironText('${setLabels[set.key] ?? set.key} · ${set.value.length}'),
+                        onPressed: () => setState(() => _networkSelectedId = set.value.first),
                       ),
                   ]),
                 ]),
@@ -2344,16 +2529,16 @@ class _NironScreenState extends State<NironScreen> {
                     Expanded(child: Text(selectedItem['term']?.toString() ?? '', style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800))),
                     Text(selectedItem['cefr']?.toString() ?? ''),
                     IconButton(
-                      tooltip: 'Close selection',
+                      tooltip: NironL10n.translate(context, 'Close selection'),
                       onPressed: () => setState(() => _networkSelectedId = null),
                       icon: const Icon(Icons.close),
                     ),
                   ]),
                   if ((selectedItem['meaning'] ?? '').toString().isNotEmpty) Text(selectedItem['meaning'].toString()),
                   const SizedBox(height: 10),
-                  const Text('Connected vocabulary', style: TextStyle(fontWeight: FontWeight.w700)),
+                  const NironText('Connected vocabulary', style: TextStyle(fontWeight: FontWeight.w700)),
                   if (related.isEmpty)
-                    const Text('No shared links yet. Save more words with related collocations or word-family forms.')
+                    const NironText('No shared links yet. Save more words with related collocations or word-family forms.')
                   else
                     for (final entry in related.entries)
                       ListTile(
@@ -2366,11 +2551,11 @@ class _NironScreenState extends State<NironScreen> {
                       ),
                 ]),
               )),
-            const Text('Your vocabulary nodes', style: TextStyle(fontWeight: FontWeight.w800)),
+            const NironText('Your vocabulary nodes', style: TextStyle(fontWeight: FontWeight.w800)),
             const SizedBox(height: 6),
             TextField(
               controller: _networkSearch,
-              decoration: const InputDecoration(prefixIcon: Icon(Icons.search), labelText: 'Filter vocabulary nodes', border: OutlineInputBorder()),
+              decoration: InputDecoration(prefixIcon: Icon(Icons.search), labelText: NironL10n.translate(context, 'Filter vocabulary nodes'), border: OutlineInputBorder()),
               onChanged: (_) => setState(() {}),
             ),
             const SizedBox(height: 8),
@@ -2395,46 +2580,75 @@ class _NironScreenState extends State<NironScreen> {
   }
 
   Widget _adaptiveCoachPanel(BuildContext context) {
-    return FutureBuilder<Map<String, int>>(
-      future: _localStore.getSummary(),
+    return FutureBuilder<List<dynamic>>(
+      future: Future.wait<dynamic>([
+        _localStore.getItems(),
+        _localStore.getPracticeLog(),
+      ]),
       builder: (context, snapshot) {
-        final summary = snapshot.data ?? {'total': 0, 'due': 0, 'mastered': 0};
-        final total = summary['total'] ?? 0;
-        final due = summary['due'] ?? 0;
-        final mastered = summary['mastered'] ?? 0;
+        final items = snapshot.data == null
+            ? <Map<String, dynamic>>[]
+            : List<Map<String, dynamic>>.from(snapshot.data![0] as List);
+        final practiceLog = snapshot.data == null
+            ? <Map<String, dynamic>>[]
+            : List<Map<String, dynamic>>.from(snapshot.data![1] as List);
+        final now = DateTime.now();
+        final due = items.where((item) {
+          final dueAt = DateTime.tryParse((item['dueAt'] ?? '').toString());
+          return dueAt == null || !dueAt.isAfter(now);
+        }).length;
+        final total = items.length;
+        final mastered = items.where((item) =>
+          ((item['stage'] as num?)?.toInt() ?? 0) >= 4).length;
         final advice = total == 0
             ? 'Start by generating vocabulary and saving useful words to your Learning Lab.'
             : due > 0
-                ? 'You have $due words ready for review. Complete the due queue before adding many new words.'
+                ? 'You have ' + due.toString() + ' words ready for review. Complete the highest-risk items before adding many new words.'
                 : mastered < total
                     ? 'Your review queue is clear. Practise using saved words in Context Practice, then review them when due.'
                     : 'Excellent progress. Your saved vocabulary is largely mastered; keep using it in new contexts.';
+        final forecast = NironLearningEngine.retentionForecast(items, at: now);
+        final confusablePairs = NironLearningEngine.confusableWordPairs(
+          vocabulary: items,
+          practiceLog: practiceLog,
+        );
+        final weakPointTrends = NironLearningEngine.weakPointTrends(
+          vocabulary: items,
+          practiceLog: practiceLog,
+          at: now,
+        );
+        final dueForecast = forecast.where((item) => item['due'] == true).length;
+        final suggested = math.min(
+          25,
+          math.max(dueForecast, forecast.where((item) =>
+            (item['retention'] as double) < 0.8).length),
+        );
         return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
           const Card(child: Padding(
             padding: EdgeInsets.all(16),
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text('Adaptive Coach', style: TextStyle(fontSize: 19, fontWeight: FontWeight.w800)),
+              NironText('Adaptive Coach', style: TextStyle(fontSize: 19, fontWeight: FontWeight.w800)),
               SizedBox(height: 6),
-              Text('An adaptive coach using your saved vocabulary, review schedule and scored practice evidence.'),
+              NironText('An adaptive coach using your saved vocabulary, review schedule and scored practice evidence.'),
             ]),
           )),
           Card(child: Padding(
             padding: const EdgeInsets.all(16),
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               Wrap(spacing: 8, runSpacing: 8, children: [
-                Chip(label: Text('Saved $total')),
-                Chip(label: Text('Due $due')),
-                Chip(label: Text('Mastered $mastered')),
+                Chip(label: NironText('Saved ' + total.toString())),
+                Chip(label: NironText('Due ' + due.toString())),
+                Chip(label: NironText('Mastered ' + mastered.toString())),
               ]),
               const SizedBox(height: 12),
-              const Text('Your next step', style: TextStyle(fontWeight: FontWeight.w800)),
+              const NironText('Your next step', style: TextStyle(fontWeight: FontWeight.w800)),
               const SizedBox(height: 6),
               Text(advice),
               const SizedBox(height: 12),
               FilledButton.icon(
                 onPressed: _busy ? null : _generateAiCoachAdvice,
                 icon: const Icon(Icons.auto_awesome),
-                label: const Text('Generate evidence-based learning plan'),
+                label: const NironText('Generate evidence-based learning plan'),
               ),
               if (_coachAiAdvice != null) ...[
                 const SizedBox(height: 10),
@@ -2449,6 +2663,96 @@ class _NironScreenState extends State<NironScreen> {
                 icon: const Icon(Icons.arrow_forward),
                 label: Text(total == 0 ? 'Open Vocabulary Hub' : 'Open Learning Lab'),
               ),
+            ]),
+          )),
+          Card(child: Padding(
+            padding: const EdgeInsets.all(16),
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              const NironText('Retention forecast & review priority',
+                style: TextStyle(fontSize: 17, fontWeight: FontWeight.w800)),
+              const SizedBox(height: 6),
+              const NironText('Estimated recall from time since review and the current interval. This is a model, not a test or official proficiency score.',
+                style: TextStyle(fontSize: 12)),
+              const SizedBox(height: 10),
+              if (forecast.isEmpty)
+                const NironText('No reviewed vocabulary yet. Complete a few spaced-repetition reviews to build your recall forecast.')
+              else ...[
+                Wrap(spacing: 8, runSpacing: 8, children: [
+                  Chip(label: Text(dueForecast.toString() + ' due')),
+                  Chip(label: NironText('Suggested session: ' + suggested.toString())),
+                ]),
+                const SizedBox(height: 8),
+                for (final item in forecast.take(8)) ...[
+                  Row(children: [
+                    Expanded(child: Text(item['term'].toString(),
+                      style: const TextStyle(fontWeight: FontWeight.w700))),
+                    Text(((item['retention'] as double) * 100).round().toString() + '%'),
+                  ]),
+                  const SizedBox(height: 4),
+                  LinearProgressIndicator(value: item['retention'] as double),
+                  const SizedBox(height: 3),
+                  Text(item['reason'].toString(), style: const TextStyle(fontSize: 12)),
+                  const SizedBox(height: 10),
+                ],
+              ],
+            ]),
+          )),
+          Card(child: Padding(
+            padding: const EdgeInsets.all(16),
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              const NironText('Weak-point trends',
+                style: TextStyle(fontSize: 17, fontWeight: FontWeight.w800)),
+              const SizedBox(height: 6),
+              const NironText('Evidence-gated changes in accuracy, session performance, time-of-day patterns and vocabulary mastery.',
+                style: TextStyle(fontSize: 12)),
+              const SizedBox(height: 10),
+              if (weakPointTrends.isEmpty)
+                const NironText('No reliable trend detected yet. These insights appear only when the original NIRON evidence thresholds are met.')
+              else
+                for (final finding in weakPointTrends) ...[
+                  Text(finding['title'].toString(),
+                    style: const TextStyle(fontWeight: FontWeight.w800)),
+                  const SizedBox(height: 4),
+                  Text(finding['detail'].toString()),
+                  if (finding['module'] != null)
+                    Align(
+                      alignment: AlignmentDirectional.centerEnd,
+                      child: TextButton(
+                        onPressed: () => setState(() {
+                          _tab = _NironTab.values.firstWhere(
+                            (tab) => tab.name == finding['module'],
+                            orElse: () => _NironTab.adaptiveCoach,
+                          );
+                        }),
+                        child: const NironText('Practise this area'),
+                      ),
+                    ),
+                  const Divider(height: 16),
+                ],
+            ]),
+          )),
+          Card(child: Padding(
+            padding: const EdgeInsets.all(16),
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              const NironText('Confusable words',
+                style: TextStyle(fontSize: 17, fontWeight: FontWeight.w800)),
+              const SizedBox(height: 6),
+              const NironText('Pairs are shown only after the same incorrect choice is recorded at least twice in Native vocabulary drills.',
+                style: TextStyle(fontSize: 12)),
+              const SizedBox(height: 10),
+              if (confusablePairs.isEmpty)
+                const NironText('No repeated confusion pairs detected yet. Keep completing meaning and collocation drills.')
+              else
+                for (final pair in confusablePairs) ...[
+                  Text(pair['first'].toString() + '  ↔  ' + pair['second'].toString(),
+                    style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 16)),
+                  const SizedBox(height: 4),
+                  Text(pair['firstMeaning'].toString()),
+                  Text(pair['secondMeaning'].toString()),
+                  NironText('Mixed up ' + pair['count'].toString() + ' times',
+                    style: TextStyle(color: Theme.of(context).colorScheme.secondary, fontSize: 12)),
+                  const Divider(height: 18),
+                ],
             ]),
           )),
         ]);
@@ -2543,7 +2847,7 @@ class _NironScreenState extends State<NironScreen> {
               child: Row(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  const Text('•  '),
+                  const NironText('•  '),
                   Expanded(child: item is Map
                       ? _renderValue(context, '', item)
                       : SelectableText(item.toString())),

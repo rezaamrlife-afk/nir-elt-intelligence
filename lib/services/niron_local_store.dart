@@ -44,6 +44,7 @@ class NironLocalStore {
       return;
     }
     final now = DateTime.now();
+    final setName = (word['set'] ?? word['setName'] ?? word['sourceSet'] ?? '').toString().trim();
     items.insert(0, {
       'id': now.microsecondsSinceEpoch.toString(),
       'term': term,
@@ -52,6 +53,7 @@ class NironLocalStore {
       'pos': word['pos']?.toString() ?? '',
       'cefr': word['cefr']?.toString() ?? cefr,
       'collocations': word['collocations'] ?? '',
+      if (setName.isNotEmpty) 'set': setName,
       'stage': 0,
       'reviews': 0,
       'srs': {'ease': 2.5, 'intervalDays': 0, 'repetitions': 0, 'lapses': 0},
@@ -326,6 +328,9 @@ class NironLocalStore {
     required String category,
     required bool correct,
     String answer = '',
+    String? confusedWithId,
+    int? adaptiveLevelAfter,
+    int? adaptiveRunAfter,
   }) async {
     final previousSuppression = _suppressChangeNotifications;
     _suppressChangeNotifications = true;
@@ -367,6 +372,10 @@ class NironLocalStore {
         'category': category,
         'correct': correct,
         'answer': answer,
+        if (confusedWithId != null && confusedWithId.isNotEmpty)
+          'confusedWithId': confusedWithId,
+        if (adaptiveLevelAfter != null) 'adaptiveLevelAfter': adaptiveLevelAfter.clamp(1, 5),
+        if (adaptiveRunAfter != null) 'adaptiveRunAfter': adaptiveRunAfter.clamp(0, 1),
         'createdAt': DateTime.now().toIso8601String(),
       });
       await _writeList(_practiceLogKey, logs.take(1000).toList());
