@@ -50,6 +50,123 @@ class NironLearningEngine {
     return 0;
   }
 
+  /// Estimates current recall using NIRON's original forgetting-curve model.
+  /// This is a model-based estimate, not a measured test score.
+  static double? retentionEstimate(
+    Map<String, dynamic> item, {
+    DateTime? at,
+  }) {
+    final srs = item['srs'] is Map
+        ? Map<String, dynamic>.from(item['srs'] as Map)
+        : <String, dynamic>{};
+    final repetitions = (srs['repetitions'] as num?)?.toInt() ?? 0;
+    final rootLast = DateTime.tryParse((item['lastReviewedAt'] ?? '').toString());
+    final srsLast = DateTime.tryParse((srs['lastReviewedAt'] ?? '').toString());
+    final created = DateTime.tryParse((item['createdAt'] ?? '').toString());
+    final last = rootLast ?? srsLast ?? created;
+    if (repetitions <= 0 && rootLast == null && srsLast == null) return null;
+    if (last == null) return null;
+
+    final interval = math.max(1.0, (srs['intervalDays'] as num?)?.toDouble() ?? 1.0);
+    final elapsedDays = math.max(0.0, (at ?? DateTime.now()).difference(last).inMilliseconds /
+        Duration.millisecondsPerDay);
+    var estimate = math.pow(0.9, elapsedDays / interval).toDouble();
+    final lapses = (srs['lapses'] as num?)?.toInt() ?? 0;
+    if (repetitions == 0 && lapses > 0) estimate = math.min(estimate, 0.6);
+    return estimate.clamp(0.0, 1.0).toDouble();
+  }
+
+  /// Returns a risk-ranked, read-only review forecast without changing due dates.
+  static List<Map<String, dynamic>> retentionForecast(
+    List<Map<String, dynamic>> vocabulary, {
+    DateTime? at,
+  }) {
+    final now = at ?? DateTime.now();
+    final queue = <Map<String, dynamic>>[];
+    for (final item in vocabulary) {
+      final retention = retentionEstimate(item, at: now);
+      if (retention == null) continue;
+      final srs = item['srs'] is Map
+          ? Map<String, dynamic>.from(item['srs'] as Map)
+          : <String, dynamic>{};
+      final context = item['context'] is Map
+          ? Map<String, dynamic>.from(item['context'] as Map)
+          : <String, dynamic>{};
+      final dueAt = DateTime.tryParse((item['dueAt'] ?? '').toString());
+      final due = dueAt == null || !dueAt.isAfter(now);
+      final lapses = (srs['lapses'] as num?)?.toInt() ?? 0;
+      final contextMisses = (context['incorrect'] as num?)?.toInt() ?? 0;
+      final contextSuccesses = (context['correct'] as num?)?.toInt() ?? 0;
+      final overdueDays = dueAt == null || !dueAt.isBefore(now)
+          ? 0
+          : now.difference(dueAt).inHours / 24;
+      final score = (1 - retention) +
+          0.15 * math.min(lapses, 4) +
+          (contextMisses > contextSuccesses ? 0.1 : 0) +
+          (due ? 0.15 : 0);
+      final reasons = <String>[];
+      if (due) reasons.add(overdueDays >= 1 ? 'overdue ${overdueDays.round()} d' : 'due now');
+      if (lapses >= 2) reasons.add('forgotten ${lapses}×');
+      if (contextMisses > contextSuccesses) reasons.add('misses in context');
+      if (reasons.isEmpty) reasons.add('retention falling');
+      queue.add({
+        'id': item['id']?.toString() ?? '',
+        'term': (item['term'] ?? 'Saved word').toString(),
+        'meaning': (item['meaning'] ?? '').toString(),
+        'retention': retention,
+        'due': due,
+        'riskScore': score,
+        'reason': reasons.join(' · '),
+        'dueAt': dueAt?.toIso8601String(),
+      });
+    }
+    queue.sort((a, b) => (b['riskScore'] as double).compareTo(a['riskScore'] as double));
+    return queue;
+  }
+
+  /// Finds repeated wrong choices in Native meaning/collocation drills.
+  /// Older records without a selected distractor ID remain valid and are skipped.
+  static List<Map<String, dynamic>> confusableWordPairs({
+    required List<Map<String, dynamic>> vocabulary,
+    required List<Map<String, dynamic>> practiceLog,
+    int limit = 5,
+  }) {
+    final byId = <String, Map<String, dynamic>>{
+      for (final item in vocabulary)
+        if ((item['id'] ?? '').toString().isNotEmpty) item['id'].toString(): item,
+    };
+    final counts = <String, int>{};
+    final idsByPair = <String, (String, String)>{};
+    for (final row in practiceLog) {
+      if (row['correct'] != false) continue;
+      final kind = row['kind']?.toString();
+      if (kind != 'meaning-drill' && kind != 'collocation-drill') continue;
+      final target = row['itemId']?.toString() ?? '';
+      final selected = row['confusedWithId']?.toString() ?? '';
+      if (target.isEmpty || selected.isEmpty || target == selected ||
+          !byId.containsKey(target) || !byId.containsKey(selected)) continue;
+      final ordered = [target, selected]..sort();
+      final key = '${ordered[0]}|${ordered[1]}';
+      counts[key] = (counts[key] ?? 0) + 1;
+      idsByPair[key] = (ordered[0], ordered[1]);
+    }
+    final pairs = <Map<String, dynamic>>[];
+    for (final entry in counts.entries.where((entry) => entry.value >= 2)) {
+      final ids = idsByPair[entry.key]!;
+      final first = byId[ids.$1]!;
+      final second = byId[ids.$2]!;
+      pairs.add({
+        'first': (first['term'] ?? '').toString(),
+        'firstMeaning': (first['meaning'] ?? '').toString(),
+        'second': (second['term'] ?? '').toString(),
+        'secondMeaning': (second['meaning'] ?? '').toString(),
+        'count': entry.value,
+      });
+    }
+    pairs.sort((a, b) => (b['count'] as int).compareTo(a['count'] as int));
+    return pairs.take(limit).toList();
+  }
+
   static String contextFeedback({
     required String sentence,
     required String cefrLevel,
