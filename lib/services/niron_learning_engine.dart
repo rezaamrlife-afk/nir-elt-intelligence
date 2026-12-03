@@ -167,6 +167,164 @@ class NironLearningEngine {
     return pairs.take(limit).toList();
   }
 
+  /// Ports NIRON's evidence-gated weak-point trend checks to Native practice logs.
+  /// It returns no diagnosis when the minimum evidence thresholds are not met.
+  static List<Map<String, dynamic>> weakPointTrends({
+    required List<Map<String, dynamic>> vocabulary,
+    required List<Map<String, dynamic>> practiceLog,
+    DateTime? at,
+  }) {
+    final now = at ?? DateTime.now();
+    final day = Duration.millisecondsPerDay;
+    final kinds = <String, String>{
+      'vocabulary-review': 'Recall',
+      'meaning-drill': 'Recall',
+      'cloze': 'Context',
+      'collocation-drill': 'Context',
+      'production': 'Production',
+      'grammar': 'Grammar',
+    };
+    final rows = <Map<String, dynamic>>[];
+    for (final row in practiceLog) {
+      final kind = row['kind']?.toString() ?? '';
+      final timestamp = DateTime.tryParse((row['createdAt'] ?? '').toString());
+      if (!kinds.containsKey(kind) || timestamp == null || row['correct'] is! bool) continue;
+      rows.add({
+        'kind': kind,
+        'skill': kinds[kind]!,
+        'createdAt': timestamp,
+        'correct': row['correct'] == true,
+      });
+    }
+    int accuracy(List<Map<String, dynamic>> values) {
+      if (values.isEmpty) return 0;
+      return (values.where((row) => row['correct'] == true).length * 100 / values.length).round();
+    }
+
+    final findings = <Map<String, dynamic>>[];
+    for (final skill in ['Recall', 'Context', 'Production', 'Grammar']) {
+      final current = rows.where((row) =>
+        row['skill'] == skill &&
+        (row['createdAt'] as DateTime).isAfter(now.subtract(const Duration(days: 14)))).toList();
+      final previous = rows.where((row) {
+        final timestamp = row['createdAt'] as DateTime;
+        return row['skill'] == skill &&
+            !timestamp.isAfter(now.subtract(const Duration(days: 14))) &&
+            timestamp.isAfter(now.subtract(const Duration(days: 28)));
+      }).toList();
+      if (current.length < 6 || previous.length < 6) continue;
+      final currentAccuracy = accuracy(current);
+      final previousAccuracy = accuracy(previous);
+      if (previousAccuracy - currentAccuracy >= 10) {
+        findings.add({
+          'score': previousAccuracy - currentAccuracy + 20,
+          'title': skill + ' accuracy is slipping',
+          'detail': 'Last 14 days: ' + currentAccuracy.toString() + '% (' +
+              current.length.toString() + ' answers) vs ' +
+              previousAccuracy.toString() + '% in the previous 14 days.',
+          'module': skill == 'Recall' ? 'learningLab' :
+              skill == 'Context' || skill == 'Production' ? 'contextPractice' : 'grammarLab',
+        });
+      }
+    }
+
+    final byDay = <String, List<Map<String, dynamic>>>{};
+    for (final row in rows) {
+      final timestamp = row['createdAt'] as DateTime;
+      final key = DateTime(timestamp.year, timestamp.month, timestamp.day).toIso8601String();
+      byDay.putIfAbsent(key, () => []).add(row);
+    }
+    final early = <Map<String, dynamic>>[];
+    final late = <Map<String, dynamic>>[];
+    for (final values in byDay.values) {
+      values.sort((a, b) =>
+        (a['createdAt'] as DateTime).compareTo(b['createdAt'] as DateTime));
+      for (var index = 0; index < values.length; index++) {
+        (index < 15 ? early : late).add(values[index]);
+      }
+    }
+    if (early.length >= 30 && late.length >= 30 &&
+        accuracy(early) - accuracy(late) >= 10) {
+      findings.add({
+        'score': accuracy(early) - accuracy(late) + 10,
+        'title': 'Accuracy drops in long sessions',
+        'detail': 'First 15 answers: ' + accuracy(early).toString() +
+            '%; later answers: ' + accuracy(late).toString() +
+            '%. Shorter sessions may help.',
+        'module': 'vocabularyDrills',
+      });
+    }
+
+    final byPeriod = <String, List<Map<String, dynamic>>>{};
+    for (final row in rows) {
+      final hour = (row['createdAt'] as DateTime).hour;
+      final period = hour >= 5 && hour < 11 ? 'morning' :
+          hour >= 11 && hour < 17 ? 'afternoon' :
+          hour >= 17 && hour < 22 ? 'evening' : 'night';
+      byPeriod.putIfAbsent(period, () => []).add(row);
+    }
+    final periods = byPeriod.entries.where((entry) => entry.value.length >= 12).toList()
+      ..sort((a, b) => accuracy(b.value).compareTo(accuracy(a.value)));
+    if (periods.length >= 2) {
+      final best = periods.first;
+      final weakest = periods.last;
+      if (accuracy(best.value) - accuracy(weakest.value) >= 12) {
+        findings.add({
+          'score': 3,
+          'title': 'You answer best in the ' + best.key,
+          'detail': best.key + ': ' + accuracy(best.value).toString() +
+              '% (' + best.value.length.toString() + ' answers) vs ' +
+              weakest.key + ': ' + accuracy(weakest.value).toString() +
+              '% (' + weakest.value.length.toString() + ').',
+          'module': null,
+        });
+      }
+    }
+
+    final overall = vocabulary.isEmpty ? 0.0 :
+        vocabulary.fold<int>(0, (sum, item) => sum + vocabularyMastery(item)) /
+            vocabulary.length;
+    for (final level in ['A1', 'A2', 'B1', 'B2', 'C1', 'C2']) {
+      final group = vocabulary.where((item) => item['cefr'] == level).toList();
+      if (group.length < 3) continue;
+      final average = (group.fold<int>(0, (sum, item) =>
+        sum + vocabularyMastery(item)) / group.length).round();
+      if (average <= overall - 15) {
+        findings.add({
+          'score': overall - average,
+          'title': level + ' vocabulary lags behind',
+          'detail': 'Average mastery ' + average.toString() + '% across ' +
+              group.length.toString() + ' words, against ' + overall.round().toString() + '% overall.',
+          'module': 'learningLab',
+        });
+      }
+    }
+    final byPartOfSpeech = <String, List<Map<String, dynamic>>>{};
+    for (final item in vocabulary) {
+      final match = RegExp(r'[a-z]+', caseSensitive: false)
+          .firstMatch((item['pos'] ?? '').toString().toLowerCase());
+      if (match == null) continue;
+      byPartOfSpeech.putIfAbsent(match.group(0)!, () => []).add(item);
+    }
+    for (final entry in byPartOfSpeech.entries) {
+      if (entry.value.length < 4) continue;
+      final average = (entry.value.fold<int>(0, (sum, item) =>
+        sum + vocabularyMastery(item)) / entry.value.length).round();
+      if (average <= overall - 15) {
+        findings.add({
+          'score': overall - average,
+          'title': 'Your ' + entry.key + 's are weaker',
+          'detail': 'Average mastery ' + average.toString() + '% across ' +
+              entry.value.length.toString() + ' ' + entry.key +
+              's, against ' + overall.round().toString() + '% overall.',
+          'module': 'contextPractice',
+        });
+      }
+    }
+    findings.sort((a, b) => (b['score'] as num).compareTo(a['score'] as num));
+    return findings.take(4).toList();
+  }
+
   static String contextFeedback({
     required String sentence,
     required String cefrLevel,
