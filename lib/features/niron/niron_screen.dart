@@ -2377,6 +2377,7 @@ class _NironScreenState extends State<NironScreen> {
         final byId = <String, Map<String, dynamic>>{
           for (final item in items) item['id'].toString(): item,
         };
+        final graphItems = items.take(36).toList();
         final sharedTerms = <String, Set<String>>{};
         final familyGroups = <String, Set<String>>{};
         final setGroups = <String, Set<String>>{};
@@ -2386,7 +2387,7 @@ class _NironScreenState extends State<NironScreen> {
           'more', 'over', 'such', 'than', 'that', 'their', 'them', 'then',
           'there', 'these', 'they', 'this', 'through', 'with', 'would',
         };
-        for (final item in items) {
+        for (final item in graphItems) {
           final id = item['id'].toString();
           final raw = item['collocations'];
           final collocations = raw is List
@@ -2395,7 +2396,10 @@ class _NironScreenState extends State<NironScreen> {
           final seen = <String>{};
           for (final phrase in collocations) {
             for (final token in phrase.toLowerCase().replaceAll(RegExp(r'[^a-z ]'), ' ').split(RegExp(r'\s+'))) {
-              if (token.length < 4 || stopWords.contains(token) || !seen.add(token)) continue;
+              final root = (item['term'] ?? '').toString().toLowerCase().replaceAll(RegExp(r'[^a-z]'), '');
+              final rootPrefix = root.length >= 5 ? root.substring(0, 5) : root;
+              if (token.length < 4 || stopWords.contains(token) ||
+                  (rootPrefix.isNotEmpty && token.startsWith(rootPrefix)) || !seen.add(token)) continue;
               sharedTerms.putIfAbsent(token, () => <String>{}).add(id);
             }
           }
@@ -2415,7 +2419,6 @@ class _NironScreenState extends State<NironScreen> {
         if (activeHubs.length > 12) activeHubs.removeRange(12, activeHubs.length);
         final activeFamilies = familyGroups.entries.where((entry) => entry.value.length >= 2).take(6).toList();
         final activeSets = setGroups.entries.where((entry) => entry.value.length >= 2).take(6).toList();
-        final graphItems = items.take(36).toList();
         final graphIds = graphItems.map((item) => item['id'].toString()).toSet();
         final graphEdges = <(String, String)>[];
         for (final group in [...activeHubs, ...activeFamilies, ...activeSets]) {
