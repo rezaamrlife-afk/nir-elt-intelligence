@@ -1923,7 +1923,7 @@ class _NironScreenState extends State<NironScreen> {
                 const SizedBox(height: 10),
                 Text('$_drillCorrect / 8 correct',
                     style: const TextStyle(fontSize: 26, fontWeight: FontWeight.w800)),
-                Text('Accuracy: \${(_drillCorrect * 100 / 8).round()}%'),
+                Text('Accuracy: ${(_drillCorrect * 100 / 8).round()}%'),
                 const SizedBox(height: 8),
                 const Text('Difficulty adapts independently for meaning and collocation practice: two consecutive correct answers raise the level; one incorrect answer lowers it. This is a practice indicator, not a CEFR or IELTS score.'),
                 const SizedBox(height: 12),
@@ -1972,7 +1972,6 @@ class _NironScreenState extends State<NironScreen> {
         final selectedLabel = (selectedOption['label'] ?? '').toString();
         final correctLabel = (question['correctLabel'] ?? '').toString();
         final level = (question['level'] as num?)?.toInt() ?? 2;
-        final difficultyState = NironLearningEngine.adaptiveState(practiceLog, kind);
         return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
           Card(child: Padding(
             padding: const EdgeInsets.all(16),
@@ -2002,11 +2001,11 @@ class _NironScreenState extends State<NironScreen> {
               ),
               const SizedBox(height: 12),
               Wrap(spacing: 8, runSpacing: 8, children: [
-                Chip(label: Text('Meaning Lv \${NironLearningEngine.adaptiveState(practiceLog, 'meaning-drill')['level']}')),
-                Chip(label: Text('Collocation Lv \${NironLearningEngine.adaptiveState(practiceLog, 'collocation-drill')['level']}')),
+                Chip(label: Text('Meaning Lv ${NironLearningEngine.adaptiveState(practiceLog, 'meaning-drill')['level']}')),
+                Chip(label: Text('Collocation Lv ${NironLearningEngine.adaptiveState(practiceLog, 'collocation-drill')['level']}')),
               ]),
               Row(children: [
-                Expanded(child: Text('Question \${_drillAnswered + 1} of 8')),
+                Expanded(child: Text('Question ${_drillAnswered + 1} of 8')),
                 Text('Score $_drillCorrect'),
               ]),
               const SizedBox(height: 6),
@@ -2024,11 +2023,11 @@ class _NironScreenState extends State<NironScreen> {
               Wrap(spacing: 8, children: [
                 if ((target['cefr'] ?? '').toString().isNotEmpty)
                   Chip(label: Text(target['cefr'].toString())),
-                Chip(label: Text('\${isCollocation ? 'Collocation' : 'Meaning'} level $level')),
+                Chip(label: Text('${isCollocation ? 'Collocation' : 'Meaning'} level $level')),
               ]),
               if ((question['hint'] ?? '').toString().isNotEmpty) ...[
                 const SizedBox(height: 4),
-                Text('Hint: \${question['hint']}',
+                Text('Hint: ${question['hint']}',
                     style: TextStyle(color: Theme.of(context).colorScheme.secondary)),
               ],
               const SizedBox(height: 8),
@@ -2372,6 +2371,8 @@ class _NironScreenState extends State<NironScreen> {
         };
         final sharedTerms = <String, Set<String>>{};
         final familyGroups = <String, Set<String>>{};
+        final setGroups = <String, Set<String>>{};
+        final setLabels = <String, String>{};
         const stopWords = {
           'about', 'after', 'also', 'been', 'being', 'from', 'have', 'into',
           'more', 'over', 'such', 'than', 'that', 'their', 'them', 'then',
@@ -2394,14 +2395,22 @@ class _NironScreenState extends State<NironScreen> {
           if (word.length >= 6) {
             familyGroups.putIfAbsent(word.substring(0, 6), () => <String>{}).add(id);
           }
+          final setName = (item['set'] ?? item['setName'] ?? item['sourceSet'] ?? '').toString().trim();
+          if (setName.isNotEmpty) {
+            final setKey = setName.toLowerCase();
+            setLabels.putIfAbsent(setKey, () => setName);
+            setGroups.putIfAbsent(setKey, () => <String>{}).add(id);
+          }
         }
         final activeHubs = sharedTerms.entries.where((entry) => entry.value.length >= 2).toList()
           ..sort((a, b) => b.value.length.compareTo(a.value.length));
-        final activeFamilies = familyGroups.entries.where((entry) => entry.value.length >= 2).toList();
+        if (activeHubs.length > 12) activeHubs.removeRange(12, activeHubs.length);
+        final activeFamilies = familyGroups.entries.where((entry) => entry.value.length >= 2).take(6).toList();
+        final activeSets = setGroups.entries.where((entry) => entry.value.length >= 2).take(6).toList();
         final graphItems = items.take(36).toList();
         final graphIds = graphItems.map((item) => item['id'].toString()).toSet();
         final graphEdges = <(String, String)>[];
-        for (final group in [...activeHubs, ...activeFamilies]) {
+        for (final group in [...activeHubs, ...activeFamilies, ...activeSets]) {
           final ids = group.value.where(graphIds.contains).toList();
           if (ids.length < 2) continue;
           for (var i = 1; i < ids.length; i++) {
@@ -2414,19 +2423,24 @@ class _NironScreenState extends State<NironScreen> {
         }
         final selectedId = selectedItem?['id']?.toString();
         final related = <String, String>{};
+        void addRelated(String id, String reason) {
+          if (id == selectedId) return;
+          related[id] = related.containsKey(id) ? related[id]! + ' · ' + reason : reason;
+        }
         if (selectedId != null) {
           for (final hub in activeHubs) {
             if (hub.value.contains(selectedId)) {
-              for (final id in hub.value) {
-                if (id != selectedId) related[id] = 'Shared collocation: ${hub.key}';
-              }
+              for (final id in hub.value) addRelated(id, 'Shared collocation: ${hub.key}');
             }
           }
           for (final family in activeFamilies) {
             if (family.value.contains(selectedId)) {
-              for (final id in family.value) {
-                if (id != selectedId) related[id] = 'Word family';
-              }
+              for (final id in family.value) addRelated(id, 'Word family');
+            }
+          }
+          for (final set in activeSets) {
+            if (set.value.contains(selectedId)) {
+              for (final id in set.value) addRelated(id, 'Same set: ${setLabels[set.key] ?? set.key}');
             }
           }
         }
@@ -2450,6 +2464,7 @@ class _NironScreenState extends State<NironScreen> {
                 Chip(label: Text('${items.length} words')),
                 Chip(label: Text('${activeHubs.length} shared-term hubs')),
                 Chip(label: Text('${activeFamilies.length} word-family links')),
+                Chip(label: Text('${activeSets.length} same-set groups')),
               ]),
             )),
             Card(
@@ -2476,6 +2491,21 @@ class _NironScreenState extends State<NironScreen> {
                       InputChip(
                         label: Text('${hub.key} · ${hub.value.length}'),
                         onPressed: () => setState(() => _networkSelectedId = hub.value.first),
+                      ),
+                  ]),
+                ]),
+              )),
+            if (activeSets.isNotEmpty)
+              Card(child: Padding(
+                padding: const EdgeInsets.all(14),
+                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  const Text('Vocabulary sets', style: TextStyle(fontWeight: FontWeight.w800)),
+                  const SizedBox(height: 8),
+                  Wrap(spacing: 8, runSpacing: 8, children: [
+                    for (final set in activeSets)
+                      InputChip(
+                        label: Text('${setLabels[set.key] ?? set.key} · ${set.value.length}'),
+                        onPressed: () => setState(() => _networkSelectedId = set.value.first),
                       ),
                   ]),
                 ]),
