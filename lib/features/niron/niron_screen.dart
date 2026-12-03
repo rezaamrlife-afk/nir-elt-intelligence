@@ -2505,6 +2505,11 @@ class _NironScreenState extends State<NironScreen> {
           vocabulary: items,
           practiceLog: practiceLog,
         );
+        final weakPointTrends = NironLearningEngine.weakPointTrends(
+          vocabulary: items,
+          practiceLog: practiceLog,
+          at: now,
+        );
         final dueForecast = forecast.where((item) => item['due'] == true).length;
         final suggested = math.min(
           25,
@@ -2583,6 +2588,40 @@ class _NironScreenState extends State<NironScreen> {
                   const SizedBox(height: 10),
                 ],
               ],
+            ]),
+          )),
+          Card(child: Padding(
+            padding: const EdgeInsets.all(16),
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              const Text('Weak-point trends',
+                style: TextStyle(fontSize: 17, fontWeight: FontWeight.w800)),
+              const SizedBox(height: 6),
+              const Text('Evidence-gated changes in accuracy, session performance, time-of-day patterns and vocabulary mastery.',
+                style: TextStyle(fontSize: 12)),
+              const SizedBox(height: 10),
+              if (weakPointTrends.isEmpty)
+                const Text('No reliable trend detected yet. These insights appear only when the original NIRON evidence thresholds are met.')
+              else
+                for (final finding in weakPointTrends) ...[
+                  Text(finding['title'].toString(),
+                    style: const TextStyle(fontWeight: FontWeight.w800)),
+                  const SizedBox(height: 4),
+                  Text(finding['detail'].toString()),
+                  if (finding['module'] != null)
+                    Align(
+                      alignment: AlignmentDirectional.centerEnd,
+                      child: TextButton(
+                        onPressed: () => setState(() {
+                          _tab = _NironTab.values.firstWhere(
+                            (tab) => tab.name == finding['module'],
+                            orElse: () => _NironTab.adaptiveCoach,
+                          );
+                        }),
+                        child: const Text('Practise this area'),
+                      ),
+                    ),
+                  const Divider(height: 16),
+                ],
             ]),
           )),
           Card(child: Padding(
