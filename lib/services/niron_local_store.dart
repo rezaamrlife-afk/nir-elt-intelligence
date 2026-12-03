@@ -326,6 +326,7 @@ class NironLocalStore {
     required String category,
     required bool correct,
     String answer = '',
+    String? confusedWithId,
   }) async {
     final previousSuppression = _suppressChangeNotifications;
     _suppressChangeNotifications = true;
@@ -367,6 +368,8 @@ class NironLocalStore {
         'category': category,
         'correct': correct,
         'answer': answer,
+        if (confusedWithId != null && confusedWithId.isNotEmpty)
+          'confusedWithId': confusedWithId,
         'createdAt': DateTime.now().toIso8601String(),
       });
       await _writeList(_practiceLogKey, logs.take(1000).toList());
