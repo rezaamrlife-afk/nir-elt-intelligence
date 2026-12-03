@@ -970,7 +970,7 @@ class NironText extends StatelessWidget {
         'ar' => 'الدقة: ' + n + '%', 'zh' => '准确率：' + n + '%', _ => value,
       };
     }
-    m = RegExp(r'^(Saved|Due|Mastered) (\\d+)
+    m = RegExp(r'^(Saved|Due|Mastered) (\d+)
   }
 
   static const Map<String, Map<String, String>> _strings = {
@@ -1750,7 +1750,7 @@ class NironText extends StatelessWidget {
         _ => value,
       };
     }
-    m = RegExp(r'^Review queue · (\\d+) due
+    m = RegExp(r'^Review queue · (\d+) due
   }
 
   static const Map<String, Map<String, String>> _strings = {
@@ -2529,7 +2529,7 @@ class NironText extends StatelessWidget {
         _ => value,
       };
     }
-    m = RegExp(r'^Suggested session: (\\d+)
+    m = RegExp(r'^Suggested session: (\d+)
   }
 
   static const Map<String, Map<String, String>> _strings = {
