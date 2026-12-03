@@ -39,6 +39,7 @@ Scope: `lib/features/niron/` and `lib/services/niron_*.dart` compared with the o
 
 - Narrow-screen NIRON module navigation now presents all 15 existing modules in a single full-width selector.
 - Desktop/tablet chip navigation is retained.
+- The existing full-workspace entry now prefers an in-app browser surface and falls back to the platform browser, so the complete integrated web workspace remains reachable while Native parity work continues.
 - No existing module, learning record, API route, storage key, or visual theme was removed or renamed.
 
 ## Verification still required before calling parity complete
