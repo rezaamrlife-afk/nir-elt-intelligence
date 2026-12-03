@@ -3,6 +3,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'package:nir_academy_ai/core/app_state.dart';
+import 'package:nir_academy_ai/core/theme.dart';
 import 'package:nir_academy_ai/features/niron/niron_screen.dart';
 import 'package:nir_academy_ai/services/niron_local_store.dart';
 
@@ -28,7 +29,11 @@ void main() {
     await tester.pumpWidget(
       AppScope(
         notifier: appState,
-        child: const MaterialApp(home: NironScreen()),
+        child: MaterialApp(
+          theme: AppTheme.light(),
+          darkTheme: AppTheme.dark(),
+          home: const NironScreen(),
+        ),
       ),
     );
     await tester.pumpAndSettle();
