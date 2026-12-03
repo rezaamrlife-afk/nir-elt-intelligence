@@ -94,4 +94,103 @@ void main() {
       expect(advice, contains('save useful words'));
     });
   });
+  group('NironLearningEngine retention forecast', () {
+    test('matches the original NIRON forgetting-curve estimate', () {
+      final now = DateTime(2026, 12, 3, 12);
+      final item = {
+        'term': 'resilient',
+        'lastReviewedAt': now.subtract(const Duration(days: 10)).toIso8601String(),
+        'srs': {'repetitions': 2, 'intervalDays': 10, 'lapses': 0},
+      };
+
+      expect(
+        NironLearningEngine.retentionEstimate(item, at: now),
+        closeTo(0.9, 0.000001),
+      );
+    });
+
+    test('ranks due and repeated-lapse vocabulary ahead without changing due dates', () {
+      final now = DateTime(2026, 12, 3, 12);
+      final dueAt = now.subtract(const Duration(days: 2)).toIso8601String();
+      final futureAt = now.add(const Duration(days: 3)).toIso8601String();
+      final items = [
+        {
+          'id': 'low-risk',
+          'term': 'steady',
+          'createdAt': now.subtract(const Duration(days: 1)).toIso8601String(),
+          'lastReviewedAt': now.subtract(const Duration(hours: 1)).toIso8601String(),
+          'dueAt': futureAt,
+          'srs': {'repetitions': 3, 'intervalDays': 30, 'lapses': 0},
+        },
+        {
+          'id': 'high-risk',
+          'term': 'fragile',
+          'createdAt': now.subtract(const Duration(days: 30)).toIso8601String(),
+          'lastReviewedAt': now.subtract(const Duration(days: 30)).toIso8601String(),
+          'dueAt': dueAt,
+          'srs': {'repetitions': 0, 'intervalDays': 1, 'lapses': 2},
+          'context': {'correct': 0, 'incorrect': 3},
+        },
+      ];
+
+      final forecast = NironLearningEngine.retentionForecast(items, at: now);
+
+      expect(forecast.first['id'], 'high-risk');
+      expect(forecast.first['due'], isTrue);
+      expect(forecast.first['reason'], contains('forgotten'));
+      expect(items.last['dueAt'], dueAt);
+    });
+
+    test('does not invent retention for a word that has never been reviewed', () {
+      expect(
+        NironLearningEngine.retentionEstimate({
+          'createdAt': DateTime(2026, 12, 1).toIso8601String(),
+          'srs': {'repetitions': 0, 'intervalDays': 0},
+        }, at: DateTime(2026, 12, 3)),
+        isNull,
+      );
+    });
+  });
+
+  group('NironLearningEngine confusable words', () {
+    test('aggregates repeated incorrect distractor choices in either direction', () {
+      final vocabulary = [
+        {'id': 'a', 'term': 'affect', 'meaning': 'to influence'},
+        {'id': 'b', 'term': 'effect', 'meaning': 'a result'},
+        {'id': 'c', 'term': 'efficient', 'meaning': 'working without waste'},
+      ];
+      final log = [
+        {'kind': 'meaning-drill', 'itemId': 'a', 'confusedWithId': 'b', 'correct': false},
+        {'kind': 'meaning-drill', 'itemId': 'b', 'confusedWithId': 'a', 'correct': false},
+        {'kind': 'meaning-drill', 'itemId': 'a', 'confusedWithId': 'c', 'correct': false},
+        {'kind': 'meaning-drill', 'itemId': 'a', 'confusedWithId': 'b', 'correct': true},
+      ];
+
+      final pairs = NironLearningEngine.confusableWordPairs(
+        vocabulary: vocabulary,
+        practiceLog: log,
+      );
+
+      expect(pairs, hasLength(1));
+      expect(pairs.single['count'], 2);
+      expect(pairs.single['firstMeaning'], isNotEmpty);
+      expect(pairs.single['secondMeaning'], isNotEmpty);
+    });
+
+    test('ignores legacy records without selected distractor IDs', () {
+      final pairs = NironLearningEngine.confusableWordPairs(
+        vocabulary: const [
+          {'id': 'a', 'term': 'affect'},
+          {'id': 'b', 'term': 'effect'},
+        ],
+        practiceLog: const [
+          {'kind': 'meaning-drill', 'itemId': 'a', 'correct': false},
+          {'kind': 'meaning-drill', 'itemId': 'a', 'correct': false},
+        ],
+      );
+
+      expect(pairs, isEmpty);
+    });
+  });
+
 }
