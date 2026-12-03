@@ -41,10 +41,20 @@ void main() {
       localizationsDelegates: const [
         ...GlobalMaterialLocalizations.delegates,
       ],
-      home: const Scaffold(body: NironText('Question 2 of 8')),
+      home: const Scaffold(body: Column(children: [
+        NironText('Question 2 of 8'),
+        NironText('Accuracy: 85%'),
+        NironText('Saved 5'),
+        NironText('Accepted answer: correct'),
+        NironText('Review queue · 3 due'),
+      ])),
     ));
     await tester.pumpAndSettle();
     expect(find.text('پرسش 2 از 8'), findsOneWidget);
+    expect(find.text('دقت: 85%'), findsOneWidget);
+    expect(find.text('ذخیره‌شده 5'), findsOneWidget);
+    expect(find.text('پاسخ پذیرفته‌شده: correct'), findsOneWidget);
+    expect(find.text('صف مرور · 3 مورد سررسیدشده'), findsOneWidget);
   });
 
   testWidgets('Persian and Arabic keep Flutter RTL directionality', (tester) async {
