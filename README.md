@@ -4,7 +4,7 @@ NIR Intelligence is a unified, responsive Flutter web/PWA and Android ELT worksp
 
 **Production web app:** https://nir-elt-intelligence.vercel.app/
 
-The native NIRVE workspace is being integrated on the `integrate/nirve-native-workspace` branch. This branch is not the Production release until its checks and review are complete.
+The native NIRVE workspace is included in the NIR Intelligence app as a dedicated Flutter section, alongside the separate NIRA and NIRON workspaces.
 
 ## Product structure
 
@@ -44,11 +44,14 @@ The NIRVE section is a native Flutter workspace, not an iframe. Its intended fea
 - Independent Writing and Thinking scores, task-specific criteria and examiner/teacher/coach feedback.
 - Cognitive analysis, thinking gaps, suggested paragraph rewrite and cognitive map.
 - Evolution Simulator, Critical Thinking Coach exercises and sentence-level proofreading.
-- Local draft recovery and a local archive of complete essays and reports (up to 100).
-- Cloud session summaries, Writing DNA and recurring-weakness sync when signed in.
+- Local draft recovery and a complete archive of up to 100 essays and reports, with an additive cloud mirror in NIR Intelligence.
+- Native Dictate and Read aloud controls, writing statistics, adjustable editor text size and exam timer.
+- Band Trend and regression-based Band Prediction from saved writing sessions.
+- Progress Validation, Next Practice, Writing DNA, recurring-weakness memory and targeted feedback.
+- Cloud session summaries, Writing DNA and recurring-weakness sync through the separate NIRVE identity.
 - Writing history, report restore, two-report comparison and PDF report export.
 
-**Data boundary:** complete essay bodies and full reports are archived locally in the browser/device. Cloud history stores session summaries and previews; it is not a full cloud backup of the essay archive. NIRVE authentication is separate from NIR Intelligence's host state. The standalone NIRVE app and its database schema are not modified by this integration.
+**Data boundary:** the complete essay/report archive is saved locally first and remains the recovery copy. When the user is signed in to NIR Intelligence, it is also mirrored to the dedicated `nirve_writing_archive` table in the NIR Intelligence Supabase project under per-user RLS policies. NIRVE session summaries, Writing DNA and recurring weaknesses continue to use the standalone NIRVE backend with separate NIRVE authentication. The standalone NIRVE app and its database schema are not modified by this integration.
 
 ## AI and API architecture
 
@@ -73,7 +76,8 @@ Worker endpoint: https://niron-api-bridge.reza-amrlife.workers.dev
 
 ### Known limitations / release checks
 
-- NIRVE's complete essay/report archive is local-only; cloud history contains summaries/previews, not full essay bodies.
+- Dictation depends on device/browser speech recognition and microphone permission; browser support varies, and recognition may pause after silence. Read aloud uses the device/browser speech engine; no paid speech API is added.
+- The full-report cloud mirror requires a signed-in NIR Intelligence account. Local archive data remains available if cloud sync is unavailable.
 - Google sign-in and full account-management flows are not included in the native NIRVE workspace; email/password sign-in, signup and password reset are implemented.
 - Live end-to-end validation of NIRVE authentication, quota handling, analysis and follow-up requests requires a valid test account and the connected production API; GitHub CI does not prove those external services are available.
 - NIRVO microphone/speaking controls and attachment controls in the shared chat are not full live voice or file-upload integrations.
