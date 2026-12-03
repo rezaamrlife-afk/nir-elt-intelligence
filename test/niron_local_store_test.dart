@@ -300,4 +300,22 @@ void main() {
     );
   });
 
+  test('stores selected wrong vocabulary distractor IDs for future confusable-word insights', () async {
+    final store = NironLocalStore();
+    await store.recordPractice(
+      kind: 'meaning-drill',
+      itemId: 'affect-id',
+      category: 'Meaning recall',
+      correct: false,
+      answer: 'a result',
+      confusedWithId: 'effect-id',
+    );
+
+    final log = await store.getPracticeLog(kind: 'meaning-drill');
+    expect(log.single['itemId'], 'affect-id');
+    expect(log.single['confusedWithId'], 'effect-id');
+    expect(log.single['correct'], isFalse);
+  });
+
+
 }
