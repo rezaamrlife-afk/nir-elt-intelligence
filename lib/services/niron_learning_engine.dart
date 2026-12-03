@@ -116,9 +116,13 @@ class NironLearningEngine {
     final eligible = pool.where((item) => !recentItemIds.contains(item['id'].toString())).toList();
     if (eligible.isNotEmpty) pool = eligible;
 
-    final state = adaptiveState(practiceLog, kind);
-    final level = state['level'] ?? 2;
-    final optionCount = const [2, 3, 3, 4, 4][level - 1];
+    var level = adaptiveState(practiceLog, kind)['level'] ?? 2;
+    var optionCount = const [2, 3, 3, 4, 4][level - 1];
+    void fallbackToMeaning() {
+      kind = 'meaning-drill';
+      level = adaptiveState(practiceLog, kind)['level'] ?? 2;
+      optionCount = const [2, 3, 3, 4, 4][level - 1];
+    }
 
     int evidenceCount(Map<String, dynamic> item) {
       final id = item['id'].toString();
@@ -173,7 +177,7 @@ class NironLearningEngine {
           .where((phrase) => phrase.trim().split(RegExp(r'\s+')).length >= 2)
           .toList();
       if (collocations.isEmpty) {
-        kind = 'meaning-drill';
+        fallbackToMeaning();
       } else {
         final phrase = collocations[rng.nextInt(collocations.length)];
         final parts = phrase.trim().split(RegExp(r'\s+'));
@@ -232,7 +236,7 @@ class NironLearningEngine {
             'options': options,
           };
         }
-        kind = 'meaning-drill';
+        fallbackToMeaning();
       }
     }
 
