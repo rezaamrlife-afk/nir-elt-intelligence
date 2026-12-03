@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-import 'package:nir_intelligence/features/niron/niron_localization.dart';
+import 'package:nir_academy_ai/features/niron/niron_localization.dart';
 
 void main() {
   const supported = [
@@ -33,6 +33,20 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text(entry.value), findsOneWidget);
     }
+  });
+
+  testWidgets('dynamic NIRON counters are localized', (tester) async {
+    await tester.pumpWidget(MaterialApp(
+      locale: const Locale('fa'),
+      supportedLocales: supported,
+      localizationsDelegates: const [
+        GlobalMaterialLocalizations.delegate,
+        GlobalWidgetsLocalizations.delegate,
+      ],
+      home: const Scaffold(body: NironText('Question 2 of 8')),
+    ));
+    await tester.pumpAndSettle();
+    expect(find.text('پرسش 2 از 8'), findsOneWidget);
   });
 
   testWidgets('Persian and Arabic keep Flutter RTL directionality', (tester) async {
