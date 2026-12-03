@@ -1994,6 +1994,7 @@ class _NironScreenState extends State<NironScreen> {
                       category: useCollocations ? 'Collocation recall' : 'Meaning recall',
                       correct: correct,
                       answer: selectedLabel,
+                      confusedWithId: correct ? null : _drillSelectedId,
                     );
                     if (!mounted) return;
                     setState(() {
@@ -2450,20 +2451,41 @@ class _NironScreenState extends State<NironScreen> {
   }
 
   Widget _adaptiveCoachPanel(BuildContext context) {
-    return FutureBuilder<Map<String, int>>(
-      future: _localStore.getSummary(),
+    return FutureBuilder<List<dynamic>>(
+      future: Future.wait<dynamic>([
+        _localStore.getItems(),
+        _localStore.getPracticeLog(),
+      ]),
       builder: (context, snapshot) {
-        final summary = snapshot.data ?? {'total': 0, 'due': 0, 'mastered': 0};
-        final total = summary['total'] ?? 0;
-        final due = summary['due'] ?? 0;
-        final mastered = summary['mastered'] ?? 0;
+        final items = snapshot.data == null
+            ? <Map<String, dynamic>>[]
+            : List<Map<String, dynamic>>.from(snapshot.data![0] as List);
+        final practiceLog = snapshot.data == null
+            ? <Map<String, dynamic>>[]
+            : List<Map<String, dynamic>>.from(snapshot.data![1] as List);
+        final now = DateTime.now();
+        final due = items.where((item) {
+          final dueAt = DateTime.tryParse((item['dueAt'] ?? '').toString());
+          return dueAt == null || !dueAt.isAfter(now);
+        }).length;
+        final total = items.length;
+        final mastered = items.where((item) =>
+          ((item['stage'] as num?)?.toInt() ?? 0) >= 4).length;
         final advice = total == 0
             ? 'Start by generating vocabulary and saving useful words to your Learning Lab.'
             : due > 0
-                ? 'You have $due words ready for review. Complete the due queue before adding many new words.'
+                ? 'You have ' + due.toString() + ' words ready for review. Complete the highest-risk items before adding many new words.'
                 : mastered < total
                     ? 'Your review queue is clear. Practise using saved words in Context Practice, then review them when due.'
                     : 'Excellent progress. Your saved vocabulary is largely mastered; keep using it in new contexts.';
+        final forecast = NironLearningEngine.retentionForecast(items, at: now);
+        final confusablePairs = NironLearningEngine.confusableWordPairs(
+          vocabulary: items,
+          practiceLog: practiceLog,
+        );
+        final dueForecast = forecast.where((item) => item['due'] == true).length;
+        final suggested = forecast.where((item) =>
+          (item['retention'] as double) < 0.8).length.clamp(dueForecast, 25);
         return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
           const Card(child: Padding(
             padding: EdgeInsets.all(16),
@@ -2477,9 +2499,9 @@ class _NironScreenState extends State<NironScreen> {
             padding: const EdgeInsets.all(16),
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               Wrap(spacing: 8, runSpacing: 8, children: [
-                Chip(label: Text('Saved $total')),
-                Chip(label: Text('Due $due')),
-                Chip(label: Text('Mastered $mastered')),
+                Chip(label: Text('Saved ' + total.toString())),
+                Chip(label: Text('Due ' + due.toString())),
+                Chip(label: Text('Mastered ' + mastered.toString())),
               ]),
               const SizedBox(height: 12),
               const Text('Your next step', style: TextStyle(fontWeight: FontWeight.w800)),
@@ -2504,6 +2526,62 @@ class _NironScreenState extends State<NironScreen> {
                 icon: const Icon(Icons.arrow_forward),
                 label: Text(total == 0 ? 'Open Vocabulary Hub' : 'Open Learning Lab'),
               ),
+            ]),
+          )),
+          Card(child: Padding(
+            padding: const EdgeInsets.all(16),
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              const Text('Retention forecast & review priority',
+                style: TextStyle(fontSize: 17, fontWeight: FontWeight.w800)),
+              const SizedBox(height: 6),
+              const Text('Estimated recall from time since review and the current interval. This is a model, not a test or official proficiency score.',
+                style: TextStyle(fontSize: 12)),
+              const SizedBox(height: 10),
+              if (forecast.isEmpty)
+                const Text('No reviewed vocabulary yet. Complete a few spaced-repetition reviews to build your recall forecast.')
+              else ...[
+                Wrap(spacing: 8, runSpacing: 8, children: [
+                  Chip(label: Text(dueForecast.toString() + ' due')),
+                  Chip(label: Text('Suggested session: ' + suggested.toString())),
+                ]),
+                const SizedBox(height: 8),
+                for (final item in forecast.take(8)) ...[
+                  Row(children: [
+                    Expanded(child: Text(item['term'].toString(),
+                      style: const TextStyle(fontWeight: FontWeight.w700))),
+                    Text(((item['retention'] as double) * 100).round().toString() + '%'),
+                  ]),
+                  const SizedBox(height: 4),
+                  LinearProgressIndicator(value: item['retention'] as double),
+                  const SizedBox(height: 3),
+                  Text(item['reason'].toString(), style: const TextStyle(fontSize: 12)),
+                  const SizedBox(height: 10),
+                ],
+              ],
+            ]),
+          )),
+          Card(child: Padding(
+            padding: const EdgeInsets.all(16),
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              const Text('Confusable words',
+                style: TextStyle(fontSize: 17, fontWeight: FontWeight.w800)),
+              const SizedBox(height: 6),
+              const Text('Pairs are shown only after the same incorrect choice is recorded at least twice in Native vocabulary drills.',
+                style: TextStyle(fontSize: 12)),
+              const SizedBox(height: 10),
+              if (confusablePairs.isEmpty)
+                const Text('No repeated confusion pairs detected yet. Keep completing meaning and collocation drills.')
+              else
+                for (final pair in confusablePairs) ...[
+                  Text(pair['first'].toString() + '  ↔  ' + pair['second'].toString(),
+                    style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 16)),
+                  const SizedBox(height: 4),
+                  Text(pair['firstMeaning'].toString()),
+                  Text(pair['secondMeaning'].toString()),
+                  Text('Mixed up ' + pair['count'].toString() + ' times',
+                    style: TextStyle(color: Theme.of(context).colorScheme.secondary, fontSize: 12)),
+                  const Divider(height: 18),
+                ],
             ]),
           )),
         ]);
