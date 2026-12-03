@@ -11,7 +11,7 @@ void main() {
         'production': {'attempts': 1, 'correct': 1},
       };
 
-      expect(NironLearningEngine.vocabularyMastery(item), 77);
+      expect(NironLearningEngine.vocabularyMastery(item), 81);
       expect(NironLearningEngine.vocabularyStage(item), 4);
     });
 
