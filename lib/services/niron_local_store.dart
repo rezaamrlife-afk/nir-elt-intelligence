@@ -327,6 +327,8 @@ class NironLocalStore {
     required bool correct,
     String answer = '',
     String? confusedWithId,
+    int? adaptiveLevelAfter,
+    int? adaptiveRunAfter,
   }) async {
     final previousSuppression = _suppressChangeNotifications;
     _suppressChangeNotifications = true;
@@ -370,6 +372,8 @@ class NironLocalStore {
         'answer': answer,
         if (confusedWithId != null && confusedWithId.isNotEmpty)
           'confusedWithId': confusedWithId,
+        if (adaptiveLevelAfter != null) 'adaptiveLevelAfter': adaptiveLevelAfter.clamp(1, 5),
+        if (adaptiveRunAfter != null) 'adaptiveRunAfter': adaptiveRunAfter.clamp(0, 1),
         'createdAt': DateTime.now().toIso8601String(),
       });
       await _writeList(_practiceLogKey, logs.take(1000).toList());
