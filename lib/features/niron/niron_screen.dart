@@ -1342,7 +1342,7 @@ class _NironScreenState extends State<NironScreen> {
           child: Padding(padding: const EdgeInsets.all(14), child: Row(children: [
             Icon(icon), const SizedBox(width: 12),
             Expanded(child: NironText(label)),
-            Text(value, style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w800)),
+            NironText(value, style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w800)),
           ])),
         );
         return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
