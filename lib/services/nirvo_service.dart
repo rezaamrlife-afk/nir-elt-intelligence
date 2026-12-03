@@ -15,16 +15,16 @@ When feedback is requested, provide: strengths, corrections with short reasons, 
 useful vocabulary, and one practical next step. Use memory discreetly.
 Output language: $language. For Persian bilingual mode, give English first and a concise Persian explanation second.
 Do not claim acoustic pronunciation analysis from text. Never invent official scores.''';
-  final reply=await _ai.send(AiRequest(modeId:'nirvo',prompt:'Continue the speaking conversation naturally.',options:'Level: $level · Mode: $mode · Topic: $topic',history:history,preferences:{'aiLang':language=='fa'?'ui':'en','uiLanguage':language}));
+  final reply=await _ai.send(AiRequest(modeId:'nirvo',prompt:'Continue the speaking conversation naturally.',options:'Level: $level · Mode: $mode · Topic: $topic',history:history,preferences:{'aiLang':language=='fa'?'ui':'en','uiLanguage':language,'customSystemPrompt':system,'memoryContext':memory.toString()}));
   // The shared chat engine is used to reach the existing secured /api/chat route.
   return reply.text;
  }
  Future<String> assess({required String transcript,required String level,required String focus}) async {
-  final request=AiRequest(modeId:'nirvo',prompt:'Assess this speaking transcript. Give a cautious CEFR estimate A1-C2 with linguistic evidence, grammar and vocabulary feedback, transcript-based fluency observations, and a short action plan. State that estimates are AI-generated and that pronunciation cannot be judged from transcript.\nFocus: $focus\nLearner level: $level\nTranscript:\n$transcript',options:'Speaking practice assessment',history:[]);
+  final request=AiRequest(modeId:'nirvo',preferences:{'customSystemPrompt':'You are NIRVO, a cautious speaking assessor. Give transcript-based evidence only. Do not claim to hear pronunciation or present estimates as official.'},prompt:'Assess this speaking transcript. Give a cautious CEFR estimate A1-C2 with linguistic evidence, grammar and vocabulary feedback, transcript-based fluency observations, and a short action plan. State that estimates are AI-generated and that pronunciation cannot be judged from transcript.\nFocus: $focus\nLearner level: $level\nTranscript:\n$transcript',options:'Speaking practice assessment',history:[]);
   return (await _ai.send(request)).text;
  }
  Future<String> assessIelts({required int part,required String question,required String answer}) async {
-  final request=AiRequest(modeId:'nirvo',prompt:'Act as an IELTS Speaking mock examiner for Part $part. Question: $question\nCandidate: $answer\nEvaluate Fluency & Coherence, Lexical Resource, Grammatical Range & Accuracy, and Pronunciation. Since only text is available, do not score actual pronunciation. Give indicative unofficial band estimate, evidence, and improvements.',options:'IELTS Speaking mock assessment',history:[]);
+  final request=AiRequest(modeId:'nirvo',preferences:{'customSystemPrompt':'You are an IELTS Speaking mock examiner. Use the four IELTS criteria carefully, but do not score actual pronunciation from text. Scores are indicative and unofficial.'},prompt:'Act as an IELTS Speaking mock examiner for Part $part. Question: $question\nCandidate: $answer\nEvaluate Fluency & Coherence, Lexical Resource, Grammatical Range & Accuracy, and Pronunciation. Since only text is available, do not score actual pronunciation. Give indicative unofficial band estimate, evidence, and improvements.',options:'IELTS Speaking mock assessment',history:[]);
   return (await _ai.send(request)).text;
  }
  void dispose(){}
