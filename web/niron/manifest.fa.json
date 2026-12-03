@@ -1,0 +1,25 @@
+{
+  "name": "NIRON — هوش زبانی",
+  "short_name": "NIRON",
+  "description": "سامانهٔ هوش زبانی تطبیقی برای یادگیری انگلیسی — تشخیص سطح CEFR، واژگان، دستور زبان و آمادگی آیلتس با قدرت هوش مصنوعی.",
+  "start_url": "/niron/?source=pwa",
+  "scope": "/niron/",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#0A0E1A",
+  "theme_color": "#0A0E1A",
+  "lang": "fa",
+  "categories": [
+    "education",
+    "productivity"
+  ],
+  "icons": [
+    {
+      "src": "/niron/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ],
+  "dir": "rtl"
+}
