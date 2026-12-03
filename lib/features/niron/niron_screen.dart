@@ -754,7 +754,10 @@ class _NironScreenState extends State<NironScreen> {
             const SizedBox(height: 8),
             OutlinedButton.icon(
               onPressed: () async {
-                await _localStore.addVocabulary(word, cefr: _cefr);
+                final savedWord = Map<String, dynamic>.from(word);
+                final sourceSet = _vocabValue.text.trim();
+                if (sourceSet.isNotEmpty) savedWord.putIfAbsent('set', () => sourceSet);
+                await _localStore.addVocabulary(savedWord, cefr: _cefr);
                 if (!mounted) return;
                 ScaffoldMessenger.of(context).showSnackBar(
                   const SnackBar(content: Text('Saved to your NIR Intelligence Learning Lab.')),
