@@ -2484,8 +2484,11 @@ class _NironScreenState extends State<NironScreen> {
           practiceLog: practiceLog,
         );
         final dueForecast = forecast.where((item) => item['due'] == true).length;
-        final suggested = forecast.where((item) =>
-          (item['retention'] as double) < 0.8).length.clamp(dueForecast, 25);
+        final suggested = math.min(
+          25,
+          math.max(dueForecast, forecast.where((item) =>
+            (item['retention'] as double) < 0.8).length),
+        );
         return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
           const Card(child: Padding(
             padding: EdgeInsets.all(16),
