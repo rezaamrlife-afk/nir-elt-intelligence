@@ -48,7 +48,7 @@ Scope: `lib/features/niron/` and `lib/services/niron_*.dart` compared with the o
 ## Verification still required before calling parity complete
 
 1. Confirm the active Flutter format, analysis and complete test workflow after the latest commits.
-2. Add widget-level tests for the narrow-screen module selector and Focus Mode.
+2. Run the added widget-level tests for the narrow-screen module selector and Focus Mode.
 3. Continue parity work on original vocabulary-network relation types and the original adaptive drill-selection strategy.
 4. Audit full NIRON UI-language coverage and RTL layout across EN/FA/TR/AR/ZH.
 5. Test on narrow Android devices, tablet and desktop/web.
