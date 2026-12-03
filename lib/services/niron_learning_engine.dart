@@ -175,7 +175,6 @@ class NironLearningEngine {
     DateTime? at,
   }) {
     final now = at ?? DateTime.now();
-    final day = Duration.millisecondsPerDay;
     final kinds = <String, String>{
       'vocabulary-review': 'Recall',
       'meaning-drill': 'Recall',
