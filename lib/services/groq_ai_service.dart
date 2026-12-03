@@ -51,6 +51,11 @@ class GroqAiService implements AiService {
       });
       totalChars += content.length;
     }
+    // Dedicated module requests (e.g. NIRVO assessments) may not carry chat history.
+    if (request.prompt.trim().isNotEmpty &&
+        (recent.isEmpty || recent.last.text.trim() != request.prompt.trim())) {
+      messages.add({'role': 'user', 'content': request.prompt.trim()});
+    }
 
     final uri = Uri.parse('${baseUrl.replaceFirst(RegExp(r'/+$'), '')}/api/chat');
     http.Response response;
