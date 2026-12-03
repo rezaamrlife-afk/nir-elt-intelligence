@@ -2363,6 +2363,8 @@ class _NironScreenState extends State<NironScreen> {
       .map((word) => word.isEmpty ? word : '${word[0].toUpperCase()}${word.substring(1)}')
       .join(' ');
 
+}
+
 class _NironVocabularyGraph extends StatelessWidget {
   const _NironVocabularyGraph({
     required this.items,
@@ -2501,6 +2503,4 @@ class _NironVocabularyGraphPainter extends CustomPainter {
       oldDelegate.edges.length != edges.length ||
       oldDelegate.selectedId != selectedId ||
       oldDelegate.colors != colors;
-}
-
 }
