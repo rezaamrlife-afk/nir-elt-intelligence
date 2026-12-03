@@ -1,4 +1,5 @@
 
+import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
@@ -112,7 +113,7 @@ class _NironScreenState extends State<NironScreen> {
   @override
   void dispose() {
     _api.dispose();
-    _tts.stop();
+    unawaited(_tts.stop());
     _topic.dispose();
     _vocabValue.dispose();
     _dictionaryWord.dispose();
@@ -2383,7 +2384,7 @@ class _NironVocabularyGraph extends StatelessWidget {
   Offset _position(int index, int count, Size size) {
     if (count <= 1) return Offset(size.width / 2, size.height / 2);
     final angle = -math.pi / 2 + (2 * math.pi * index / count);
-    final radius = math.min(size.width * 0.39, size.height * 0.36);
+    final radius = math.min(size.width * 0.39, size.height * 0.36).toDouble();
     return Offset(size.width / 2 + math.cos(angle) * radius,
         size.height / 2 + math.sin(angle) * radius);
   }
