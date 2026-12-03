@@ -431,7 +431,7 @@ class _NironInfoPill extends StatelessWidget {
         borderRadius: BorderRadius.circular(30),
         border: Border.all(color: colors.outlineVariant),
       ),
-      child: Text(
+      child: NironText(
         label,
         style: Theme.of(context).textTheme.labelMedium?.copyWith(fontWeight: FontWeight.w700),
       ),
