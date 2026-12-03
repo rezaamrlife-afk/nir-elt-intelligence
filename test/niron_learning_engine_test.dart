@@ -193,4 +193,59 @@ void main() {
     });
   });
 
+  group('NironLearningEngine weak-point trends', () {
+    test('detects a meaningful 14-day accuracy decline only with enough evidence', () {
+      final now = DateTime(2026, 12, 3, 12);
+      final log = <Map<String, dynamic>>[];
+      for (var i = 0; i < 6; i++) {
+        log.add({
+          'kind': 'vocabulary-review',
+          'correct': true,
+          'createdAt': now.subtract(Duration(days: 20, hours: i)).toIso8601String(),
+        });
+        log.add({
+          'kind': 'vocabulary-review',
+          'correct': false,
+          'createdAt': now.subtract(Duration(days: 2, hours: i)).toIso8601String(),
+        });
+      }
+
+      final findings = NironLearningEngine.weakPointTrends(
+        vocabulary: const [],
+        practiceLog: log,
+        at: now,
+      );
+
+      expect(findings, isNotEmpty);
+      expect(findings.first['title'], 'Recall accuracy is slipping');
+      expect(findings.first['module'], 'learningLab');
+    });
+
+    test('does not diagnose a trend below the original six-answer threshold', () {
+      final now = DateTime(2026, 12, 3, 12);
+      final log = <Map<String, dynamic>>[];
+      for (var i = 0; i < 5; i++) {
+        log.add({
+          'kind': 'grammar',
+          'correct': true,
+          'createdAt': now.subtract(Duration(days: 20, hours: i)).toIso8601String(),
+        });
+        log.add({
+          'kind': 'grammar',
+          'correct': false,
+          'createdAt': now.subtract(Duration(days: 2, hours: i)).toIso8601String(),
+        });
+      }
+
+      expect(
+        NironLearningEngine.weakPointTrends(
+          vocabulary: const [],
+          practiceLog: log,
+          at: now,
+        ),
+        isEmpty,
+      );
+    });
+  });
+
 }
