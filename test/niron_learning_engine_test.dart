@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter_test/flutter_test.dart';
 
 import 'package:nir_academy_ai/services/niron_learning_engine.dart';
@@ -247,5 +249,108 @@ void main() {
       );
     });
   });
+
+
+  group('NIRON adaptive drill parity', () {
+    final vocabulary = <Map<String, dynamic>>[
+      {'id': 'w1', 'term': 'allocate', 'meaning': 'to distribute resources', 'pos': 'verb', 'cefr': 'B2', 'example': 'They allocate funds.', 'collocations': ['allocate resources', 'allocate funds']},
+      {'id': 'w2', 'term': 'assign', 'meaning': 'to give a task to someone', 'pos': 'verb', 'cefr': 'B2', 'collocations': ['assign responsibility', 'assign a task']},
+      {'id': 'w3', 'term': 'distribute', 'meaning': 'to share something among people', 'pos': 'verb', 'cefr': 'B2', 'collocations': ['distribute evenly', 'distribute among']},
+      {'id': 'w4', 'term': 'scarce', 'meaning': 'not available in sufficient quantity', 'pos': 'adjective', 'cefr': 'B2', 'collocations': ['scarce resources', 'scarce supply']},
+      {'id': 'w5', 'term': 'abundant', 'meaning': 'existing in large quantities', 'pos': 'adjective', 'cefr': 'B2', 'collocations': ['abundant evidence', 'abundant in']},
+    ];
+
+    test('difficulty rises after two correct answers and falls after one miss', () {
+      final first = NironLearningEngine.nextAdaptiveState(
+        practiceLog: const [],
+        kind: 'meaning-drill',
+        correct: true,
+      );
+      expect(first, {'level': 2, 'run': 1});
+
+      final second = NironLearningEngine.nextAdaptiveState(
+        practiceLog: [
+          {'kind': 'meaning-drill', 'adaptiveLevelAfter': 2, 'adaptiveRunAfter': 1},
+        ],
+        kind: 'meaning-drill',
+        correct: true,
+      );
+      expect(second, {'level': 3, 'run': 0});
+
+      final lowered = NironLearningEngine.nextAdaptiveState(
+        practiceLog: [
+          {'kind': 'meaning-drill', 'adaptiveLevelAfter': 3, 'adaptiveRunAfter': 0},
+        ],
+        kind: 'meaning-drill',
+        correct: false,
+      );
+      expect(lowered, {'level': 2, 'run': 0});
+    });
+
+    test('restores the latest difficulty independently for each drill type', () {
+      final log = [
+        {'kind': 'collocation-drill', 'adaptiveLevelAfter': 4, 'adaptiveRunAfter': 1},
+        {'kind': 'meaning-drill', 'adaptiveLevelAfter': 3, 'adaptiveRunAfter': 0},
+      ];
+
+      expect(NironLearningEngine.adaptiveState(log, 'collocation-drill'),
+          {'level': 4, 'run': 1});
+      expect(NironLearningEngine.adaptiveState(log, 'meaning-drill'),
+          {'level': 3, 'run': 0});
+    });
+
+    test('meaning questions use level-based distractors and avoid recent words', () {
+      final question = NironLearningEngine.nextAdaptiveQuestion(
+        vocabulary: vocabulary,
+        practiceLog: const [
+          {'kind': 'meaning-drill', 'adaptiveLevelAfter': 4, 'adaptiveRunAfter': 0},
+        ],
+        mode: 'meaning',
+        recentItemIds: const {'w1'},
+        random: math.Random(7),
+      );
+
+      expect(question, isNotNull);
+      expect(question!['kind'], 'meaning-drill');
+      expect(question['level'], 4);
+      expect(question['targetId'], isNot('w1'));
+      expect((question['options'] as List), hasLength(4));
+      expect(
+        (question['options'] as List).map((option) => option['id']).toSet(),
+        contains(question['correctId']),
+      );
+    });
+
+    test('collocation questions blank a real phrase component and provide a key', () {
+      final question = NironLearningEngine.nextAdaptiveQuestion(
+        vocabulary: vocabulary,
+        practiceLog: const [],
+        mode: 'collocation',
+        random: math.Random(3),
+      );
+
+      expect(question, isNotNull);
+      expect(question!['kind'], 'collocation-drill');
+      expect(question['prompt'], contains('_____'));
+      expect(question['correctLabel'], isNotEmpty);
+      expect((question['options'] as List).length, greaterThanOrEqualTo(2));
+      expect(
+        (question['options'] as List).map((option) => option['id']).toSet(),
+        contains(question['correctId']),
+      );
+    });
+
+    test('does not create a question without four meaningful vocabulary records', () {
+      expect(
+        NironLearningEngine.nextAdaptiveQuestion(
+          vocabulary: vocabulary.take(3).toList(),
+          practiceLog: const [],
+          random: math.Random(1),
+        ),
+        isNull,
+      );
+    });
+  });
+
 
 }
