@@ -13,7 +13,7 @@ import '../../services/niron_api_service.dart';
 import '../../services/niron_local_store.dart';
 import '../../services/niron_learning_engine.dart';
 
-enum _NironTab { journey, core, vocabulary, dictionary, dictionaryPlus, learningLab, grammarLab, contextPractice, vocabularyNetwork, adaptiveCoach, history, savedOutputs, dashboard, backup }
+enum _NironTab { journey, core, vocabulary, dictionary, dictionaryPlus, learningLab, vocabularyDrills, grammarLab, contextPractice, vocabularyNetwork, adaptiveCoach, history, savedOutputs, dashboard, backup }
 
 class NironScreen extends StatefulWidget {
   const NironScreen({super.key});
@@ -41,6 +41,12 @@ class _NironScreenState extends State<NironScreen> {
   String? _coachAiAdvice;
   bool? _productionSelfRating;
   int _grammarIndex = 0;
+  String _drillMode = 'mixed';
+  int _drillQuestionIndex = 0;
+  int _drillCorrect = 0;
+  int _drillAnswered = 0;
+  String? _drillSelectedId;
+  bool? _drillWasCorrect;
   String _grammarLevel = 'All';
   bool _grammarHint = false;
   Map<String, dynamic>? _grammarResult;
@@ -277,6 +283,7 @@ class _NironScreenState extends State<NironScreen> {
                 _NironTab.dictionary => _dictionaryPanel(context),
                 _NironTab.dictionaryPlus => _dictionaryPlusPanel(context),
                 _NironTab.learningLab => _learningLabPanel(context),
+                _NironTab.vocabularyDrills => _vocabularyDrillsPanel(context),
                 _NironTab.grammarLab => _grammarLabPanel(context),
                 _NironTab.contextPractice => _contextPracticePanel(context),
                 _NironTab.vocabularyNetwork => _vocabularyNetworkPanel(context),
@@ -337,6 +344,7 @@ class _NironScreenState extends State<NironScreen> {
       (_NironTab.dictionary, 'Dictionary', Icons.import_contacts_outlined),
       (_NironTab.dictionaryPlus, 'Dictionary+', Icons.library_books_outlined),
       (_NironTab.learningLab, 'Learning Lab', Icons.science_outlined),
+      (_NironTab.vocabularyDrills, 'Adaptive Drills', Icons.quiz_outlined),
       (_NironTab.grammarLab, 'Grammar Lab', Icons.rule_outlined),
       (_NironTab.contextPractice, 'Context Practice', Icons.edit_note_outlined),
       (_NironTab.vocabularyNetwork, 'Word Network', Icons.hub_outlined),
@@ -1750,6 +1758,189 @@ class _NironScreenState extends State<NironScreen> {
       category: q['category'] as String, correct: correct, answer: _grammarAnswer.text.trim());
     if (!mounted) return;
     setState(() => _grammarResult = {'correct': correct, 'rule': q['rule'], 'aiNote': aiNote, 'method': method});
+  }
+
+  Widget _vocabularyDrillsPanel(BuildContext context) {
+    return FutureBuilder<List<Map<String, dynamic>>>(
+      future: _localStore.getItems(),
+      builder: (context, snapshot) {
+        final allItems = snapshot.data ?? [];
+        final meaningItems = allItems.where((item) =>
+          (item['term'] ?? '').toString().trim().isNotEmpty &&
+          (item['meaning'] ?? '').toString().trim().isNotEmpty).toList();
+        List<String> collocations(Map<String, dynamic> item) {
+          final raw = item['collocations'];
+          if (raw is List) return raw.map((value) => value.toString().trim()).where((value) => value.isNotEmpty).toList();
+          if (raw is String) return raw.split(RegExp(r'[,;|\\n]')).map((value) => value.trim()).where((value) => value.isNotEmpty).toList();
+          return [];
+        }
+        final collocationItems = meaningItems.where((item) => collocations(item).isNotEmpty).toList();
+        final useCollocations = _drillMode == 'collocation' ||
+            (_drillMode == 'mixed' && _drillQuestionIndex.isOdd && collocationItems.length >= 4);
+        final pool = useCollocations ? collocationItems : meaningItems;
+        if (snapshot.connectionState == ConnectionState.waiting) {
+          return const Center(child: CircularProgressIndicator());
+        }
+        if (meaningItems.length < 4 || (_drillMode == 'collocation' && collocationItems.length < 4)) {
+          return Card(child: Padding(
+            padding: const EdgeInsets.all(18),
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              const Text('Adaptive Vocabulary Drills', style: TextStyle(fontSize: 19, fontWeight: FontWeight.w800)),
+              const SizedBox(height: 8),
+              Text(_drillMode == 'collocation'
+                  ? 'Save at least four vocabulary items with collocations to unlock collocation drills.'
+                  : 'Save at least four vocabulary items with meanings to unlock adaptive multiple-choice drills.'),
+              const SizedBox(height: 10),
+              OutlinedButton.icon(
+                onPressed: () => setState(() => _tab = _NironTab.vocabulary),
+                icon: const Icon(Icons.menu_book_outlined),
+                label: const Text('Open Vocabulary Hub'),
+              ),
+            ]),
+          ));
+        }
+        if (_drillAnswered >= 8) {
+          return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            Card(child: Padding(
+              padding: const EdgeInsets.all(18),
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                const Text('Drill session complete', style: TextStyle(fontSize: 20, fontWeight: FontWeight.w800)),
+                const SizedBox(height: 10),
+                Text('$_drillCorrect / 8 correct', style: const TextStyle(fontSize: 26, fontWeight: FontWeight.w800)),
+                Text('Accuracy: ${(_drillCorrect * 100 / 8).round()}%'),
+                const SizedBox(height: 8),
+                const Text('The next session will prioritise vocabulary with lower recorded mastery. This is a practice indicator, not a CEFR or IELTS score.'),
+                const SizedBox(height: 12),
+                FilledButton.icon(
+                  onPressed: () => setState(() {
+                    _drillQuestionIndex = 0;
+                    _drillCorrect = 0;
+                    _drillAnswered = 0;
+                    _drillSelectedId = null;
+                    _drillWasCorrect = null;
+                  }),
+                  icon: const Icon(Icons.replay),
+                  label: const Text('Start another 8-question session'),
+                ),
+              ]),
+            )),
+          ]);
+        }
+        final ordered = pool.toList()
+          ..sort((a, b) => NironLearningEngine.vocabularyMastery(a).compareTo(NironLearningEngine.vocabularyMastery(b)));
+        final target = ordered[_drillQuestionIndex % ordered.length];
+        final targetId = target['id'].toString();
+        final distractors = ordered.where((item) => item['id'].toString() != targetId).toList();
+        final start = distractors.isEmpty ? 0 : _drillQuestionIndex % distractors.length;
+        final selectedItems = <Map<String, dynamic>>[target];
+        for (var i = 0; i < distractors.length && selectedItems.length < 4; i++) {
+          selectedItems.add(distractors[(start + i) % distractors.length]);
+        }
+        final choices = selectedItems.map((item) => {
+          'id': item['id'].toString(),
+          'label': useCollocations ? collocations(item).first : item['meaning'].toString(),
+        }).toList();
+        final rotated = choices.length < 2 ? choices : <Map<String, String>>[
+          ...choices.skip(_drillQuestionIndex % choices.length),
+          ...choices.take(_drillQuestionIndex % choices.length),
+        ];
+        final correctLabel = useCollocations ? collocations(target).first : target['meaning'].toString();
+        final selectedLabel = rotated.where((choice) => choice['id'] == _drillSelectedId).map((choice) => choice['label']).firstOrNull;
+        return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          Card(child: Padding(
+            padding: const EdgeInsets.all(16),
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              const Text('Adaptive Vocabulary Drills', style: TextStyle(fontSize: 19, fontWeight: FontWeight.w800)),
+              const SizedBox(height: 6),
+              const Text('Eight questions per session. The weakest saved words are prioritised using your own review and practice evidence.'),
+              const SizedBox(height: 12),
+              SegmentedButton<String>(
+                segments: const [
+                  ButtonSegment(value: 'mixed', label: Text('Mixed')),
+                  ButtonSegment(value: 'meaning', label: Text('Meaning')),
+                  ButtonSegment(value: 'collocation', label: Text('Collocations')),
+                ],
+                selected: {_drillMode},
+                onSelectionChanged: (value) => setState(() {
+                  _drillMode = value.first;
+                  _drillQuestionIndex = 0;
+                  _drillCorrect = 0;
+                  _drillAnswered = 0;
+                  _drillSelectedId = null;
+                  _drillWasCorrect = null;
+                }),
+              ),
+              const SizedBox(height: 12),
+              Row(children: [
+                Expanded(child: Text('Question ${_drillAnswered + 1} of 8')),
+                Text('Score $_drillCorrect'),
+              ]),
+              const SizedBox(height: 6),
+              LinearProgressIndicator(value: _drillAnswered / 8),
+            ]),
+          )),
+          Card(child: Padding(
+            padding: const EdgeInsets.all(16),
+            child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+              Text(useCollocations ? 'Choose the collocation connected to:' : 'Choose the best meaning for:',
+                style: const TextStyle(fontWeight: FontWeight.w700)),
+              const SizedBox(height: 8),
+              Text(target['term'].toString(), style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w800)),
+              if ((target['cefr'] ?? '').toString().isNotEmpty)
+                Align(alignment: AlignmentDirectional.centerStart, child: Chip(label: Text(target['cefr'].toString()))),
+              const SizedBox(height: 8),
+              for (var i = 0; i < rotated.length; i++)
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 8),
+                  child: RadioListTile<String>(
+                    value: rotated[i]['id']!,
+                    groupValue: _drillSelectedId,
+                    onChanged: _drillWasCorrect == null ? (value) => setState(() => _drillSelectedId = value) : null,
+                    title: Text(rotated[i]['label']!),
+                    dense: true,
+                    contentPadding: const EdgeInsets.symmetric(horizontal: 8),
+                  ),
+                ),
+              if (_drillWasCorrect != null) ...[
+                Text(_drillWasCorrect! ? 'Correct.' : 'Not quite. Correct answer: $correctLabel',
+                  style: TextStyle(fontWeight: FontWeight.w800, color: _drillWasCorrect! ? Colors.green : Theme.of(context).colorScheme.error)),
+                const SizedBox(height: 8),
+              ],
+              if (_drillWasCorrect == null)
+                FilledButton(
+                  onPressed: _drillSelectedId == null ? null : () async {
+                    final correct = _drillSelectedId == targetId;
+                    await _localStore.recordPractice(
+                      kind: useCollocations ? 'collocation-drill' : 'meaning-drill',
+                      itemId: targetId,
+                      category: useCollocations ? 'Collocation recall' : 'Meaning recall',
+                      correct: correct,
+                      answer: selectedLabel ?? '',
+                    );
+                    if (!mounted) return;
+                    setState(() {
+                      _drillWasCorrect = correct;
+                      _drillAnswered++;
+                      if (correct) _drillCorrect++;
+                    });
+                  },
+                  child: const Text('Check answer'),
+                )
+              else
+                FilledButton.icon(
+                  onPressed: () => setState(() {
+                    _drillQuestionIndex++;
+                    _drillSelectedId = null;
+                    _drillWasCorrect = null;
+                  }),
+                  icon: const Icon(Icons.arrow_forward),
+                  label: Text(_drillAnswered >= 8 ? 'View session result' : 'Next question'),
+                ),
+            ]),
+          )),
+        ]);
+      },
+    );
   }
 
   Widget _grammarLabPanel(BuildContext context) {
