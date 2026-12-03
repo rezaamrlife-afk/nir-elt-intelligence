@@ -154,6 +154,7 @@ void main() {
     expect((updated['production'] as Map)['attempts'], 1);
     expect((updated['production'] as Map)['correct'], 1);
     expect(updated['stage'], 3);
+    expect(DateTime.parse(updated['dueAt'] as String).isBefore(DateTime.now().add(const Duration(seconds: 1))), isTrue);
     expect(await store.getPracticeLog(), hasLength(3));
   });
 
