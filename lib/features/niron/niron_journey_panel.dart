@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import 'niron_localization.dart';
+
 class NironJourneyPanel extends StatelessWidget {
   const NironJourneyPanel({
     super.key,
@@ -80,27 +82,24 @@ class NironJourneyPanel extends StatelessWidget {
                     Icon(Icons.route_outlined, color: colors.primary, size: 26),
                     const SizedBox(width: 10),
                     Expanded(
-                      child: Text(
-                        'NIRON Journey',
+                      child: NironText('NIRON Journey',
                         style: Theme.of(context).textTheme.titleLarge?.copyWith(
                               fontWeight: FontWeight.w800,
                             ),
                       ),
                     ),
-                    const Chip(label: Text('5 chapters')),
+                    const Chip(label: NironText('5 chapters')),
                   ],
                 ),
                 const SizedBox(height: 10),
-                Text(
-                  'AI does not learn for you. It helps you see what to improve next.',
+                NironText('AI does not learn for you. It helps you see what to improve next.',
                   style: Theme.of(context).textTheme.titleMedium?.copyWith(
                         fontStyle: FontStyle.italic,
                         color: colors.primary,
                       ),
                 ),
                 const SizedBox(height: 8),
-                const Text(
-                  'A short guide to NIRON’s intelligence model, analysis workflow, and learning modules.',
+                const NironText('A short guide to NIRON’s intelligence model, analysis workflow, and learning modules.',
                 ),
               ],
             ),
@@ -113,9 +112,9 @@ class NironJourneyPanel extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text('NIRON Workspace', style: Theme.of(context).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w800)),
+                NironText('NIRON Workspace', style: Theme.of(context).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w800)),
                 const SizedBox(height: 5),
-                const Text('All NIRON learning tools, together inside NIR Intelligence. Choose a module to begin.'),
+                const NironText('All NIRON learning tools, together inside NIR Intelligence. Choose a module to begin.'),
                 const SizedBox(height: 14),
                 Wrap(
                   spacing: 10,
@@ -150,9 +149,9 @@ class NironJourneyPanel extends StatelessWidget {
                               Expanded(child: Column(
                                 crossAxisAlignment: CrossAxisAlignment.start,
                                 children: [
-                                  Text(item.$1, style: const TextStyle(fontWeight: FontWeight.w700)),
+                                  NironText(item.$1, style: const TextStyle(fontWeight: FontWeight.w700)),
                                   const SizedBox(height: 3),
-                                  Text(item.$2, style: Theme.of(context).textTheme.bodySmall),
+                                  NironText(item.$2, style: Theme.of(context).textTheme.bodySmall),
                                 ],
                               )),
                               const Icon(Icons.chevron_right, size: 18),
@@ -197,18 +196,15 @@ class NironJourneyPanel extends StatelessWidget {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Text(
-                          'What is NIRON?',
+                        NironText('What is NIRON?',
                           style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w800),
                         ),
                         const SizedBox(height: 4),
-                        Text(
-                          'Discover the intelligence model, CEFR alignment, and precision-learning approach.',
+                        NironText('Discover the intelligence model, CEFR alignment, and precision-learning approach.',
                           style: Theme.of(context).textTheme.bodySmall?.copyWith(color: colors.onSurfaceVariant),
                         ),
                         const SizedBox(height: 8),
-                        Text(
-                          'Read More About NIRON',
+                        NironText('Read More About NIRON',
                           style: TextStyle(color: colors.primary, fontWeight: FontWeight.w800),
                         ),
                       ],
@@ -224,7 +220,7 @@ class NironJourneyPanel extends StatelessWidget {
         FilledButton.icon(
           onPressed: onOpenCore,
           icon: const Icon(Icons.psychology_outlined),
-          label: const Text('Begin with Core Analysis'),
+          label: const NironText('Begin with Core Analysis'),
         ),
       ],
     );
@@ -259,7 +255,7 @@ class NironAboutPage extends StatelessWidget {
 
     return Scaffold(
       appBar: AppBar(
-        title: const Text('About NIRON'),
+        title: const NironText('About NIRON'),
       ),
       body: Center(
         child: ConstrainedBox(
@@ -281,8 +277,7 @@ class NironAboutPage extends StatelessWidget {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text(
-                        'NIRON · LANGUAGE INTELLIGENCE',
+                      NironText('NIRON · LANGUAGE INTELLIGENCE',
                         style: theme.textTheme.labelLarge?.copyWith(
                           color: colors.primary,
                           fontWeight: FontWeight.w800,
@@ -290,13 +285,11 @@ class NironAboutPage extends StatelessWidget {
                         ),
                       ),
                       const SizedBox(height: 12),
-                      Text(
-                        'Understand your English. Improve with precision.',
+                      NironText('Understand your English. Improve with precision.',
                         style: theme.textTheme.headlineSmall?.copyWith(fontWeight: FontWeight.w800),
                       ),
                       const SizedBox(height: 10),
-                      Text(
-                        'NIRON is a specialized language intelligence system—not a tutor or a course. It helps identify what to improve through CEFR-aligned vocabulary and grammar analysis, IELTS mapping, and focused learning pathways.',
+                      NironText('NIRON is a specialized language intelligence system—not a tutor or a course. It helps identify what to improve through CEFR-aligned vocabulary and grammar analysis, IELTS mapping, and focused learning pathways.',
                         style: theme.textTheme.bodyLarge?.copyWith(height: 1.55),
                       ),
                       const SizedBox(height: 18),
@@ -338,16 +331,16 @@ class NironAboutPage extends StatelessWidget {
                               child: Column(
                                 crossAxisAlignment: CrossAxisAlignment.start,
                                 children: [
-                                  Text('0${i + 1} · NIRON FRAMEWORK', style: theme.textTheme.labelSmall?.copyWith(color: colors.primary, fontWeight: FontWeight.w800, letterSpacing: .8)),
+                                  NironText('0${i + 1} · NIRON FRAMEWORK', style: theme.textTheme.labelSmall?.copyWith(color: colors.primary, fontWeight: FontWeight.w800, letterSpacing: .8)),
                                   const SizedBox(height: 3),
-                                  Text(NironJourneyPanel._chapters[i].title, style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w800)),
+                                  NironText(NironJourneyPanel._chapters[i].title, style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w800)),
                                 ],
                               ),
                             ),
                           ],
                         ),
                         const SizedBox(height: 14),
-                        Text(NironJourneyPanel._chapters[i].text, style: theme.textTheme.bodyMedium?.copyWith(height: 1.55)),
+                        NironText(NironJourneyPanel._chapters[i].text, style: theme.textTheme.bodyMedium?.copyWith(height: 1.55)),
                         const SizedBox(height: 12),
                         if (i == 2)
                           Wrap(
@@ -358,9 +351,9 @@ class NironAboutPage extends StatelessWidget {
                                 Chip(
                                   avatar: CircleAvatar(
                                     backgroundColor: colors.primaryContainer,
-                                    child: Text('${j + 1}', style: TextStyle(color: colors.onPrimaryContainer, fontSize: 12)),
+                                    child: NironText('${j + 1}', style: TextStyle(color: colors.onPrimaryContainer, fontSize: 12)),
                                   ),
-                                  label: Text(NironJourneyPanel._chapters[i].points[j]),
+                                  label: NironText(NironJourneyPanel._chapters[i].points[j]),
                                 ),
                             ],
                           )
@@ -373,7 +366,7 @@ class NironAboutPage extends StatelessWidget {
                                 children: [
                                   Icon(Icons.check_circle_outline, size: 18, color: colors.primary),
                                   const SizedBox(width: 10),
-                                  Expanded(child: Text(point, style: theme.textTheme.bodyMedium?.copyWith(height: 1.4))),
+                                  Expanded(child: NironText(point, style: theme.textTheme.bodyMedium?.copyWith(height: 1.4))),
                                 ],
                               ),
                             ),
@@ -389,7 +382,7 @@ class NironAboutPage extends StatelessWidget {
                                   onOpenVocabulary();
                                 },
                                 icon: const Icon(Icons.menu_book_outlined),
-                                label: const Text('Open Vocabulary Hub'),
+                                label: const NironText('Open Vocabulary Hub'),
                               ),
                               OutlinedButton.icon(
                                 onPressed: () {
@@ -397,7 +390,7 @@ class NironAboutPage extends StatelessWidget {
                                   onOpenGrammar();
                                 },
                                 icon: const Icon(Icons.rule_outlined),
-                                label: const Text('Open Grammar Lab'),
+                                label: const NironText('Open Grammar Lab'),
                               ),
                             ],
                           ),
@@ -413,7 +406,7 @@ class NironAboutPage extends StatelessWidget {
                   onOpenCore();
                 },
                 icon: const Icon(Icons.psychology_outlined),
-                label: const Text('Begin with Core Analysis'),
+                label: const NironText('Begin with Core Analysis'),
               ),
             ],
           ),
