@@ -204,3 +204,53 @@ class NirCloudService {
     );
   }
 }
+
+  /// Sync an isolated module collection through the existing NIR Intelligence
+  /// records table. Uses the active NIR Intelligence account; no schema changes.
+  Future<List<Map<String, dynamic>>> syncModuleRecords({
+    required String collection,
+    required List<Map<String, dynamic>> localRecords,
+  }) async {
+    await initialize();
+    final user = currentUser;
+    if (user == null) return localRecords;
+    final rows = await client.from('nir_intelligence_records')
+        .select('record_key,payload')
+        .eq('user_id', user.id)
+        .eq('collection', collection);
+    final merged = <String, Map<String, dynamic>>{};
+    for (final row in rows) {
+      final key = row['record_key']?.toString() ?? '';
+      final payload = row['payload'];
+      if (key.isNotEmpty && payload is Map) {
+        merged[key] = Map<String, dynamic>.from(payload);
+      }
+    }
+    int stamp(Map<String, dynamic> item) {
+      for (final key in ['updatedAt', 'createdAt', 'lastPracticeAt']) {
+        final value = item[key];
+        if (value is num) return value.toInt();
+        if (value is String) return DateTime.tryParse(value)?.millisecondsSinceEpoch ?? 0;
+      }
+      return 0;
+    }
+    for (final item in localRecords) {
+      final key = (item['id'] ?? '').toString();
+      if (key.isEmpty) continue;
+      final previous = merged[key];
+      if (previous == null || stamp(item) >= stamp(previous)) merged[key] = Map<String, dynamic>.from(item);
+    }
+    final writes = merged.entries.map((entry) => {
+      'user_id': user.id,
+      'collection': collection,
+      'record_key': entry.key,
+      'payload': entry.value,
+      'updated_at': DateTime.now().toUtc().toIso8601String(),
+    }).toList();
+    if (writes.isNotEmpty) {
+      await client.from('nir_intelligence_records').upsert(writes, onConflict: 'user_id,collection,record_key');
+    }
+    return merged.values.toList();
+  }
+
+

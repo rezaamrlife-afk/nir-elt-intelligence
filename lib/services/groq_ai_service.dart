@@ -51,6 +51,11 @@ class GroqAiService implements AiService {
       });
       totalChars += content.length;
     }
+    // Dedicated module requests (e.g. NIRVO assessments) may not carry chat history.
+    if (request.prompt.trim().isNotEmpty &&
+        (recent.isEmpty || recent.last.text.trim() != request.prompt.trim())) {
+      messages.add({'role': 'user', 'content': request.prompt.trim()});
+    }
 
     final uri = Uri.parse('${baseUrl.replaceFirst(RegExp(r'/+$'), '')}/api/chat');
     http.Response response;
@@ -124,6 +129,8 @@ class GroqAiService implements AiService {
       'Response detail: $depth.',
       'Respond in $outputLanguage unless the user explicitly requests another language.',
       'Be accurate, transparent about uncertainty, and never invent sources, scores, or learner data.',
+      if ((request.preferences['customSystemPrompt'] ?? '').isNotEmpty) request.preferences['customSystemPrompt']!,
+      if ((request.preferences['memoryContext'] ?? '').isNotEmpty) 'Relevant learner memory: ' + request.preferences['memoryContext']!,
     ].join('\n');
   }
 }
