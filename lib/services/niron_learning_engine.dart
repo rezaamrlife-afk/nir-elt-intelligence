@@ -36,8 +36,8 @@ class NironLearningEngine {
     for (final row in practiceLog) {
       if (row['kind'] != kind || row['adaptiveLevelAfter'] == null) continue;
       return {
-        'level': ((row['adaptiveLevelAfter'] as num?)?.toInt() ?? 2).clamp(1, 5),
-        'run': ((row['adaptiveRunAfter'] as num?)?.toInt() ?? 0).clamp(0, 1),
+        'level': ((row['adaptiveLevelAfter'] as num?)?.toInt() ?? 2).clamp(1, 5).toInt(),
+        'run': ((row['adaptiveRunAfter'] as num?)?.toInt() ?? 0).clamp(0, 1).toInt(),
       };
     }
     return {'level': 2, 'run': 0};
@@ -55,11 +55,11 @@ class NironLearningEngine {
     if (correct) {
       run++;
       if (run >= 2) {
-        level = math.min(5, level + 1);
+        level = math.min(5, level + 1).toInt();
         run = 0;
       }
     } else {
-      level = math.max(1, level - 1);
+      level = math.max(1, level - 1).toInt();
       run = 0;
     }
     return {'level': level, 'run': run};
