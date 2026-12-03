@@ -39,8 +39,7 @@ void main() {
       locale: const Locale('fa'),
       supportedLocales: supported,
       localizationsDelegates: const [
-        GlobalMaterialLocalizations.delegate,
-        GlobalWidgetsLocalizations.delegate,
+        ...GlobalMaterialLocalizations.delegates,
       ],
       home: const Scaffold(body: NironText('Question 2 of 8')),
     ));
