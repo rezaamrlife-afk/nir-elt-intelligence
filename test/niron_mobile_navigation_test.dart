@@ -81,7 +81,10 @@ void main() {
     expect(find.text('Vocabulary sets'), findsOneWidget);
     expect(find.textContaining('Academic Resource Management'), findsOneWidget);
 
-    await tester.tap(find.textContaining('Academic Resource Management'));
+    final setChip = find.textContaining('Academic Resource Management');
+    await tester.ensureVisible(setChip);
+    await tester.pumpAndSettle();
+    await tester.tap(setChip);
     await tester.pumpAndSettle();
     expect(find.textContaining('Same set: Academic Resource Management'), findsOneWidget);
   });
