@@ -6,6 +6,289 @@ import 'dart:math' as math;
 class NironLearningEngine {
   NironLearningEngine._();
 
+
+  static const List<String> _adaptivePrepositions = [
+    'in', 'on', 'at', 'for', 'to', 'of', 'with', 'by',
+    'from', 'about', 'into', 'over',
+  ];
+
+  static List<String> _adaptiveCollocations(Map<String, dynamic> item) {
+    final raw = item['collocations'];
+    if (raw is List) {
+      return raw.map((value) => value.toString().trim())
+          .where((value) => value.isNotEmpty).toList();
+    }
+    if (raw is String) {
+      return raw.split(RegExp(r'[,;|\n]'))
+          .map((value) => value.trim())
+          .where((value) => value.isNotEmpty).toList();
+    }
+    return [];
+  }
+
+  /// Reads the last persisted difficulty state for one drill type.
+  /// The state lives in the existing practice log, so no parallel store or
+  /// migration is required and existing records remain untouched.
+  static Map<String, int> adaptiveState(
+    List<Map<String, dynamic>> practiceLog,
+    String kind,
+  ) {
+    for (final row in practiceLog) {
+      if (row['kind'] != kind || row['adaptiveLevelAfter'] == null) continue;
+      return {
+        'level': ((row['adaptiveLevelAfter'] as num?)?.toInt() ?? 2).clamp(1, 5),
+        'run': ((row['adaptiveRunAfter'] as num?)?.toInt() ?? 0).clamp(0, 1),
+      };
+    }
+    return {'level': 2, 'run': 0};
+  }
+
+  /// Applies NIRON's two-correct-to-raise / one-miss-to-lower rule.
+  static Map<String, int> nextAdaptiveState({
+    required List<Map<String, dynamic>> practiceLog,
+    required String kind,
+    required bool correct,
+  }) {
+    final current = adaptiveState(practiceLog, kind);
+    var level = current['level'] ?? 2;
+    var run = current['run'] ?? 0;
+    if (correct) {
+      run++;
+      if (run >= 2) {
+        level = math.min(5, level + 1);
+        run = 0;
+      }
+    } else {
+      level = math.max(1, level - 1);
+      run = 0;
+    }
+    return {'level': level, 'run': run};
+  }
+
+  /// Builds an original-style adaptive meaning or collocation question.
+  /// The returned question is pure data; callers decide when to persist an
+  /// answer. Random can be seeded in tests and to keep a rendered question
+  /// stable while a learner selects an option.
+  static Map<String, dynamic>? nextAdaptiveQuestion({
+    required List<Map<String, dynamic>> vocabulary,
+    required List<Map<String, dynamic>> practiceLog,
+    String mode = 'mixed',
+    Set<String> recentItemIds = const {},
+    math.Random? random,
+    DateTime? at,
+  }) {
+    final rng = random ?? math.Random();
+    final now = at ?? DateTime.now();
+    final words = vocabulary.where((item) =>
+      (item['id'] ?? '').toString().isNotEmpty &&
+      (item['term'] ?? '').toString().trim().isNotEmpty &&
+      (item['meaning'] ?? '').toString().trim().isNotEmpty).toList();
+    if (words.length < 4) return null;
+
+    final recent = practiceLog.take(30).toList();
+    final meaningHistory = recent.where((row) => row['kind'] == 'meaning-drill').toList();
+    final collocationHistory = recent.where((row) => row['kind'] == 'collocation-drill').toList();
+    final accuracy = (List<Map<String, dynamic>> rows) => rows.isEmpty
+        ? 0.0
+        : rows.where((row) => row['correct'] == true).length / rows.length;
+
+    var kind = mode == 'collocation' ? 'collocation-drill' : 'meaning-drill';
+    if (mode == 'mixed') {
+      final collocationsAreWeaker = meaningHistory.length >= 4 &&
+          collocationHistory.length >= 4 &&
+          accuracy(collocationHistory) < accuracy(meaningHistory);
+      final collocationProbability = collocationsAreWeaker ? 0.6 : 0.35;
+      if (rng.nextDouble() < collocationProbability &&
+          words.any((item) => _adaptiveCollocations(item).isNotEmpty)) {
+        kind = 'collocation-drill';
+      }
+    }
+
+    List<Map<String, dynamic>> pool = kind == 'collocation-drill'
+        ? words.where((item) => _adaptiveCollocations(item).isNotEmpty).toList()
+        : words;
+    if (pool.isEmpty && kind == 'collocation-drill') {
+      kind = 'meaning-drill';
+      pool = words;
+    }
+    if (pool.isEmpty) return null;
+
+    final eligible = pool.where((item) => !recentItemIds.contains(item['id'].toString())).toList();
+    if (eligible.isNotEmpty) pool = eligible;
+
+    final state = adaptiveState(practiceLog, kind);
+    final level = state['level'] ?? 2;
+    final optionCount = const [2, 3, 3, 4, 4][level - 1];
+
+    int evidenceCount(Map<String, dynamic> item) {
+      final id = item['id'].toString();
+      final itemRows = practiceLog.where((row) => row['itemId']?.toString() == id).toList();
+      final srs = item['srs'] is Map
+          ? Map<String, dynamic>.from(item['srs'] as Map)
+          : <String, dynamic>{};
+      final context = item['context'] is Map
+          ? Map<String, dynamic>.from(item['context'] as Map)
+          : <String, dynamic>{};
+      final production = item['production'] is Map
+          ? Map<String, dynamic>.from(item['production'] as Map)
+          : <String, dynamic>{};
+      final repetitions = (srs['repetitions'] as num?)?.toInt() ?? 0;
+      final lapses = (srs['lapses'] as num?)?.toInt() ?? 0;
+      final contextCorrect = (context['correct'] as num?)?.toInt() ?? 0;
+      final productionCorrect = (production['correct'] as num?)?.toInt() ?? 0;
+      final meaningCorrect = itemRows.where((row) =>
+        row['kind'] == 'meaning-drill' && row['correct'] == true).length;
+      return (repetitions >= 3 && lapses <= repetitions ~/ 3 ? 1 : 0) +
+          (contextCorrect >= 2 ? 1 : 0) +
+          (meaningCorrect >= 2 ? 1 : 0) +
+          (productionCorrect >= 1 ? 1 : 0);
+    }
+
+    final weighted = pool.map((item) {
+      final retention = retentionEstimate(item, at: now);
+      final weight = 0.2 + (retention == null ? 0.5 : 1 - retention) +
+          (1 - evidenceCount(item) / 4) * 0.5;
+      return {'item': item, 'weight': weight};
+    }).toList();
+    final totalWeight = weighted.fold<double>(
+      0, (sum, row) => sum + (row['weight'] as double));
+    var pick = rng.nextDouble() * totalWeight;
+    Map<String, dynamic> target = weighted.last['item'] as Map<String, dynamic>;
+    for (final row in weighted) {
+      pick -= row['weight'] as double;
+      if (pick <= 0) {
+        target = row['item'] as Map<String, dynamic>;
+        break;
+      }
+    }
+    final targetId = target['id'].toString();
+    final options = <Map<String, dynamic>>[];
+    String prompt;
+    String hint = '';
+    String correctLabel;
+    String? full;
+
+    if (kind == 'collocation-drill') {
+      final collocations = _adaptiveCollocations(target)
+          .where((phrase) => phrase.trim().split(RegExp(r'\s+')).length >= 2)
+          .toList();
+      if (collocations.isEmpty) {
+        kind = 'meaning-drill';
+      } else {
+        final phrase = collocations[rng.nextInt(collocations.length)];
+        final parts = phrase.trim().split(RegExp(r'\s+'));
+        var blankIndex = -1;
+        for (var index = 0; index < parts.length; index++) {
+          if (_adaptivePrepositions.contains(parts[index]
+              .replaceAll(RegExp(r'[.,;]'), '').toLowerCase())) {
+            blankIndex = index;
+            break;
+          }
+        }
+        final isPreposition = blankIndex >= 0;
+        if (!isPreposition) blankIndex = parts.length - 1;
+        final answer = parts[blankIndex]
+            .replaceAll(RegExp(r'[.,;]'), '').toLowerCase();
+        final distractors = <Map<String, dynamic>>[];
+        if (isPreposition) {
+          for (final value in _adaptivePrepositions) {
+            if (value == answer) continue;
+            distractors.add({'id': 'option:$value', 'label': value});
+          }
+        } else {
+          final seen = <String>{};
+          for (final item in words) {
+            if (item['id'].toString() == targetId) continue;
+            for (final otherPhrase in _adaptiveCollocations(item)) {
+              final tokens = otherPhrase.trim().split(RegExp(r'\s+'));
+              if (tokens.length < 2) continue;
+              final value = tokens.last.replaceAll(RegExp(r'[.,;]'), '').toLowerCase();
+              if (value.isEmpty || value == answer || !seen.add(value)) continue;
+              distractors.add({'id': item['id'].toString(), 'label': value});
+            }
+          }
+        }
+        if (distractors.isNotEmpty) {
+          final shown = parts.asMap().entries.map((entry) =>
+            entry.key == blankIndex ? '_____' : entry.value).join(' ');
+          final selectedDistractors = distractors.toList()..shuffle(rng);
+          options.add({'id': targetId, 'label': answer});
+          options.addAll(selectedDistractors.take(optionCount - 1));
+          options.shuffle(rng);
+          prompt = 'Complete the collocation: $shown';
+          hint = level <= 2 ? (target['meaning'] ?? '').toString() : '';
+          correctLabel = phrase;
+          full = phrase;
+          return {
+            'kind': 'collocation-drill',
+            'level': level,
+            'target': target,
+            'targetId': targetId,
+            'correctId': targetId,
+            'correctLabel': correctLabel,
+            'prompt': prompt,
+            'hint': hint,
+            'full': full,
+            'options': options,
+          };
+        }
+        kind = 'meaning-drill';
+      }
+    }
+
+    final targetMeaning = (target['meaning'] ?? '').toString().trim();
+    final targetPos = (target['pos'] ?? '').toString().toLowerCase().split(RegExp(r'\W+')).first;
+    final targetCefr = (target['cefr'] ?? '').toString();
+    final others = words.where((item) {
+      final meaning = (item['meaning'] ?? '').toString().trim();
+      return item['id'].toString() != targetId && meaning.isNotEmpty &&
+          meaning.toLowerCase() != targetMeaning.toLowerCase();
+    }).toList();
+    bool samePos(Map<String, dynamic> item) {
+      final pos = (item['pos'] ?? '').toString().toLowerCase().split(RegExp(r'\W+')).first;
+      return targetPos.isNotEmpty && pos.isNotEmpty && targetPos == pos;
+    }
+    final preferred = others.where((item) {
+      final sameLevel = (item['cefr'] ?? '').toString() == targetCefr &&
+          targetCefr.isNotEmpty;
+      if (level >= 4) return samePos(item) && sameLevel;
+      if (level == 3) return samePos(item);
+      return !samePos(item);
+    }).toList()..shuffle(rng);
+    final fallback = others.where((item) => !preferred.contains(item)).toList()
+      ..shuffle(rng);
+    final distractors = [...preferred, ...fallback].take(optionCount - 1);
+    if (distractors.isEmpty) return null;
+    options
+      ..add({'id': targetId, 'label': targetMeaning})
+      ..addAll(distractors.map((item) => {
+        'id': item['id'].toString(),
+        'label': (item['meaning'] ?? '').toString().trim().length > 150
+            ? (item['meaning'] as String).trim().substring(0, 149) + '…'
+            : (item['meaning'] ?? '').toString().trim(),
+      }))
+      ..shuffle(rng);
+    final clippedMeaning = targetMeaning.length > 150
+        ? targetMeaning.substring(0, 149) + '…'
+        : targetMeaning;
+    prompt = 'What does ' + (target['term'] ?? '').toString() + ' mean?';
+    hint = level <= 2 ? (target['example'] ?? '').toString() : '';
+    correctLabel = clippedMeaning;
+    return {
+      'kind': 'meaning-drill',
+      'level': level,
+      'target': target,
+      'targetId': targetId,
+      'correctId': targetId,
+      'correctLabel': correctLabel,
+      'prompt': prompt,
+      'hint': hint,
+      'full': null,
+      'options': options,
+    };
+  }
+
+
   /// Mirrors NIRON Learning Lab's evidence-based mastery calculation.
   /// This is a local learning indicator, not an official CEFR or IELTS score.
   static int vocabularyMastery(Map<String, dynamic> item) {
