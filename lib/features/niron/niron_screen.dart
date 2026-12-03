@@ -374,6 +374,52 @@ class _NironScreenState extends State<NironScreen> {
       (_NironTab.dashboard, 'Progress', Icons.insights_outlined),
       (_NironTab.backup, 'Backup', Icons.backup_outlined),
     ];
+    void selectTab(_NironTab? value) {
+      if (value == null) return;
+      setState(() {
+        _tab = value;
+        _error = null;
+        _successMessage = null;
+      });
+    }
+
+    // On phones, expose every module in a single full-width selector instead
+    // of requiring users to discover and horizontally swipe a long chip row.
+    if (MediaQuery.sizeOf(context).width < 600) {
+      final selected = tabs.firstWhere((item) => item.$1 == _tab);
+      return DropdownButtonFormField<_NironTab>(
+        value: _tab,
+        isExpanded: true,
+        decoration: const InputDecoration(
+          labelText: 'NIRON module',
+          prefixIcon: Icon(Icons.grid_view_rounded),
+          border: OutlineInputBorder(),
+        ),
+        selectedItemBuilder: (context) => [
+          for (final item in tabs)
+            Align(
+              alignment: AlignmentDirectional.centerStart,
+              child: Text(item.$2, maxLines: 1, overflow: TextOverflow.ellipsis),
+            ),
+        ],
+        items: [
+          for (final item in tabs)
+            DropdownMenuItem<_NironTab>(
+              value: item.$1,
+              child: Row(
+                children: [
+                  Icon(item.$3, size: 18),
+                  const SizedBox(width: 10),
+                  Expanded(child: Text(item.$2, maxLines: 1, overflow: TextOverflow.ellipsis)),
+                  if (item.$1 == _tab) const Icon(Icons.check_rounded, size: 18),
+                ],
+              ),
+            ),
+        ],
+        onChanged: _busy ? null : selectTab,
+      );
+    }
+
     return SingleChildScrollView(
       scrollDirection: Axis.horizontal,
       physics: const BouncingScrollPhysics(),
@@ -387,11 +433,7 @@ class _NironScreenState extends State<NironScreen> {
                 selected: _tab == item.$1,
                 avatar: Icon(item.$3, size: 17),
                 label: Text(item.$2),
-                onSelected: (_) => setState(() {
-                  _tab = item.$1;
-                  _error = null;
-                  _successMessage = null;
-                }),
+                onSelected: (_) => selectTab(item.$1),
               ),
             ),
         ],
