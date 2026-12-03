@@ -1918,7 +1918,7 @@ class _NironScreenState extends State<NironScreen> {
                       itemId: targetId,
                       category: useCollocations ? 'Collocation recall' : 'Meaning recall',
                       correct: correct,
-                      answer: selectedLabel ?? '',
+                      answer: selectedLabel,
                     );
                     if (!mounted) return;
                     setState(() {
