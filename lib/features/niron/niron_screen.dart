@@ -74,6 +74,7 @@ class _NironScreenState extends State<NironScreen> {
     {'id':'c1','category':'Conditionals','level':'B1','source':'Hurry up or you will miss the train.','a':'If you','b':'up, you will miss the train.','answers':["don't hurry",'do not hurry'],'rule':'First conditional: if + present simple, will + infinitive.','hint':'The condition means “if you do NOT …”.'},
     {'id':'c2','category':'Conditionals','level':'B2','source':"I didn't study, so I failed the exam.",'a':'If I','b':", I wouldn't have failed the exam.",'answers':['had studied'],'rule':'Third conditional: if + past perfect, would have + past participle.','hint':'This is an unreal past condition; use the past perfect.'},
     {'id':'r1','category':'Reported speech','level':'B1','source':'“I am tired,” she said.','a':'She said that she','b':'tired.','answers':['was'],'rule':'Backshift: after a past reporting verb, present forms usually move one step back.','hint':'Move “am” one step back in reported speech.'},
+    {'id':'r2','category':'Reported speech','level':'B2','source':'“Don\'t touch the wires,” the electrician told us.','a':'The electrician told us','b':'the wires.','answers':['not to touch','to not touch'],'rule':'Reported commands: tell + object + (not) to-infinitive.','hint':'Use a negative to-infinitive after “told us”.'},
     {'id':'rc1','category':'Relative clauses','level':'B1','source':'The man is my uncle. He lives next door.','a':'The man','b':'next door is my uncle.','answers':['who lives','that lives'],'rule':'Use who/that + verb for a defining relative clause about a person.','hint':'Replace “He” with a relative pronoun for a person.'},
     {'id':'c3','category':'Conditionals','level':'C1','source':'If I had known about the delay, I would have left earlier.','a':'Had I','b':'about the delay, I would have left earlier.','answers':['known'],'rule':'Formal third conditional inversion: remove if and place had before the subject.','hint':'“Had I” is already supplied; add the past participle of know.'},
     {'id':'rc2','category':'Relative clauses','level':'B2','source':'The book was a bestseller. I borrowed it from you.','a':'The book','b':'from you was a bestseller.','answers':['i borrowed','that i borrowed','which i borrowed'],'rule':'In an object relative clause the relative pronoun may be omitted, but the object pronoun it must not be repeated.','hint':'Use “I borrowed” or “that I borrowed”; do not add “it”.'},
@@ -1142,6 +1143,7 @@ class _NironScreenState extends State<NironScreen> {
         _localStore.getSavedOutputs(),
         _localStore.getDictionaryEntries(),
         _localStore.getPracticeLog(),
+        _localStore.getItems(),
       ]),
       builder: (context, snapshot) {
         if (!snapshot.hasData) return const Center(child: CircularProgressIndicator());
@@ -1151,6 +1153,7 @@ class _NironScreenState extends State<NironScreen> {
         final saved = snapshot.data![3] as List;
         final dictionary = snapshot.data![4] as List;
         final practice = (snapshot.data![5] as List).whereType<Map<String, dynamic>>().toList();
+        final vocabularyItems = (snapshot.data![6] as List).whereType<Map<String, dynamic>>().toList();
         final correct = practice.where((entry) => entry['correct'] == true).length;
         final accuracy = practice.isEmpty ? null : (correct * 100 / practice.length).round();
         final now = DateTime.now();
@@ -1200,6 +1203,94 @@ class _NironScreenState extends State<NironScreen> {
           metric('Dictionary+ entries', dictionary.length.toString(), Icons.library_books_outlined),
           metric('Saved outputs', saved.length.toString(), Icons.bookmarks_outlined),
           metric('History records', history.length.toString(), Icons.history),
+          const SizedBox(height: 12),
+          const Text('Mastery pathway', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800)),
+          const SizedBox(height: 6),
+          Builder(builder: (context) {
+            const stages = ['Recognition', 'Controlled', 'Semi-controlled', 'Free production', 'Consolidated'];
+            final counts = List<int>.filled(5, 0);
+            for (final item in vocabularyItems) {
+              final stage = NironLearningEngine.vocabularyStage(item).clamp(0, 4);
+              counts[stage]++;
+            }
+            return Card(child: Padding(
+              padding: const EdgeInsets.all(14),
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                for (var i = 0; i < stages.length; i++) ...[
+                  Row(children: [
+                    Expanded(child: Text(stages[i])),
+                    Text('${counts[i]}'),
+                  ]),
+                  const SizedBox(height: 4),
+                  LinearProgressIndicator(
+                    value: vocabularyItems.isEmpty ? 0 : counts[i] / vocabularyItems.length,
+                  ),
+                  const SizedBox(height: 9),
+                ],
+              ]),
+            ));
+          }),
+          const SizedBox(height: 8),
+          const Text('CEFR vocabulary progress', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800)),
+          const SizedBox(height: 6),
+          Card(child: Padding(
+            padding: const EdgeInsets.all(14),
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              for (final level in ['A1', 'A2', 'B1', 'B2', 'C1', 'C2']) ...[
+                Builder(builder: (context) {
+                  final levelItems = vocabularyItems.where((item) => (item['cefr'] ?? '').toString().toUpperCase() == level).toList();
+                  final mastery = levelItems.isEmpty ? 0 : (levelItems.map(NironLearningEngine.vocabularyMastery).reduce((a, b) => a + b) / levelItems.length).round();
+                  return Row(children: [
+                    SizedBox(width: 34, child: Text(level, style: const TextStyle(fontWeight: FontWeight.w800))),
+                    Expanded(child: LinearProgressIndicator(value: mastery / 100)),
+                    const SizedBox(width: 10),
+                    SizedBox(width: 52, child: Text(levelItems.isEmpty ? '—' : '$mastery%', textAlign: TextAlign.end)),
+                  ]);
+                }),
+                const SizedBox(height: 10),
+              ],
+              const Text('These are saved-word mastery indicators based on recall, context and production records. They are not an official CEFR placement result.', style: TextStyle(fontSize: 12)),
+            ]),
+          )),
+          const SizedBox(height: 8),
+          const Text('Activity · last 14 days', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800)),
+          const SizedBox(height: 6),
+          Builder(builder: (context) {
+            final today = DateTime(now.year, now.month, now.day);
+            final counts = List<int>.generate(14, (index) {
+              final date = today.subtract(Duration(days: 13 - index));
+              return practice.where((entry) {
+                final created = DateTime.tryParse((entry['createdAt'] ?? '').toString());
+                return created != null && created.year == date.year && created.month == date.month && created.day == date.day;
+              }).length;
+            });
+            final maxCount = counts.fold<int>(1, (a, b) => a > b ? a : b);
+            return Card(child: Padding(
+              padding: const EdgeInsets.all(14),
+              child: SizedBox(
+                height: 104,
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.end,
+                  children: [
+                    for (final count in counts)
+                      Expanded(child: Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 2),
+                        child: Tooltip(
+                          message: '$count practice records',
+                          child: Container(
+                            height: 12 + 76 * count / maxCount,
+                            decoration: BoxDecoration(
+                              color: Theme.of(context).colorScheme.primary.withOpacity(count == 0 ? 0.18 : 0.8),
+                              borderRadius: BorderRadius.circular(4),
+                            ),
+                          ),
+                        ),
+                      )),
+                  ],
+                ),
+              ),
+            ));
+          }),
           const SizedBox(height: 12),
           const Text('Evidence-based learning diagnosis', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800)),
           const SizedBox(height: 6),
