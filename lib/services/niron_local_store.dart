@@ -44,6 +44,7 @@ class NironLocalStore {
       return;
     }
     final now = DateTime.now();
+    final setName = (word['set'] ?? word['setName'] ?? word['sourceSet'] ?? '').toString().trim();
     items.insert(0, {
       'id': now.microsecondsSinceEpoch.toString(),
       'term': term,
@@ -52,6 +53,7 @@ class NironLocalStore {
       'pos': word['pos']?.toString() ?? '',
       'cefr': word['cefr']?.toString() ?? cefr,
       'collocations': word['collocations'] ?? '',
+      if (setName.isNotEmpty) 'set': setName,
       'stage': 0,
       'reviews': 0,
       'srs': {'ease': 2.5, 'intervalDays': 0, 'repetitions': 0, 'lapses': 0},
