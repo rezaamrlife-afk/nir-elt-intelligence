@@ -4,6 +4,7 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 import 'package:flutter_tts/flutter_tts.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 import 'niron_journey_panel.dart';
 
@@ -130,6 +131,16 @@ class _NironScreenState extends State<NironScreen> {
     _dictionaryPlusSearch.dispose();
     _backupImport.dispose();
     super.dispose();
+  }
+
+  Future<void> _openFullNiron() async {
+    final uri = Uri.parse('https://nir-elt-intelligence.vercel.app/niron/');
+    final opened = await launchUrl(uri, mode: LaunchMode.platformDefault);
+    if (!opened && mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Unable to open the full NIRON workspace.')),
+      );
+    }
   }
 
   Future<void> _stopTts() async {
@@ -259,7 +270,16 @@ class _NironScreenState extends State<NironScreen> {
             padding: EdgeInsets.all(MediaQuery.sizeOf(context).width < 600 ? 12 : 20),
             children: [
               _header(context),
-              const SizedBox(height: 18),
+              const SizedBox(height: 10),
+              Align(
+                alignment: AlignmentDirectional.centerEnd,
+                child: OutlinedButton.icon(
+                  onPressed: _openFullNiron,
+                  icon: const Icon(Icons.open_in_new),
+                  label: const Text('Open full NIRON workspace'),
+                ),
+              ),
+              const SizedBox(height: 12),
               _tabs(context),
               const SizedBox(height: 18),
               if (_error != null) _errorCard(context),
