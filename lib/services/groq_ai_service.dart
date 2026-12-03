@@ -124,6 +124,8 @@ class GroqAiService implements AiService {
       'Response detail: $depth.',
       'Respond in $outputLanguage unless the user explicitly requests another language.',
       'Be accurate, transparent about uncertainty, and never invent sources, scores, or learner data.',
+      if ((request.preferences['customSystemPrompt'] ?? '').isNotEmpty) request.preferences['customSystemPrompt']!,
+      if ((request.preferences['memoryContext'] ?? '').isNotEmpty) 'Relevant learner memory: ' + request.preferences['memoryContext']!,
     ].join('\n');
   }
 }
