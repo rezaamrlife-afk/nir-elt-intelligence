@@ -1,0 +1,24 @@
+{
+  "name": "NIRON — Dil Zekâsı",
+  "short_name": "NIRON",
+  "description": "İngilizce öğrenimi için Uyarlanabilir Dil Zekâsı Sistemi — yapay zekâ destekli CEFR tanısı, kelime, dilbilgisi ve IELTS hazırlığı.",
+  "start_url": "/niron/?source=pwa",
+  "scope": "/niron/",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#0A0E1A",
+  "theme_color": "#0A0E1A",
+  "lang": "tr",
+  "categories": [
+    "education",
+    "productivity"
+  ],
+  "icons": [
+    {
+      "src": "/niron/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}

@@ -131,7 +131,7 @@ class NironLocalStore {
       ..['lastReviewedAt'] = reviewedAt.toIso8601String();
     item['srs'] = srs;
     item['reviews'] = ((item['reviews'] as num?)?.toInt() ?? 0) + 1;
-    item['stage'] = nextRepetitions.clamp(0, 4);
+    item['stage'] = _learningStage(item);
     item['dueAt'] = dueAt.toIso8601String();
     item['lastReviewedAt'] = reviewedAt.toIso8601String();
     await _save(items);
@@ -299,6 +299,27 @@ class NironLocalStore {
 
   static const String _practiceLogKey = 'nir_intelligence_niron_practice_log_v1';
 
+  int _learningStage(Map<String, dynamic> item) {
+    final srs = item['srs'] is Map
+        ? Map<String, dynamic>.from(item['srs'] as Map)
+        : <String, dynamic>{};
+    final context = item['context'] is Map
+        ? Map<String, dynamic>.from(item['context'] as Map)
+        : <String, dynamic>{};
+    final production = item['production'] is Map
+        ? Map<String, dynamic>.from(item['production'] as Map)
+        : <String, dynamic>{};
+    final interval = (srs['intervalDays'] as num?)?.toDouble() ?? 0;
+    final repetitions = (srs['repetitions'] as num?)?.toInt() ?? 0;
+    final contextCorrect = (context['correct'] as num?)?.toInt() ?? 0;
+    final productionCorrect = (production['correct'] as num?)?.toInt() ?? 0;
+    if (productionCorrect > 0 && interval >= 21) return 4;
+    if (productionCorrect > 0) return 3;
+    if (repetitions >= 3 && contextCorrect >= 1) return 2;
+    if (repetitions >= 1 || contextCorrect >= 1) return 1;
+    return 0;
+  }
+
   Future<void> recordPractice({
     required String kind,
     required String itemId,
@@ -306,17 +327,53 @@ class NironLocalStore {
     required bool correct,
     String answer = '',
   }) async {
-    final logs = await _readList(_practiceLogKey);
-    logs.insert(0, {
-      'id': DateTime.now().microsecondsSinceEpoch.toString(),
-      'kind': kind,
-      'itemId': itemId,
-      'category': category,
-      'correct': correct,
-      'answer': answer,
-      'createdAt': DateTime.now().toIso8601String(),
-    });
-    await _writeList(_practiceLogKey, logs.take(1000).toList());
+    final previousSuppression = _suppressChangeNotifications;
+    _suppressChangeNotifications = true;
+    try {
+      if (kind == 'cloze' || kind == 'production') {
+        final items = await getItems();
+        final index = items.indexWhere((item) => item['id']?.toString() == itemId);
+        if (index >= 0) {
+          final item = items[index];
+          if (kind == 'cloze') {
+            final context = item['context'] is Map
+                ? Map<String, dynamic>.from(item['context'] as Map)
+                : <String, dynamic>{'correct': 0, 'incorrect': 0};
+            final key = correct ? 'correct' : 'incorrect';
+            context[key] = ((context[key] as num?)?.toInt() ?? 0) + 1;
+            item['context'] = context;
+            // A missed word returns to the due queue without destroying its SRS history.
+            if (!correct) item['dueAt'] = DateTime.now().toIso8601String();
+          } else {
+            final production = item['production'] is Map
+                ? Map<String, dynamic>.from(item['production'] as Map)
+                : <String, dynamic>{'attempts': 0, 'correct': 0};
+            production['attempts'] = ((production['attempts'] as num?)?.toInt() ?? 0) + 1;
+            if (correct) {
+              production['correct'] = ((production['correct'] as num?)?.toInt() ?? 0) + 1;
+            }
+            item['production'] = production;
+          }
+          item['stage'] = _learningStage(item);
+          await _save(items);
+        }
+      }
+
+      final logs = await _readList(_practiceLogKey);
+      logs.insert(0, {
+        'id': DateTime.now().microsecondsSinceEpoch.toString(),
+        'kind': kind,
+        'itemId': itemId,
+        'category': category,
+        'correct': correct,
+        'answer': answer,
+        'createdAt': DateTime.now().toIso8601String(),
+      });
+      await _writeList(_practiceLogKey, logs.take(1000).toList());
+    } finally {
+      _suppressChangeNotifications = previousSuppression;
+    }
+    _notifyChanged();
   }
 
   Future<List<Map<String, dynamic>>> getPracticeLog({String? kind}) async {

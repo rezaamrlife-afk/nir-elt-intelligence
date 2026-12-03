@@ -1,8 +1,54 @@
+import 'dart:math' as math;
+
 /// Local learning intelligence adapted from the original NIRON Learning Lab
 /// and Adaptive Coach. It uses only NIR Intelligence-owned learning records;
 /// it does not call a provider API or modify the standalone NIRON app.
 class NironLearningEngine {
   NironLearningEngine._();
+
+  /// Mirrors NIRON Learning Lab's evidence-based mastery calculation.
+  /// This is a local learning indicator, not an official CEFR or IELTS score.
+  static int vocabularyMastery(Map<String, dynamic> item) {
+    final srs = item['srs'] is Map
+        ? Map<String, dynamic>.from(item['srs'] as Map)
+        : <String, dynamic>{};
+    final context = item['context'] is Map
+        ? Map<String, dynamic>.from(item['context'] as Map)
+        : <String, dynamic>{};
+    final production = item['production'] is Map
+        ? Map<String, dynamic>.from(item['production'] as Map)
+        : <String, dynamic>{};
+    final interval = (srs['intervalDays'] as num?)?.toDouble() ?? 0;
+    final contextCorrect = (context['correct'] as num?)?.toInt() ?? 0;
+    final contextIncorrect = (context['incorrect'] as num?)?.toInt() ?? 0;
+    final productionCorrect = (production['correct'] as num?)?.toInt() ?? 0;
+    final recall = math.min(1.0, math.log(1 + interval) / math.log(31)) * 60;
+    final contextual = math.max(0, math.min(20, contextCorrect * 10 - contextIncorrect * 3));
+    final productive = math.min(20, productionCorrect * 10);
+    return (recall + contextual + productive).round();
+  }
+
+  /// NIRON's five-stage pathway: recognition through consolidated use.
+  static int vocabularyStage(Map<String, dynamic> item) {
+    final srs = item['srs'] is Map
+        ? Map<String, dynamic>.from(item['srs'] as Map)
+        : <String, dynamic>{};
+    final context = item['context'] is Map
+        ? Map<String, dynamic>.from(item['context'] as Map)
+        : <String, dynamic>{};
+    final production = item['production'] is Map
+        ? Map<String, dynamic>.from(item['production'] as Map)
+        : <String, dynamic>{};
+    final interval = (srs['intervalDays'] as num?)?.toDouble() ?? 0;
+    final repetitions = (srs['repetitions'] as num?)?.toInt() ?? 0;
+    final contextCorrect = (context['correct'] as num?)?.toInt() ?? 0;
+    final productionCorrect = (production['correct'] as num?)?.toInt() ?? 0;
+    if (productionCorrect > 0 && interval >= 21) return 4;
+    if (productionCorrect > 0) return 3;
+    if (repetitions >= 3 && contextCorrect >= 1) return 2;
+    if (repetitions >= 1 || contextCorrect >= 1) return 1;
+    return 0;
+  }
 
   static String contextFeedback({
     required String sentence,

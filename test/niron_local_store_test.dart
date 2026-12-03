@@ -117,6 +117,47 @@ void main() {
     expect((await store.getPracticeLog(kind: 'cloze')).single['correct'], isFalse);
   });
 
+  test('cloze and production practice update per-word mastery evidence', () async {
+    final store = NironLocalStore();
+    await store.addVocabulary({
+      'word': 'sustainable',
+      'example': 'A sustainable approach protects resources.',
+    });
+    final item = (await store.getItems()).single;
+    final id = item['id'].toString();
+
+    await store.recordPractice(
+      kind: 'cloze',
+      itemId: id,
+      category: 'B2',
+      correct: true,
+      answer: 'sustainable',
+    );
+    await store.recordPractice(
+      kind: 'cloze',
+      itemId: id,
+      category: 'B2',
+      correct: false,
+      answer: 'sustainability',
+    );
+    await store.recordPractice(
+      kind: 'production',
+      itemId: id,
+      category: 'Sentence production',
+      correct: true,
+      answer: 'A sustainable approach is essential.',
+    );
+
+    final updated = (await store.getItems()).single;
+    expect((updated['context'] as Map)['correct'], 1);
+    expect((updated['context'] as Map)['incorrect'], 1);
+    expect((updated['production'] as Map)['attempts'], 1);
+    expect((updated['production'] as Map)['correct'], 1);
+    expect(updated['stage'], 3);
+    expect(DateTime.parse(updated['dueAt'] as String).isBefore(DateTime.now().add(const Duration(seconds: 1))), isTrue);
+    expect(await store.getPracticeLog(), hasLength(3));
+  });
+
   test('removes only the selected local learning item', () async {
     final store = NironLocalStore();
     await store.addVocabulary({'word': 'adapt'});
