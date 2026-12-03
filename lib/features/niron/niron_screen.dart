@@ -428,8 +428,8 @@ class _NironScreenState extends State<NironScreen> {
       return DropdownButtonFormField<_NironTab>(
         value: _tab,
         isExpanded: true,
-        decoration: const InputDecoration(
-          labelText: 'NIRON module',
+        decoration: InputDecoration(
+          labelText: NironL10n.translate(context, 'NIRON module'),
           prefixIcon: Icon(Icons.grid_view_rounded),
           border: OutlineInputBorder(),
         ),
@@ -496,7 +496,7 @@ class _NironScreenState extends State<NironScreen> {
                   width: 150,
                   child: DropdownButtonFormField<String>(
                     value: _cefr,
-                    decoration: const InputDecoration(labelText: 'CEFR level'),
+                    decoration: InputDecoration(labelText: NironL10n.translate(context, 'CEFR level')),
                     items: _levels.map((v) => DropdownMenuItem(value: v, child: Text(v))).toList(),
                     onChanged: _busy ? null : (v) => setState(() => _cefr = v ?? _cefr),
                   ),
@@ -505,7 +505,7 @@ class _NironScreenState extends State<NironScreen> {
                   width: 150,
                   child: DropdownButtonFormField<String>(
                     value: _ielts,
-                    decoration: const InputDecoration(labelText: 'IELTS target'),
+                    decoration: InputDecoration(labelText: NironL10n.translate(context, 'IELTS target')),
                     items: _bands.map((v) => DropdownMenuItem(value: v, child: Text(v))).toList(),
                     onChanged: _busy ? null : (v) => setState(() => _ielts = v ?? _ielts),
                   ),
@@ -547,9 +547,9 @@ class _NironScreenState extends State<NironScreen> {
                   controller: _topic,
                   minLines: 1,
                   maxLines: 3,
-                  decoration: const InputDecoration(
-                    labelText: 'Word, phrase, or grammar structure',
-                    hintText: 'e.g. present perfect / sustainable development',
+                  decoration: InputDecoration(
+                    labelText: NironL10n.translate(context, 'Word, phrase, or grammar structure'),
+                    hintText: NironL10n.translate(context, 'e.g. present perfect / sustainable development'),
                     border: OutlineInputBorder(),
                   ),
                   textInputAction: TextInputAction.done,
@@ -669,9 +669,9 @@ class _NironScreenState extends State<NironScreen> {
                 const SizedBox(height: 12),
                 TextField(
                   controller: _vocabValue,
-                  decoration: const InputDecoration(
-                    labelText: 'Input',
-                    hintText: 'e.g. research / climate change',
+                  decoration: InputDecoration(
+                    labelText: NironL10n.translate(context, 'Input'),
+                    hintText: NironL10n.translate(context, 'e.g. research / climate change'),
                     border: OutlineInputBorder(),
                   ),
                   onSubmitted: (_) => _generateVocabulary(),
@@ -838,9 +838,9 @@ class _NironScreenState extends State<NironScreen> {
                 const SizedBox(height: 12),
                 TextField(
                   controller: _dictionaryWord,
-                  decoration: const InputDecoration(
-                    labelText: 'English word or phrase',
-                    hintText: 'e.g. sustainable',
+                  decoration: InputDecoration(
+                    labelText: NironL10n.translate(context, 'English word or phrase'),
+                    hintText: NironL10n.translate(context, 'e.g. sustainable'),
                     border: OutlineInputBorder(),
                   ),
                   onSubmitted: (_) => _lookupDictionary(),
@@ -979,7 +979,7 @@ class _NironScreenState extends State<NironScreen> {
                           children: [
                             Expanded(child: Text(item['term']?.toString() ?? '', style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800))),
                             IconButton(
-                              tooltip: 'Pronounce word',
+                              tooltip: NironL10n.translate(context, 'Pronounce word'),
                               onPressed: () => _speakWord(item['term']?.toString() ?? ''),
                               icon: const Icon(Icons.volume_up_outlined),
                             ),
@@ -1034,7 +1034,7 @@ class _NironScreenState extends State<NironScreen> {
                         Align(
                           alignment: AlignmentDirectional.centerEnd,
                           child: IconButton(
-                            tooltip: 'Remove from this Learning Lab',
+                            tooltip: NironL10n.translate(context, 'Remove from this Learning Lab'),
                             onPressed: () async {
                               await _localStore.remove(item['id'].toString());
                               if (mounted) setState(() => _revealedReviewIds.remove(item['id'].toString()));
@@ -1080,7 +1080,7 @@ class _NironScreenState extends State<NironScreen> {
                               label: const NironText('Create AI practice'),
                             ),
                             IconButton(
-                              tooltip: 'Remove',
+                              tooltip: NironL10n.translate(context, 'Remove'),
                               icon: const Icon(Icons.delete_outline),
                               onPressed: () async {
                                 await _localStore.remove(item['id'].toString());
@@ -1123,7 +1123,7 @@ class _NironScreenState extends State<NironScreen> {
           )),
           TextField(
             controller: _dictionaryPlusSearch,
-            decoration: const InputDecoration(prefixIcon: Icon(Icons.search), labelText: 'Search saved words', border: OutlineInputBorder()),
+            decoration: InputDecoration(prefixIcon: Icon(Icons.search), labelText: NironL10n.translate(context, 'Search saved words'), border: OutlineInputBorder()),
             onChanged: (_) => setState(() {}),
           ),
           const SizedBox(height: 10),
@@ -1159,7 +1159,7 @@ class _NironScreenState extends State<NironScreen> {
                       initialValue: item['note']?.toString() ?? '',
                       minLines: 1,
                       maxLines: 4,
-                      decoration: const InputDecoration(labelText: 'My learner note', border: OutlineInputBorder()),
+                      decoration: InputDecoration(labelText: NironL10n.translate(context, 'My learner note'), border: OutlineInputBorder()),
                       onChanged: (note) async {
                         await _localStore.saveDictionaryEntry(
                           Map<String, dynamic>.from(item['entry'] as Map),
@@ -1168,7 +1168,7 @@ class _NironScreenState extends State<NironScreen> {
                       },
                     ),
                     Align(alignment: AlignmentDirectional.centerEnd, child: IconButton(
-                      tooltip: 'Remove from Dictionary+',
+                      tooltip: NironL10n.translate(context, 'Remove from Dictionary+'),
                       onPressed: () async {
                         await _localStore.removeDictionaryEntry(item['id'].toString());
                         if (mounted) setState(() {});
@@ -1271,7 +1271,7 @@ class _NironScreenState extends State<NironScreen> {
                 if (item['data'] is Map)
                   Padding(padding: const EdgeInsets.all(12), child: _renderMap(context, Map<String, dynamic>.from(item['data'] as Map), title: 'Saved output')),
                 Align(alignment: AlignmentDirectional.centerEnd, child: IconButton(
-                  tooltip: 'Remove saved output',
+                  tooltip: NironL10n.translate(context, 'Remove saved output'),
                   onPressed: () async {
                     await _localStore.removeSavedOutput(item['id'].toString());
                     if (mounted) setState(() {});
@@ -1517,8 +1517,8 @@ class _NironScreenState extends State<NironScreen> {
         controller: _backupImport,
         minLines: 4,
         maxLines: 8,
-        decoration: const InputDecoration(
-          labelText: 'Paste a NIR Intelligence backup JSON',
+        decoration: InputDecoration(
+          labelText: NironL10n.translate(context, 'Paste a NIR Intelligence backup JSON'),
           border: OutlineInputBorder(),
         ),
       ),
@@ -2147,8 +2147,8 @@ class _NironScreenState extends State<NironScreen> {
               const SizedBox(height: 12),
               Text((q['a'] as String) + ' … ' + (q['b'] as String), style: const TextStyle(fontSize: 16)),
               if (_grammarResult == null) ...[
-                TextField(controller: _grammarAnswer, decoration: const InputDecoration(
-                  labelText: 'Complete the missing words', border: OutlineInputBorder()),
+                TextField(controller: _grammarAnswer, decoration: InputDecoration(
+                  labelText: NironL10n.translate(context, 'Complete the missing words'), border: OutlineInputBorder()),
                   onSubmitted: (_) => _checkGrammar()),
                 const SizedBox(height: 10),
                 Wrap(spacing: 8, children: [
@@ -2198,7 +2198,7 @@ class _NironScreenState extends State<NironScreen> {
                   Align(
                     alignment: AlignmentDirectional.centerEnd,
                     child: IconButton(
-                      tooltip: 'Remove saved grammar note',
+                      tooltip: NironL10n.translate(context, 'Remove saved grammar note'),
                       onPressed: () async {
                         await _localStore.removeGrammarNote(note['id'].toString());
                         if (mounted) setState(() {});
@@ -2249,7 +2249,7 @@ class _NironScreenState extends State<NironScreen> {
               crossAxisAlignment: CrossAxisAlignment.stretch, children: [
                 DropdownButtonFormField<String>(
                   value: chosenItem['id'].toString(),
-                  decoration: const InputDecoration(labelText: 'Vocabulary item'),
+                  decoration: InputDecoration(labelText: NironL10n.translate(context, 'Vocabulary item')),
                   items: usable.map((item) => DropdownMenuItem(value: item['id'].toString(), child: Text(item['term'].toString()))).toList(),
                   onChanged: (id) => setState(() { _clozeItemId = id; _clozeAnswer.clear(); _clozeCorrect = null; _clozeGiven = null; }),
                 ),
@@ -2269,7 +2269,7 @@ class _NironScreenState extends State<NironScreen> {
                     child: Text(option),
                   )).toList())
                 else if (_clozeCorrect == null)
-                  TextField(controller: _clozeAnswer, decoration: const InputDecoration(labelText: 'Missing word or form', border: OutlineInputBorder()))
+                  TextField(controller: _clozeAnswer, decoration: InputDecoration(labelText: NironL10n.translate(context, 'Missing word or form'), border: OutlineInputBorder()))
                 else ...[
                   Text(_clozeCorrect! ? 'Correct.' : 'Not quite. Correct form: ' + surface,
                     style: TextStyle(fontWeight: FontWeight.w800, color: _clozeCorrect! ? Colors.green : Theme.of(context).colorScheme.error)),
@@ -2300,7 +2300,7 @@ class _NironScreenState extends State<NironScreen> {
           Card(child: Padding(padding: const EdgeInsets.all(16), child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch, children: [
               TextField(controller: _practiceSentence, minLines: 3, maxLines: 7,
-                decoration: const InputDecoration(labelText: 'Write a sentence or short paragraph', border: OutlineInputBorder()),
+                decoration: InputDecoration(labelText: NironL10n.translate(context, 'Write a sentence or short paragraph'), border: OutlineInputBorder()),
                 onChanged: (_) => setState(() { _practiceFeedback = null; _contextAiFeedback = null; _productionSelfRating = null; })),
               const SizedBox(height: 10),
               FilledButton.icon(
@@ -2526,7 +2526,7 @@ class _NironScreenState extends State<NironScreen> {
                     Expanded(child: Text(selectedItem['term']?.toString() ?? '', style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800))),
                     Text(selectedItem['cefr']?.toString() ?? ''),
                     IconButton(
-                      tooltip: 'Close selection',
+                      tooltip: NironL10n.translate(context, 'Close selection'),
                       onPressed: () => setState(() => _networkSelectedId = null),
                       icon: const Icon(Icons.close),
                     ),
@@ -2552,7 +2552,7 @@ class _NironScreenState extends State<NironScreen> {
             const SizedBox(height: 6),
             TextField(
               controller: _networkSearch,
-              decoration: const InputDecoration(prefixIcon: Icon(Icons.search), labelText: 'Filter vocabulary nodes', border: OutlineInputBorder()),
+              decoration: InputDecoration(prefixIcon: Icon(Icons.search), labelText: NironL10n.translate(context, 'Filter vocabulary nodes'), border: OutlineInputBorder()),
               onChanged: (_) => setState(() {}),
             ),
             const SizedBox(height: 8),
