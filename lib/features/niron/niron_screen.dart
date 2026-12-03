@@ -135,7 +135,21 @@ class _NironScreenState extends State<NironScreen> {
 
   Future<void> _openFullNiron() async {
     final uri = Uri.parse('https://nir-elt-intelligence.vercel.app/niron/');
-    final opened = await launchUrl(uri, mode: LaunchMode.platformDefault);
+    var opened = false;
+    // Keep the complete original NIRON workspace accessible from the app
+    // while Native parity is being completed. Prefer an in-app browser surface.
+    try {
+      opened = await launchUrl(uri, mode: LaunchMode.inAppBrowserView);
+    } catch (_) {
+      // Some platforms do not provide an in-app browser implementation.
+    }
+    if (!opened) {
+      try {
+        opened = await launchUrl(uri, mode: LaunchMode.platformDefault);
+      } catch (_) {
+        // Report through the existing fallback below.
+      }
+    }
     if (!opened && mounted) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text('Unable to open the full NIRON workspace.')),
