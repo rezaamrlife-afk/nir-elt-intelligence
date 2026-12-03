@@ -3,6 +3,30 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:nir_academy_ai/services/niron_learning_engine.dart';
 
 void main() {
+  group('NironLearningEngine vocabulary mastery', () {
+    test('combines spaced recall, context accuracy and productive use', () {
+      final item = {
+        'srs': {'intervalDays': 21, 'repetitions': 3},
+        'context': {'correct': 2, 'incorrect': 1},
+        'production': {'attempts': 1, 'correct': 1},
+      };
+
+      expect(NironLearningEngine.vocabularyMastery(item), 77);
+      expect(NironLearningEngine.vocabularyStage(item), 4);
+    });
+
+    test('does not mark a word mastered from recognition alone', () {
+      final item = {
+        'srs': {'intervalDays': 5, 'repetitions': 2},
+        'context': {'correct': 0, 'incorrect': 0},
+        'production': {'attempts': 0, 'correct': 0},
+      };
+
+      expect(NironLearningEngine.vocabularyStage(item), 1);
+      expect(NironLearningEngine.vocabularyMastery(item), lessThan(60));
+    });
+  });
+
   group('NironLearningEngine context feedback', () {
     test('detects known learner patterns and saved vocabulary use', () {
       final feedback = NironLearningEngine.contextFeedback(
