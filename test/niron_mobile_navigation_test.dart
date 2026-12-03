@@ -61,6 +61,31 @@ void main() {
     expect(find.text('Adaptive Coach'), findsWidgets);
   });
 
+  testWidgets('Vocabulary Network exposes same-set relationships on mobile', (tester) async {
+    SharedPreferences.setMockInitialValues({
+      'nir_intelligence_niron_learning_v1': '''
+        [
+          {"id":"set-word-1","term":"allocate","meaning":"to distribute resources","cefr":"B2","collocations":[],"set":"Academic Resource Management"},
+          {"id":"set-word-2","term":"abundant","meaning":"existing in large quantities","cefr":"B2","collocations":[],"set":"Academic Resource Management"}
+        ]
+      ''',
+    });
+    await pumpNiron(tester, const Size(390, 844));
+
+    final selector = find.byWidgetPredicate((widget) => widget is DropdownButtonFormField);
+    await tester.tap(selector);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Word Network').last);
+    await tester.pumpAndSettle();
+
+    expect(find.text('Vocabulary sets'), findsOneWidget);
+    expect(find.textContaining('Academic Resource Management'), findsOneWidget);
+
+    await tester.tap(find.textContaining('Academic Resource Management'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('Same set: Academic Resource Management'), findsOneWidget);
+  });
+
   testWidgets('Focus Mode keeps the selected module usable and can be exited', (tester) async {
     await pumpNiron(tester, const Size(390, 844));
 
