@@ -66,6 +66,7 @@ class _NironScreenState extends State<NironScreen> {
   String _vocabMode = 'passive';
   int _count = 5;
   bool _busy = false;
+  bool _focusMode = false;
   String? _error;
   String? _successMessage;
   List<Map<String, dynamic>> _learningLabHistory = [];
@@ -269,19 +270,40 @@ class _NironScreenState extends State<NironScreen> {
           child: ListView(
             padding: EdgeInsets.all(MediaQuery.sizeOf(context).width < 600 ? 12 : 20),
             children: [
-              _header(context),
-              const SizedBox(height: 10),
-              Align(
-                alignment: AlignmentDirectional.centerEnd,
-                child: OutlinedButton.icon(
-                  onPressed: _openFullNiron,
-                  icon: const Icon(Icons.open_in_new),
-                  label: const Text('Open full NIRON workspace'),
+              if (_focusMode) ...[
+                Align(
+                  alignment: AlignmentDirectional.centerEnd,
+                  child: OutlinedButton.icon(
+                    onPressed: () => setState(() => _focusMode = false),
+                    icon: const Icon(Icons.close_fullscreen),
+                    label: Text('Exit Focus Mode · ${_tab.name}'),
+                  ),
                 ),
-              ),
-              const SizedBox(height: 12),
-              _tabs(context),
-              const SizedBox(height: 18),
+                const SizedBox(height: 12),
+              ] else ...[
+                _header(context),
+                const SizedBox(height: 10),
+                Wrap(
+                  alignment: AlignmentDirectional.centerEnd,
+                  spacing: 8,
+                  runSpacing: 8,
+                  children: [
+                    OutlinedButton.icon(
+                      onPressed: _openFullNiron,
+                      icon: const Icon(Icons.open_in_new),
+                      label: const Text('Open full NIRON workspace'),
+                    ),
+                    OutlinedButton.icon(
+                      onPressed: () => setState(() => _focusMode = true),
+                      icon: const Icon(Icons.center_focus_strong),
+                      label: const Text('Focus Mode'),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 12),
+                _tabs(context),
+                const SizedBox(height: 18),
+              ],
               if (_error != null) _errorCard(context),
               if (_successMessage != null) _successCard(context),
               if (_busy) const LinearProgressIndicator(),
