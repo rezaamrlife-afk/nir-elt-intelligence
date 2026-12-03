@@ -113,7 +113,7 @@ class _NironScreenState extends State<NironScreen> {
   @override
   void dispose() {
     _api.dispose();
-    unawaited(_tts.stop());
+    unawaited(_stopTts());
     _topic.dispose();
     _vocabValue.dispose();
     _dictionaryWord.dispose();
@@ -124,6 +124,12 @@ class _NironScreenState extends State<NironScreen> {
     _dictionaryPlusSearch.dispose();
     _backupImport.dispose();
     super.dispose();
+  }
+
+  Future<void> _stopTts() async {
+    try {
+      await _tts.stop();
+    } catch (_) {}
   }
 
   Future<void> _speakWord(String word) async {
