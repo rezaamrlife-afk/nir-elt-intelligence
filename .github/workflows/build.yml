@@ -32,6 +32,8 @@ jobs:
         run: bash scripts/verify-nirve-original-parity.sh
       - name: Run NIRON original-source parity checks
         run: bash scripts/verify-niron-original-parity.sh
+      - name: Run NIRVO workspace integration checks
+        run: bash scripts/verify-nirvo-integration.sh
 
   android:
     runs-on: ubuntu-latest
