@@ -1,5 +1,8 @@
 
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
+import 'package:flutter_tts/flutter_tts.dart';
 
 import 'niron_journey_panel.dart';
 
@@ -20,6 +23,7 @@ class NironScreen extends StatefulWidget {
 
 class _NironScreenState extends State<NironScreen> {
   final _api = NironApiService();
+  final FlutterTts _tts = FlutterTts();
   final _localStore = NironLocalStore();
   final _topic = TextEditingController();
   final _vocabValue = TextEditingController();
@@ -108,6 +112,7 @@ class _NironScreenState extends State<NironScreen> {
   @override
   void dispose() {
     _api.dispose();
+    _tts.stop();
     _topic.dispose();
     _vocabValue.dispose();
     _dictionaryWord.dispose();
@@ -118,6 +123,23 @@ class _NironScreenState extends State<NironScreen> {
     _dictionaryPlusSearch.dispose();
     _backupImport.dispose();
     super.dispose();
+  }
+
+  Future<void> _speakWord(String word) async {
+    final value = word.trim();
+    if (value.isEmpty) return;
+    try {
+      await _tts.stop();
+      await _tts.setLanguage('en-US');
+      await _tts.setSpeechRate(0.45);
+      await _tts.speak(value);
+    } catch (_) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Speech is not available on this device.')),
+        );
+      }
+    }
   }
 
   Future<void> _run(Future<void> Function() action) async {
@@ -739,6 +761,14 @@ class _NironScreenState extends State<NironScreen> {
         ],
         if (_dictionaryEntry != null) ...[
           const SizedBox(height: 12),
+          Align(
+            alignment: AlignmentDirectional.centerEnd,
+            child: OutlinedButton.icon(
+              onPressed: () => _speakWord(_dictionaryEntry!['headword']?.toString() ?? _dictionaryWord.text),
+              icon: const Icon(Icons.volume_up_outlined),
+              label: const Text('Pronounce word'),
+            ),
+          ),
           _renderMap(context, _dictionaryEntry!, title: _dictionaryEntry!['headword']?.toString() ?? 'Dictionary entry'),
         ],
       ],
@@ -832,6 +862,11 @@ class _NironScreenState extends State<NironScreen> {
                         Row(
                           children: [
                             Expanded(child: Text(item['term']?.toString() ?? '', style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800))),
+                            IconButton(
+                              tooltip: 'Pronounce word',
+                              onPressed: () => _speakWord(item['term']?.toString() ?? ''),
+                              icon: const Icon(Icons.volume_up_outlined),
+                            ),
                             Text(item['cefr']?.toString() ?? 'B1'),
                           ],
                         ),
@@ -1998,6 +2033,16 @@ class _NironScreenState extends State<NironScreen> {
         final activeHubs = sharedTerms.entries.where((entry) => entry.value.length >= 2).toList()
           ..sort((a, b) => b.value.length.compareTo(a.value.length));
         final activeFamilies = familyGroups.entries.where((entry) => entry.value.length >= 2).toList();
+        final graphItems = items.take(36).toList();
+        final graphIds = graphItems.map((item) => item['id'].toString()).toSet();
+        final graphEdges = <(String, String)>[];
+        for (final group in [...activeHubs, ...activeFamilies]) {
+          final ids = group.value.where(graphIds.contains).toList();
+          if (ids.length < 2) continue;
+          for (var i = 1; i < ids.length; i++) {
+            graphEdges.add((ids.first, ids[i]));
+          }
+        }
         Map<String, dynamic>? selectedItem;
         for (final item in items) {
           if (item['id'].toString() == _networkSelectedId) selectedItem = item;
@@ -2042,6 +2087,19 @@ class _NironScreenState extends State<NironScreen> {
                 Chip(label: Text('${activeFamilies.length} word-family links')),
               ]),
             )),
+            Card(
+              clipBehavior: Clip.antiAlias,
+              child: Padding(
+                padding: const EdgeInsets.all(10),
+                child: _NironVocabularyGraph(
+                  items: graphItems,
+                  edges: graphEdges,
+                  selectedId: _networkSelectedId,
+                  onSelect: (id) => setState(() => _networkSelectedId = id),
+                  colors: Theme.of(context).colorScheme,
+                ),
+              ),
+            ),
             if (activeHubs.isNotEmpty)
               Card(child: Padding(
                 padding: const EdgeInsets.all(14),
@@ -2304,4 +2362,145 @@ class _NironScreenState extends State<NironScreen> {
       .split(' ')
       .map((word) => word.isEmpty ? word : '${word[0].toUpperCase()}${word.substring(1)}')
       .join(' ');
+
+class _NironVocabularyGraph extends StatelessWidget {
+  const _NironVocabularyGraph({
+    required this.items,
+    required this.edges,
+    required this.selectedId,
+    required this.onSelect,
+    required this.colors,
+  });
+
+  final List<Map<String, dynamic>> items;
+  final List<(String, String)> edges;
+  final String? selectedId;
+  final ValueChanged<String> onSelect;
+  final ColorScheme colors;
+
+  Offset _position(int index, int count, Size size) {
+    if (count <= 1) return Offset(size.width / 2, size.height / 2);
+    final angle = -math.pi / 2 + (2 * math.pi * index / count);
+    final radius = math.min(size.width * 0.39, size.height * 0.36);
+    return Offset(size.width / 2 + math.cos(angle) * radius,
+        size.height / 2 + math.sin(angle) * radius);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (items.isEmpty) return const SizedBox.shrink();
+    return LayoutBuilder(builder: (context, constraints) {
+      final size = Size(constraints.maxWidth, 270);
+      return GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTapDown: (details) {
+          var nearest = -1;
+          var distance = double.infinity;
+          for (var i = 0; i < items.length; i++) {
+            final d = (_position(i, items.length, size) - details.localPosition).distance;
+            if (d < distance) {
+              distance = d;
+              nearest = i;
+            }
+          }
+          if (nearest >= 0 && distance <= 34) {
+            onSelect(items[nearest]['id'].toString());
+          }
+        },
+        child: CustomPaint(
+          size: size,
+          painter: _NironVocabularyGraphPainter(
+            items: items,
+            edges: edges,
+            selectedId: selectedId,
+            colors: colors,
+            positionFor: _position,
+          ),
+        ),
+      );
+    });
+  }
+}
+
+class _NironVocabularyGraphPainter extends CustomPainter {
+  const _NironVocabularyGraphPainter({
+    required this.items,
+    required this.edges,
+    required this.selectedId,
+    required this.colors,
+    required this.positionFor,
+  });
+
+  final List<Map<String, dynamic>> items;
+  final List<(String, String)> edges;
+  final String? selectedId;
+  final ColorScheme colors;
+  final Offset Function(int, int, Size) positionFor;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final positions = <String, Offset>{
+      for (var i = 0; i < items.length; i++)
+        items[i]['id'].toString(): positionFor(i, items.length, size),
+    };
+    final linePaint = Paint()
+      ..color = colors.outline.withOpacity(0.55)
+      ..strokeWidth = 1.4
+      ..style = PaintingStyle.stroke;
+    for (final edge in edges) {
+      final from = positions[edge.$1];
+      final to = positions[edge.$2];
+      if (from != null && to != null) canvas.drawLine(from, to, linePaint);
+    }
+
+    for (final item in items) {
+      final id = item['id'].toString();
+      final center = positions[id]!;
+      final selected = id == selectedId;
+      final nodePaint = Paint()
+        ..color = selected ? colors.primary : colors.primaryContainer
+        ..style = PaintingStyle.fill;
+      canvas.drawCircle(center, selected ? 23 : 19, nodePaint);
+      canvas.drawCircle(
+        center,
+        selected ? 23 : 19,
+        Paint()
+          ..color = selected ? colors.primary : colors.outline
+          ..strokeWidth = selected ? 2.5 : 1
+          ..style = PaintingStyle.stroke,
+      );
+      final label = (item['term'] ?? '').toString();
+      final shortLabel = label.length > 10 ? '${label.substring(0, 9)}…' : label;
+      final text = TextPainter(
+        text: TextSpan(
+          text: shortLabel,
+          style: TextStyle(
+            color: selected ? colors.onPrimary : colors.onPrimaryContainer,
+            fontSize: 9.5,
+            fontWeight: FontWeight.w700,
+          ),
+        ),
+        textDirection: TextDirection.ltr,
+        maxLines: 1,
+      )..layout(maxWidth: 62);
+      text.paint(canvas, Offset(center.dx - text.width / 2, center.dy + 26));
+    }
+    final note = TextPainter(
+      text: TextSpan(
+        text: 'Tap a word node to inspect its connections',
+        style: TextStyle(color: colors.onSurfaceVariant, fontSize: 10),
+      ),
+      textDirection: TextDirection.ltr,
+    )..layout(maxWidth: size.width - 16);
+    note.paint(canvas, Offset((size.width - note.width) / 2, size.height - 14));
+  }
+
+  @override
+  bool shouldRepaint(covariant _NironVocabularyGraphPainter oldDelegate) =>
+      oldDelegate.items.length != items.length ||
+      oldDelegate.edges.length != edges.length ||
+      oldDelegate.selectedId != selectedId ||
+      oldDelegate.colors != colors;
+}
+
 }
