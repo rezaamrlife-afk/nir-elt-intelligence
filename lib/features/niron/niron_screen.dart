@@ -1210,7 +1210,7 @@ class _NironScreenState extends State<NironScreen> {
             const stages = ['Recognition', 'Controlled', 'Semi-controlled', 'Free production', 'Consolidated'];
             final counts = List<int>.filled(5, 0);
             for (final item in vocabularyItems) {
-              final stage = NironLearningEngine.vocabularyStage(item).clamp(0, 4);
+              final stage = NironLearningEngine.vocabularyStage(item).clamp(0, 4).toInt();
               counts[stage]++;
             }
             return Card(child: Padding(
