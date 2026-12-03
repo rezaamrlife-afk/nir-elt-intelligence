@@ -1845,7 +1845,10 @@ class _NironScreenState extends State<NironScreen> {
           ...choices.take(_drillQuestionIndex % choices.length),
         ];
         final correctLabel = useCollocations ? collocations(target).first : target['meaning'].toString();
-        final selectedLabel = rotated.where((choice) => choice['id'] == _drillSelectedId).map((choice) => choice['label']).firstOrNull;
+        final selectedLabel = rotated.firstWhere(
+          (choice) => choice['id'] == _drillSelectedId,
+          orElse: () => {'id': '', 'label': ''},
+        )['label'] ?? '';
         return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
           Card(child: Padding(
             padding: const EdgeInsets.all(16),
