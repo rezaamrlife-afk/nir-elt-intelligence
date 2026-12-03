@@ -259,8 +259,11 @@ class NironLearningEngine {
       ..shuffle(rng);
     final distractors = [...preferred, ...fallback].take(optionCount - 1);
     if (distractors.isEmpty) return null;
+    final clippedMeaning = targetMeaning.length > 150
+        ? targetMeaning.substring(0, 149) + '…'
+        : targetMeaning;
     options
-      ..add({'id': targetId, 'label': targetMeaning})
+      ..add({'id': targetId, 'label': clippedMeaning})
       ..addAll(distractors.map((item) => {
         'id': item['id'].toString(),
         'label': (item['meaning'] ?? '').toString().trim().length > 150
@@ -268,9 +271,6 @@ class NironLearningEngine {
             : (item['meaning'] ?? '').toString().trim(),
       }))
       ..shuffle(rng);
-    final clippedMeaning = targetMeaning.length > 150
-        ? targetMeaning.substring(0, 149) + '…'
-        : targetMeaning;
     prompt = 'What does ' + (target['term'] ?? '').toString() + ' mean?';
     hint = level <= 2 ? (target['example'] ?? '').toString() : '';
     correctLabel = clippedMeaning;
