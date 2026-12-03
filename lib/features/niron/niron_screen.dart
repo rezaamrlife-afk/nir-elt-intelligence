@@ -386,7 +386,6 @@ class _NironScreenState extends State<NironScreen> {
     // On phones, expose every module in a single full-width selector instead
     // of requiring users to discover and horizontally swipe a long chip row.
     if (MediaQuery.sizeOf(context).width < 600) {
-      final selected = tabs.firstWhere((item) => item.$1 == _tab);
       return DropdownButtonFormField<_NironTab>(
         value: _tab,
         isExpanded: true,
