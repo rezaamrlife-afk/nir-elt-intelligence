@@ -1308,10 +1308,15 @@ class _NironScreenState extends State<NironScreen> {
         final correct = practice.where((entry) => entry['correct'] == true).length;
         final accuracy = practice.isEmpty ? null : (correct * 100 / practice.length).round();
         final now = DateTime.now();
-        final lastSevenDays = practice.where((entry) {
+        final lastSevenEntries = practice.where((entry) {
           final date = DateTime.tryParse((entry['createdAt'] ?? '').toString());
           return date != null && !date.isBefore(now.subtract(const Duration(days: 7)));
-        }).length;
+        }).toList();
+        final lastSevenDays = lastSevenEntries.length;
+        final lastSevenCorrect = lastSevenEntries.where((entry) => entry['correct'] == true).length;
+        final lastSevenAccuracy = lastSevenEntries.isEmpty
+            ? null
+            : (lastSevenCorrect * 100 / lastSevenEntries.length).round();
         final activeDays = practice.map((entry) {
           final date = DateTime.tryParse((entry['createdAt'] ?? '').toString());
           return date == null ? null : DateTime(date.year, date.month, date.day);
@@ -1336,7 +1341,7 @@ class _NironScreenState extends State<NironScreen> {
         Widget metric(String label, String value, IconData icon) => Card(
           child: Padding(padding: const EdgeInsets.all(14), child: Row(children: [
             Icon(icon), const SizedBox(width: 12),
-            Expanded(child: Text(label)),
+            Expanded(child: NironText(label)),
             Text(value, style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w800)),
           ])),
         );
@@ -1349,6 +1354,7 @@ class _NironScreenState extends State<NironScreen> {
           metric('Practice attempts', practice.length.toString(), Icons.fact_check_outlined),
           metric('Practice accuracy', accuracy == null ? 'Not enough data' : '$accuracy%', Icons.track_changes_outlined),
           metric('Practice sessions · last 7 days', lastSevenDays.toString(), Icons.calendar_today_outlined),
+          metric('7-day accuracy', lastSevenAccuracy == null ? 'Not enough data' : '$lastSevenAccuracy%', Icons.insights_outlined),
           metric('Current activity streak', '$streak days', Icons.local_fire_department_outlined),
           metric('Grammar notes', grammar.length.toString(), Icons.rule_outlined),
           metric('Dictionary+ entries', dictionary.length.toString(), Icons.library_books_outlined),
@@ -1461,7 +1467,7 @@ class _NironScreenState extends State<NironScreen> {
                 for (final entry in byCategory.entries) ...[
                   Row(children: [
                     Expanded(child: Text(entry.key)),
-                    NironText('${entry.value.where((item) => item['correct'] == true).length}/${entry.value.length}'),
+                    NironText('${(entry.value.where((item) => item['correct'] == true).length * 100 / entry.value.length).round()}% · ${entry.value.where((item) => item['correct'] == true).length}/${entry.value.length}'),
                   ]),
                   const SizedBox(height: 4),
                   LinearProgressIndicator(
