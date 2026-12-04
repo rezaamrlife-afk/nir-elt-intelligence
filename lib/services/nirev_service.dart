@@ -124,11 +124,10 @@ class NirevService {
 
   Future<void> updatePassword(String password) async {
     await initialize();
-    final result = await client.auth.updateUser(
+    await client.auth.updateUser(
       UserAttributes(password: password),
     );
-    final refreshToken = result.session?.refreshToken ??
-        client.auth.currentSession?.refreshToken;
+    final refreshToken = client.auth.currentSession?.refreshToken;
     if (refreshToken != null && refreshToken.isNotEmpty) {
       await (await SharedPreferences.getInstance())
           .setString(tokenKey, refreshToken);
