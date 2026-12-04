@@ -1,40 +1,617 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
-import 'package:url_launcher/url_launcher.dart';
 
+import '../../services/nir_cloud_service.dart';
+import '../../services/nirvo_service.dart';
+import '../../services/nirvo_store.dart';
+import '../../services/nirvo_voice_service.dart';
 import '../shell/shell_scaffold.dart';
-import 'nirvo_embed_stub.dart'
-    if (dart.library.html) 'nirvo_embed_web.dart';
 
-class NirvoScreen extends StatelessWidget {
+enum _NirvoTab { chat, practice, ielts, learning, progress, account }
+
+class NirvoScreen extends StatefulWidget {
   const NirvoScreen({super.key});
+  @override
+  State<NirvoScreen> createState() => _NirvoScreenState();
+}
 
-  static final Uri _workspaceUri =
-      Uri.parse('https://nirvo-nir-academy-ai.vercel.app/');
+class _NirvoScreenState extends State<NirvoScreen> {
+  final _api = NirvoService();
+  final _store = NirvoStore();
+  final _voice = NirvoVoiceService();
+  final _message = TextEditingController();
+  final _practice = TextEditingController();
+  final _ielts = TextEditingController();
+  final _topic = TextEditingController(text: 'Daily Life');
+  final _email = TextEditingController();
+  final _password = TextEditingController();
+  final _displayName = TextEditingController();
+  final List<Map<String, String>> _chat = [];
 
-  Future<void> _openOriginal(BuildContext context) async {
-    final opened = await launchUrl(
-      _workspaceUri,
-      mode: LaunchMode.externalApplication,
-    );
-    if (!opened && context.mounted) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Could not open the NIRVO workspace.')),
-      );
+  _NirvoTab _tab = _NirvoTab.chat;
+  String _level = 'B1', _mode = 'Speaking Coach', _focus = 'Grammar';
+  String _language = 'en', _accent = 'American';
+  String _feedback = 'Concise corrections';
+  String _practiceFeedback = '', _ieltsFeedback = '', _status = '';
+  bool _busy = false, _listening = false, _voiceReady = false;
+  bool _voiceConversation = false, _syncing = false;
+  int _part = 1;
+  double _confidence = 0;
+  List<Map<String, dynamic>> _sessions = [];
+  Map<String, dynamic> _memory = {}, _path = {};
+
+  static const _topics = [
+    'Daily Life', 'Business', 'Travel', 'Job Interview', 'Education',
+    'Public Speaking', 'Technology', 'Culture', 'Health and Lifestyle'
+  ];
+  static const _modes = [
+    'Speaking Coach', 'Free Conversation', 'Roleplay',
+    'Vocabulary Focus', 'Weakness Focus'
+  ];
+  static const _questions = {
+    1: ['Do you work or study?', 'What do you enjoy doing in your free time?',
+      'Do you prefer spending time alone or with friends?'],
+    2: ['Describe a skill you would like to learn.',
+      'Describe a memorable journey.', 'Describe a person who influenced you.'],
+    3: ['Why should people continue learning throughout life?',
+      'How has technology changed communication?',
+      'Should schools focus more on practical skills?'],
+  };
+
+  String get _question => _questions[_part]!.first;
+  bool get _signedIn => NirCloudService.instance.currentUser != null;
+
+  @override
+  void initState() {
+    super.initState();
+    _restore();
+    _initVoice();
+  }
+
+  Future<void> _restore() async {
+    if (NirCloudService.instance.currentUser != null) {
+      try {
+        await _store.syncCloud();
+      } catch (_) {
+        // Local records remain available if cloud sync is temporarily offline.
+      }
     }
+    final sessions = await _store.sessions();
+    final memory = await _store.memory();
+    final path = await _store.learningPath();
+    if (!mounted) return;
+    setState(() {
+      _sessions = sessions;
+      _memory = memory;
+      _path = path;
+    });
+  }
+
+  Future<void> _initVoice() async {
+    final ready = await _voice.initialize(
+      onStatus: (status) {
+        if (mounted) setState(() => _listening = status == 'listening');
+      },
+      onError: (error) {
+        if (mounted) setState(() => _status = 'Microphone error: $error');
+      },
+    );
+    if (mounted) setState(() => _voiceReady = ready);
   }
 
   @override
-  Widget build(BuildContext context) {
-    return ShellScaffold(
-      title: 'NIRVO | Speaking Intelligence',
-      actions: [
-        IconButton(
-          tooltip: 'Open NIRVO in a new tab',
-          onPressed: () => _openOriginal(context),
-          icon: const Icon(Icons.open_in_new_rounded),
-        ),
-      ],
-      body: NirvoEmbeddedWorkspace(uri: _workspaceUri),
-    );
+  void dispose() {
+    _message.dispose();
+    _practice.dispose();
+    _ielts.dispose();
+    _topic.dispose();
+    _email.dispose();
+    _password.dispose();
+    _displayName.dispose();
+    unawaited(_voice.dispose());
+    _api.dispose();
+    super.dispose();
   }
+
+  Future<void> _save(
+    String type, List<Map<String, String>> transcript, String summary
+  ) async {
+    final now = DateTime.now();
+    await _store.saveSession({
+      'id': now.microsecondsSinceEpoch.toString(),
+      'type': type, 'topic': _topic.text, 'level': _level,
+      'createdAt': now.toIso8601String(), 'transcript': transcript,
+      'summary': summary,
+    });
+    if (_signedIn) {
+      try { await _store.syncCloud(); } catch (_) {}
+    }
+    final sessions = await _store.sessions();
+    if (mounted) setState(() => _sessions = sessions);
+  }
+
+  Future<void> _send() async {
+    final text = _message.text.trim();
+    if (text.isEmpty || _busy) return;
+    setState(() {
+      _busy = true; _status = '';
+      _chat.add({'role': 'user', 'content': text});
+      _message.clear();
+    });
+    try {
+      final reply = await _api.respond(
+        learnerText: text, history: List.of(_chat), level: _level,
+        mode: _mode, topic: _topic.text, feedbackPreference: _feedback,
+        outputLanguage: _language, memory: _memory,
+      );
+      if (!mounted) return;
+      setState(() => _chat.add({'role': 'assistant', 'content': reply}));
+      await _save('Speaking Chat', List.of(_chat), reply);
+      if (_voiceConversation) await _speak(reply);
+    } catch (error) {
+      if (mounted) setState(() => _status = error.toString());
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  String _spokenEnglish(String reply) {
+    final first = _language == 'fa'
+        ? reply.split(RegExp(r'\\n\\s*\\n|\\n')).first.trim()
+        : reply.trim();
+    return first.length > 600 ? first.substring(0, 600) : first;
+  }
+
+  Future<void> _speak(String reply) async {
+    try {
+      final audio = await _api.synthesizeSpeech(
+        _spokenEnglish(reply), accent: _accent);
+      await _voice.playAudio(audio);
+    } catch (error) {
+      if (mounted) setState(() => _status = error.toString());
+    }
+  }
+
+  Future<void> _mic(TextEditingController controller) async {
+    if (_listening) { await _voice.stopListening(); return; }
+    if (!_voiceReady) {
+      await _initVoice();
+      if (!_voiceReady) {
+        if (mounted) setState(() =>
+          _status = 'Speech recognition unavailable. Check microphone permission.');
+        return;
+      }
+    }
+    final base = controller.text;
+    final ok = await _voice.listen(
+      locale: 'en-US',
+      onResult: (words, done, confidence) {
+        if (!mounted) return;
+        final value = base.isEmpty ? words : '$base $words';
+        controller.value = TextEditingValue(
+          text: value, selection: TextSelection.collapsed(offset: value.length));
+        setState(() => _confidence = confidence);
+        if (done && _voiceConversation && controller == _message) {
+          _send();
+        }
+      },
+    );
+    if (!ok && mounted) setState(() => _status = 'Could not start microphone.');
+  }
+
+  Future<void> _runPractice() async {
+    final text = _practice.text.trim();
+    if (text.isEmpty || _busy) return;
+    setState(() { _busy = true; _status = ''; });
+    try {
+      final result = await _api.evaluatePractice(
+        transcript: text, level: _level, focus: _focus);
+      if (!mounted) return;
+      setState(() => _practiceFeedback = result);
+      await _save('Speaking Practice', [{'role': 'user', 'content': text}], result);
+      final weaknesses = List<String>.from(
+        _memory['recurringWeaknesses'] ?? [])..add(_focus);
+      _memory = {
+        ..._memory,
+        'lastPractice': DateTime.now().toIso8601String(),
+        'updatedAt': DateTime.now().toIso8601String(),
+        'recurringWeaknesses': weaknesses.toSet().toList(),
+        'lastTranscript': text,
+      };
+      await _store.saveMemory(_memory);
+      if (_signedIn) { try { await _store.syncCloud(); } catch (_) {} }
+    } catch (error) {
+      if (mounted) setState(() => _status = error.toString());
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  Future<void> _runIelts() async {
+    final text = _ielts.text.trim();
+    if (text.isEmpty || _busy) return;
+    setState(() { _busy = true; _status = ''; });
+    try {
+      final result = await _api.evaluateIelts(
+        part: _part, question: _question, answer: text);
+      if (!mounted) return;
+      setState(() => _ieltsFeedback = result);
+      await _save('IELTS Speaking Part $_part', [
+        {'role': 'examiner', 'content': _question},
+        {'role': 'candidate', 'content': text},
+      ], result);
+    } catch (error) {
+      if (mounted) setState(() => _status = error.toString());
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  Future<void> _savePath() async {
+    const levels = ['A1', 'A2', 'B1', 'B2', 'C1', 'C2'];
+    final index = levels.indexOf(_level);
+    _path = {
+      'currentLevel': _level,
+      'targetLevel': levels[(index + 1).clamp(0, 5)],
+      'dailyGoalMinutes': 20, 'focus': _focus,
+      'updatedAt': DateTime.now().toIso8601String(),
+    };
+    await _store.saveLearningPath(_path);
+    if (_signedIn) { try { await _store.syncCloud(); } catch (_) {} }
+    if (mounted) setState(() {});
+  }
+
+  Future<void> _syncNow() async {
+    if (!_signedIn) {
+      setState(() => _status = 'Sign in to your NIR Intelligence account to sync NIRVO data.');
+      return;
+    }
+    setState(() { _syncing = true; _status = ''; });
+    try {
+      await _store.syncCloud();
+      await _restore();
+      if (mounted) setState(() => _status = 'NIRVO data synced successfully.');
+    } catch (error) {
+      if (mounted) setState(() => _status = 'Cloud sync unavailable: $error');
+    } finally {
+      if (mounted) setState(() => _syncing = false);
+    }
+  }
+
+  Future<void> _signIn({required bool create}) async {
+    try {
+      final cloud = NirCloudService.instance;
+      if (create) {
+        await cloud.signUp(_email.text, _password.text,
+          displayName: _displayName.text);
+      } else {
+        await cloud.signIn(_email.text, _password.text);
+      }
+      await _syncNow();
+      if (mounted) setState(() => _status = 'Account connected.');
+    } catch (error) {
+      if (mounted) setState(() => _status = error.toString());
+    }
+  }
+
+  Widget _drop(String label, String value, List<String> values,
+    ValueChanged<String?> change) => DropdownButtonFormField<String>(
+      value: value,
+      decoration: InputDecoration(labelText: label, border: const OutlineInputBorder()),
+      items: values.map((v) => DropdownMenuItem(value: v, child: Text(v))).toList(),
+      onChanged: change,
+    );
+
+  Widget _card(String title, String subtitle, Widget child) => Card(
+    child: Padding(
+      padding: const EdgeInsets.all(16),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Text(title, style: Theme.of(context).textTheme.titleMedium
+          ?.copyWith(fontWeight: FontWeight.bold)),
+        const SizedBox(height: 4),
+        Text(subtitle, style: Theme.of(context).textTheme.bodySmall),
+        const SizedBox(height: 14), child,
+      ]),
+    ),
+  );
+
+  Widget _output(String text) => text.isEmpty ? const SizedBox.shrink()
+    : Container(
+      width: double.infinity, padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: Theme.of(context).colorScheme.surfaceContainerHighest,
+        borderRadius: BorderRadius.circular(12)),
+      child: SelectableText(text));
+
+  Widget _micButton(TextEditingController controller) => OutlinedButton.icon(
+    onPressed: _busy ? null : () => _mic(controller),
+    icon: Icon(_listening ? Icons.mic_off : Icons.mic),
+    label: Text(_listening ? 'Stop listening' : 'Speak'));
+
+  Widget _chatTab() => Column(children: [
+    Padding(
+      padding: const EdgeInsets.all(12),
+      child: Wrap(spacing: 8, runSpacing: 8, children: [
+        SizedBox(width: 120, child: _drop('CEFR', _level,
+          ['A1','A2','B1','B2','C1','C2'], (v) => setState(() => _level = v!))),
+        SizedBox(width: 175, child: _drop('Mode', _mode, _modes,
+          (v) => setState(() => _mode = v!))),
+        SizedBox(width: 165, child: _drop('Topic', _topics.contains(_topic.text) ? _topic.text : 'Daily Life', _topics,
+          (v) => setState(() => _topic.text = v!))),
+        SizedBox(width: 170, child: _drop('Feedback', _feedback,
+          ['Concise corrections','Detailed feedback','Fluency first','Vocabulary first'],
+          (v) => setState(() => _feedback = v!))),
+        SizedBox(width: 130, child: _drop('Reply', _language, ['en','fa'],
+          (v) => setState(() => _language = v!))),
+        SizedBox(width: 140, child: _drop('Voice', _accent, ['American','British'],
+          (v) => setState(() => _accent = v!))),
+      ]),
+    ),
+    Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 12),
+      child: Wrap(spacing: 8, children: [
+        FilterChip(label: const Text('Voice Conversation'),
+          selected: _voiceConversation,
+          onSelected: (v) => setState(() => _voiceConversation = v)),
+        ActionChip(label: const Text('Continue'),
+          onPressed: () { _message.text = 'Please continue our conversation with a follow-up question.'; _send(); }),
+        ActionChip(label: const Text('Challenge Me'),
+          onPressed: () { _message.text = 'Give me a challenging speaking question at my current level.'; _send(); }),
+        ActionChip(label: const Text('Use New Vocabulary'),
+          onPressed: () { _message.text = 'Introduce useful new vocabulary for this topic and help me use it naturally.'; _send(); }),
+      ]),
+    ),
+    Expanded(
+      child: _chat.isEmpty
+        ? const Center(child: Text('Start speaking with NIRVO. Choose a topic, then speak or type.'))
+        : ListView(padding: const EdgeInsets.all(16), children: [
+          for (final message in _chat)
+            Align(
+              alignment: message['role'] == 'user'
+                ? AlignmentDirectional.centerEnd : AlignmentDirectional.centerStart,
+              child: Container(
+                constraints: const BoxConstraints(maxWidth: 760),
+                margin: const EdgeInsets.only(bottom: 10),
+                padding: const EdgeInsets.all(14),
+                decoration: BoxDecoration(
+                  color: message['role'] == 'user'
+                    ? Theme.of(context).colorScheme.primaryContainer
+                    : Theme.of(context).colorScheme.surfaceContainerHighest,
+                  borderRadius: BorderRadius.circular(14)),
+                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  SelectableText(message['content']!),
+                  if (message['role'] == 'assistant')
+                    Align(alignment: AlignmentDirectional.centerEnd,
+                      child: IconButton(
+                        tooltip: 'Listen to this response',
+                        onPressed: _busy ? null : () => _speak(message['content']!),
+                        icon: const Icon(Icons.volume_up_outlined))),
+                ]),
+              ),
+            ),
+        ]),
+    ),
+    if (_status.isNotEmpty)
+      Padding(padding: const EdgeInsets.all(8),
+        child: Text(_status, style: TextStyle(color: Theme.of(context).colorScheme.error))),
+    Padding(
+      padding: const EdgeInsets.all(12),
+      child: Row(children: [
+        Expanded(child: TextField(
+          controller: _message, minLines: 1, maxLines: 4,
+          onSubmitted: (_) => _send(),
+          decoration: const InputDecoration(
+            hintText: 'Say something in English…', border: OutlineInputBorder()))),
+        const SizedBox(width: 6),
+        IconButton.filledTonal(
+          onPressed: _busy ? null : () => _mic(_message),
+          icon: Icon(_listening ? Icons.mic_off : Icons.mic)),
+        IconButton.filled(
+          onPressed: _busy ? null : _send,
+          icon: _busy
+            ? const SizedBox(width: 18, height: 18,
+                child: CircularProgressIndicator(strokeWidth: 2))
+            : const Icon(Icons.send)),
+      ]),
+    ),
+  ]);
+
+  Widget _practiceTab() => ListView(padding: const EdgeInsets.all(16), children: [
+    _card('Speaking Practice',
+      'Speak about a topic or paste a transcript for focused feedback.',
+      Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        TextField(controller: _topic,
+          decoration: const InputDecoration(labelText: 'Topic', border: OutlineInputBorder())),
+        const SizedBox(height: 12),
+        _drop('Focus area', _focus,
+          ['Grammar','Vocabulary','Fluency','Coherence','Confidence'],
+          (v) => setState(() => _focus = v!)),
+        const SizedBox(height: 12),
+        TextField(controller: _practice, minLines: 5, maxLines: 10,
+          decoration: const InputDecoration(
+            labelText: 'Your spoken response / transcript', border: OutlineInputBorder())),
+        Wrap(spacing: 8, children: [
+          _micButton(_practice),
+          FilledButton.icon(onPressed: _busy ? null : _runPractice,
+            icon: const Icon(Icons.analytics), label: const Text('Analyse')),
+        ]),
+        if (_confidence > 0)
+          Text('Speech recognition confidence: ${(_confidence * 100).round()}% (not a pronunciation score)'),
+        const SizedBox(height: 12), _output(_practiceFeedback),
+      ])),
+  ]);
+
+  Widget _ieltsTab() => ListView(padding: const EdgeInsets.all(16), children: [
+    _card('IELTS Speaking Mock Test',
+      'Practice Parts 1, 2 and 3. Results are AI estimates, not official IELTS scores.',
+      Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        SegmentedButton<int>(
+          segments: const [
+            ButtonSegment(value: 1, label: Text('Part 1')),
+            ButtonSegment(value: 2, label: Text('Part 2')),
+            ButtonSegment(value: 3, label: Text('Part 3')),
+          ],
+          selected: {_part},
+          onSelectionChanged: (s) => setState(() { _part = s.first; _ieltsFeedback = ''; })),
+        const SizedBox(height: 14),
+        Container(width: double.infinity, padding: const EdgeInsets.all(14),
+          decoration: BoxDecoration(
+            color: Theme.of(context).colorScheme.surfaceContainerHighest,
+            borderRadius: BorderRadius.circular(12)),
+          child: Text(_question, style: Theme.of(context).textTheme.titleMedium)),
+        const SizedBox(height: 12),
+        TextField(controller: _ielts, minLines: 5, maxLines: 10,
+          decoration: const InputDecoration(
+            labelText: 'Candidate response', border: OutlineInputBorder())),
+        Wrap(spacing: 8, children: [
+          _micButton(_ielts),
+          FilledButton.icon(onPressed: _busy ? null : _runIelts,
+            icon: const Icon(Icons.fact_check), label: const Text('Examiner feedback')),
+        ]),
+        const SizedBox(height: 12), _output(_ieltsFeedback),
+      ])),
+  ]);
+
+  Widget _learningTab() => ListView(padding: const EdgeInsets.all(16), children: [
+    _card('Adaptive Learning Path',
+      'Set your current level and a weekly speaking focus.',
+      Column(children: [
+        _drop('Current CEFR', _level, ['A1','A2','B1','B2','C1','C2'],
+          (v) => setState(() => _level = v!)),
+        const SizedBox(height: 12),
+        _drop('Focus', _focus,
+          ['Grammar','Vocabulary','Fluency','Coherence','Confidence'],
+          (v) => setState(() => _focus = v!)),
+        Align(alignment: AlignmentDirectional.centerEnd,
+          child: FilledButton(onPressed: _savePath, child: const Text('Save path'))),
+        if (_path.isNotEmpty)
+          Text('Target: ${_path['targetLevel'] ?? ''} · 20 minutes daily'),
+      ])),
+    _card('Learning Memory',
+      'Your NIRVO learning memory is isolated from other module records.',
+      Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Text('Last practice: ${_memory['lastPractice'] ?? 'Not yet recorded'}'),
+        const SizedBox(height: 8),
+        Text('Recurring focus: ${List<String>.from(_memory['recurringWeaknesses'] ?? []).join(', ')}'),
+        const SizedBox(height: 8),
+        const Text('Memory is saved locally and synced to your NIR Intelligence account when signed in.'),
+      ])),
+  ]);
+
+  Widget _metric(String label, String value) => SizedBox(width: 130,
+    child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      Text(value, style: Theme.of(context).textTheme.titleLarge
+        ?.copyWith(fontWeight: FontWeight.bold)),
+      Text(label, style: Theme.of(context).textTheme.bodySmall),
+    ]));
+
+  Widget _progressTab() => ListView(padding: const EdgeInsets.all(16), children: [
+    _card('Speaking Dashboard', 'Your saved NIRVO activity.',
+      Wrap(spacing: 24, runSpacing: 16, children: [
+        _metric('Sessions', _sessions.length.toString()),
+        _metric('Current level', _level), _metric('Focus', _focus),
+      ])),
+    _card('Recent Sessions', 'Saved chat, practice and mock-test feedback.',
+      _sessions.isEmpty ? const Text('No sessions saved yet.')
+        : Column(children: [
+          for (final session in _sessions.take(30))
+            ListTile(
+              leading: const Icon(Icons.record_voice_over),
+              title: Text((session['type'] ?? 'Speaking session').toString()),
+              subtitle: Text('${session['topic'] ?? ''} · ${session['createdAt'] ?? ''}'),
+              onTap: () => showDialog<void>(context: context, builder: (_) =>
+                AlertDialog(
+                  title: Text((session['type'] ?? 'Session').toString()),
+                  content: SingleChildScrollView(
+                    child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                      SelectableText((session['summary'] ?? '').toString()),
+                      const SizedBox(height: 12),
+                      for (final turn in (session['transcript'] as List? ?? const []))
+                        if (turn is Map)
+                          Padding(padding: const EdgeInsets.only(bottom: 8),
+                            child: Text('${turn['role']}: ${turn['content']}')),
+                    ]),
+                  ),
+                  actions: [TextButton(onPressed: () => Navigator.pop(context),
+                    child: const Text('Close'))],
+                )),
+            ),
+        ])),
+  ]);
+
+  Widget _accountTab() {
+    final user = NirCloudService.instance.currentUser;
+    return ListView(padding: const EdgeInsets.all(16), children: [
+      _card('NIRVO Account & Profile',
+        'Uses the secure NIR Intelligence account. NIRVO records remain in separate cloud collections.',
+        Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          if (user != null) ...[
+            Text('Signed in as ${user.email ?? 'Account'}'),
+            const SizedBox(height: 12),
+            OutlinedButton.icon(
+              onPressed: _syncing ? null : _syncNow,
+              icon: _syncing
+                ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2))
+                : const Icon(Icons.sync),
+              label: const Text('Sync NIRVO data')),
+            OutlinedButton.icon(
+              onPressed: () async {
+                await NirCloudService.instance.signOut();
+                if (mounted) setState(() => _status = 'Signed out. Local NIRVO data is preserved.');
+              },
+              icon: const Icon(Icons.logout), label: const Text('Sign out')),
+          ] else ...[
+            TextField(controller: _displayName,
+              decoration: const InputDecoration(labelText: 'Display name', border: OutlineInputBorder())),
+            const SizedBox(height: 10),
+            TextField(controller: _email, keyboardType: TextInputType.emailAddress,
+              decoration: const InputDecoration(labelText: 'Email', border: OutlineInputBorder())),
+            const SizedBox(height: 10),
+            TextField(controller: _password, obscureText: true,
+              decoration: const InputDecoration(labelText: 'Password', border: OutlineInputBorder())),
+            const SizedBox(height: 10),
+            Wrap(spacing: 8, children: [
+              FilledButton(onPressed: () => _signIn(create: false), child: const Text('Sign in')),
+              OutlinedButton(onPressed: () => _signIn(create: true), child: const Text('Create account')),
+            ]),
+          ],
+          const SizedBox(height: 12),
+          Text(_status, style: TextStyle(color: Theme.of(context).colorScheme.error)),
+        ])),
+    ]);
+  }
+
+  @override
+  Widget build(BuildContext context) => ShellScaffold(
+    title: 'NIRVO | Speaking Intelligence',
+    body: Column(children: [
+      Padding(padding: const EdgeInsets.all(12), child: Wrap(
+        spacing: 8, runSpacing: 8,
+        children: [
+          for (final tab in _NirvoTab.values)
+            ChoiceChip(
+              label: Text(switch (tab) {
+                _NirvoTab.chat => 'Speaking Chat',
+                _NirvoTab.practice => 'Practice',
+                _NirvoTab.ielts => 'IELTS Mock Test',
+                _NirvoTab.learning => 'Learning Path',
+                _NirvoTab.progress => 'Dashboard',
+                _NirvoTab.account => 'Account',
+              }),
+              selected: _tab == tab,
+              onSelected: (_) => setState(() => _tab = tab),
+            ),
+        ],
+      )),
+      Expanded(child: switch (_tab) {
+        _NirvoTab.chat => _chatTab(),
+        _NirvoTab.practice => _practiceTab(),
+        _NirvoTab.ielts => _ieltsTab(),
+        _NirvoTab.learning => _learningTab(),
+        _NirvoTab.progress => _progressTab(),
+        _NirvoTab.account => _accountTab(),
+      }),
+    ]),
+  );
 }
