@@ -147,12 +147,17 @@ class NirevService {
   }
 
   Future<void> sendPasswordReset(String email) async {
-    await initialize();
+    final normalizedEmail = email.trim().toLowerCase();
+    if (normalizedEmail.isEmpty) {
+      throw const AuthException('Enter your NIREV account email first.');
+    }
+
+    // Password recovery does not require restoring a previous user session.
+    // Match the original NIREV web flow: return to its app entry point.
+    final redirect = kIsWeb ? Uri.base.resolve('/index.html').toString() : null;
     await client.auth.resetPasswordForEmail(
-      email.trim().toLowerCase(),
-      // Return to the integrated NIR Intelligence origin, not the standalone
-      // NIREV deployment. This origin must be present in Supabase's Redirect URLs.
-      redirectTo: kIsWeb ? Uri.base.origin : null,
+      normalizedEmail,
+      redirectTo: redirect,
     );
   }
 
