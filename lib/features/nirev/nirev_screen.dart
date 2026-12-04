@@ -3,6 +3,7 @@ import 'dart:math';
 import 'package:flutter/material.dart';
 import 'package:pdf/widgets.dart' as pw;
 import 'package:printing/printing.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
 import '../../services/nirev_service.dart';
 import '../shell/shell_scaffold.dart';
 
@@ -15,7 +16,7 @@ class _NirevScreenState extends State<NirevScreen> {
   final email=TextEditingController(),password=TextEditingController(),name=TextEditingController();
   final answer=TextEditingController(),className=TextEditingController(),classCode=TextEditingController();
   final profileName=TextEditingController(),goal=TextEditingController();
-  bool signup=false,busy=false;
+  bool signup=false,busy=false,statusIsError=true;
   String role='learner',skill='grammar',type='practice',level='B1',status='',page='Dashboard';
   List<Map<String,dynamic>> assessments=[],scores=[],questions=[],classes=[],assignments=[],members=[];
   Map<String,dynamic>? profile,selectedClass,latestResult;
@@ -45,14 +46,58 @@ class _NirevScreenState extends State<NirevScreen> {
       await _loadClasses();
     } catch(e){if(mounted)setState(()=>status='NIREV data could not be loaded: $e');}
   }
+  bool get _validEmail {
+    final value=email.text.trim();
+    final at=value.indexOf('@');
+    return at>0 && at==value.lastIndexOf('@') && value.substring(at+1).contains('.') && !value.contains(' ');
+  }
+  String _authError(Object error) {
+    if(error is AuthException){
+      final message=error.message.trim();
+      if(message.toLowerCase().contains('invalid login credentials'))return 'Email or password is incorrect.';
+      if(message.toLowerCase().contains('email not confirmed'))return 'Please confirm your email address before signing in.';
+      if(message.toLowerCase().contains('user already registered'))return 'This email is already registered. Please sign in instead.';
+      if(message.toLowerCase().contains('password'))return message;
+      return message;
+    }
+    return error.toString().replaceFirst('Exception: ', '');
+  }
   Future<void> _auth() async {
-    if(email.text.trim().isEmpty||password.text.length<8){setState(()=>status='Enter a valid email and a password of at least 8 characters.');return;}
-    setState(() { busy=true; status=''; });
+    if(!_validEmail){setState(()=>status='Please enter a valid email address.');return;}
+    if(password.text.length<8){setState(()=>status='Password must contain at least 8 characters.');return;}
+    if(signup&&name.text.trim().isEmpty){setState(()=>status='Please enter your full name.');return;}
+    setState(() { busy=true; status=''; statusIsError=true; });
     try{
-      if(signup){if(name.text.trim().isEmpty)throw Exception('Enter your full name.');await api.signUp(email.text,password.text,name.text,role);}
-      else{await api.signIn(email.text,password.text);}
+      if(signup){
+        final hasSession=await api.signUp(email.text,password.text,name.text,role);
+        if(!hasSession){
+          if(mounted)setState((){
+            signup=false;
+            status='Your NIREV account has been created. Check your email and confirm your address, then sign in.';
+            statusIsError=false;
+          });
+          return;
+        }
+      }else{
+        await api.signIn(email.text,password.text);
+      }
       await _load();
-    }catch(e){if(mounted)setState(()=>status=e.toString());}
+      if(mounted&&api.user==null){
+        setState(()=>status='Authentication completed, but no active session was returned. Please sign in again.');
+      }
+    }catch(e){if(mounted)setState(()=>status=_authError(e));}
+    finally{if(mounted)setState(()=>busy=false);}
+  }
+  Future<void> _forgotPassword() async {
+    if(!_validEmail){setState(()=>status='Enter your account email first, then choose Forgot password.');return;}
+    setState(()=>busy=true);
+    try{
+      await api.sendPasswordReset(email.text);
+      if(mounted)setState((){
+        status='If an account exists for this email, a password reset link has been sent.';
+        statusIsError=false;
+      });
+    }catch(e){if(mounted)setState(()=>status=_authError(e));}
     finally{if(mounted)setState(()=>busy=false);}
   }
   Future<void> _loadClasses() async {
@@ -192,8 +237,9 @@ class _NirevScreenState extends State<NirevScreen> {
     TextField(controller:email,keyboardType:TextInputType.emailAddress,decoration:const InputDecoration(labelText:'Email')),TextField(controller:password,obscureText:true,decoration:const InputDecoration(labelText:'Password')),
     if(signup)DropdownButtonFormField<String>(value:role,items:const [DropdownMenuItem(value:'learner',child:Text('Learner')),DropdownMenuItem(value:'teacher',child:Text('Teacher'))],onChanged:(v)=>setState(()=>role=v??'learner')),
     FilledButton(onPressed:busy?null:_auth,child:Text(busy?'Please wait…':signup?'Create account':'Sign in')),
-    TextButton(onPressed:()=>setState(()=>signup=!signup),child:Text(signup?'Sign in':'Create account')),
-    if(status.isNotEmpty)Text(status,style:const TextStyle(color:Colors.red)),
+    if(!signup)Align(alignment:Alignment.centerRight,child:TextButton(onPressed:busy?null:_forgotPassword,child:const Text('Forgot password?'))),
+    TextButton(onPressed:busy?null:()=>setState(() { signup=!signup; status=''; }),child:Text(signup?'Sign in':'Create account')),
+    if(status.isNotEmpty)Text(status,style:TextStyle(color:statusIsError?Colors.red:Colors.green)),
     const Text('NIREV uses its own account and data. It is independent of NIR Intelligence and other modules.')
   ]))))));
   Widget _workspace(){
