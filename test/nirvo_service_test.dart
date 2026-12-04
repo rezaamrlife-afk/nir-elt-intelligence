@@ -50,7 +50,7 @@ void main() {
     });
     final service = NirvoService(client: client, baseUrl: 'https://nirvo.test');
     final result = await service.evaluatePractice(
-      transcript: 'I believe that learning languages is very useful because it helps people communicate with different cultures and understand new perspectives in everyday life.',
+      transcript: 'I believe that learning languages is very useful because it helps people communicate with different cultures and understand new perspectives in everyday life and build stronger international relationships.',
       level: 'B2',
       focus: 'Vocabulary',
     );
@@ -67,8 +67,8 @@ void main() {
     final client = MockClient((request) async =>
       http.Response(jsonEncode({'error': 'Too many requests'}), 429));
     final service = NirvoService(client: client, baseUrl: 'https://nirvo.test');
-    expect(
-      () => service.respond(
+    await expectLater(
+      service.respond(
         learnerText: 'Hello',
         history: const [{'role': 'user', 'content': 'Hello'}],
         level: 'A2',
