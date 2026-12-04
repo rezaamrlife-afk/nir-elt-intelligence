@@ -26,7 +26,9 @@ class NirvoAuthService {
       final refreshToken = prefs.getString(_refreshKey);
       if (refreshToken != null && refreshToken.isNotEmpty) {
         try {
-          await client.auth.setSession(refreshToken);
+          final restored = await client.auth.setSession(refreshToken);
+          final nextToken = restored.session?.refreshToken;
+          if (nextToken != null) await prefs.setString(_refreshKey, nextToken);
         } catch (_) {
           await prefs.remove(_refreshKey);
         }

@@ -191,7 +191,7 @@ class _NirvoScreenState extends State<NirvoScreen> {
   }
 
   String _spokenEnglish(String reply) {
-    final first = _language == 'fa'
+    final first = _language != 'en'
         ? reply.split(RegExp(r'\n\s*\n|\n')).first.trim()
         : reply.trim();
     return first.length > 600 ? first.substring(0, 600) : first;
@@ -445,7 +445,7 @@ class _NirvoScreenState extends State<NirvoScreen> {
         SizedBox(width: 170, child: _drop('Feedback', _feedback,
           ['Concise corrections','Detailed feedback','Fluency first','Vocabulary first'],
           (v) => setState(() => _feedback = v!))),
-        SizedBox(width: 130, child: _drop('Reply', _language, ['en','fa'],
+        SizedBox(width: 130, child: _drop('Reply', _language, ['en','fa','tr'],
           (v) => setState(() => _language = v!))),
         SizedBox(width: 140, child: _drop('Voice', _accent, ['American','British'],
           (v) => setState(() => _accent = v!))),

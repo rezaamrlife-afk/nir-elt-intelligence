@@ -76,7 +76,9 @@ class NirvoService {
   }) {
     final bilingual = outputLanguage == 'fa'
         ? 'Reply in exactly two parts: first a natural English response, then a concise Persian explanation. Keep the English part suitable for spoken conversation. Voice playback must use only the English part.'
-        : 'Respond in natural English. Use Persian only when explicitly requested.';
+        : outputLanguage == 'tr'
+          ? 'Reply in exactly two parts: first a natural English response, then a concise Turkish explanation. Keep the English part suitable for spoken conversation. Voice playback must use only the English part.'
+          : 'Respond in natural English. Use Persian or Turkish only when explicitly requested.';
     final modeGuidance = switch (mode) {
       'Free Conversation' => 'Have a natural, relaxed conversation. Do not interrupt with unsolicited tips or corrections. Ask one relevant follow-up question.',
       'Roleplay' => 'Stay in the selected real-life scenario and character. Let the learner lead; do not break character unless feedback is requested.',
