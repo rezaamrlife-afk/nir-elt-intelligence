@@ -139,7 +139,12 @@ class NirevService {
 
   Future<void> sendPasswordReset(String email) async {
     await initialize();
-    await client.auth.resetPasswordForEmail(email.trim().toLowerCase());
+    await client.auth.resetPasswordForEmail(
+      email.trim().toLowerCase(),
+      // Return to the integrated NIR Intelligence origin, not the standalone
+      // NIREV deployment. This origin must be present in Supabase's Redirect URLs.
+      redirectTo: kIsWeb ? Uri.base.origin : null,
+    );
   }
 
   Future<void> updatePassword(String password) async {
