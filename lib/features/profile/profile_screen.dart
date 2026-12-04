@@ -105,6 +105,14 @@ class _ProfileScreenState extends State<ProfileScreen> {
         labelText: label,
         hintText: hint,
         border: OutlineInputBorder(borderRadius: BorderRadius.circular(14)),
+        enabledBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(14),
+          borderSide: BorderSide(color: context.nir.border),
+        ),
+        focusedBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(14),
+          borderSide: BorderSide(color: context.cs.primary, width: 1.5),
+        ),
       );
 
   Widget _field(String key, String labelKey,
@@ -161,14 +169,26 @@ class _ProfileScreenState extends State<ProfileScreen> {
             Container(
               padding: const EdgeInsets.all(16),
               decoration: BoxDecoration(
-                color: nir.surface,
-                borderRadius: BorderRadius.circular(18),
+                gradient: LinearGradient(
+                  begin: Alignment.topLeft,
+                  end: Alignment.bottomRight,
+                  colors: [context.cs.primary.withAlpha(40), nir.surface],
+                ),
+                border: Border.all(color: nir.border),
+                borderRadius: BorderRadius.circular(22),
+                boxShadow: [
+                  BoxShadow(
+                    color: context.cs.primary.withAlpha(20),
+                    blurRadius: 20,
+                    offset: const Offset(0, 8),
+                  ),
+                ],
               ),
               child: Row(
                 children: [
                   CircleAvatar(
                     radius: 30,
-                    backgroundColor: context.cs.primary.withAlpha(50),
+                    backgroundColor: context.cs.primary.withAlpha(60),
                     child: Text(initial,
                         style: TextStyle(
                             fontSize: 26,
@@ -393,9 +413,9 @@ class _Card extends StatelessWidget {
       width: double.infinity,
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
-        color: context.nir.surface.withAlpha(110),
+        color: context.nir.surface,
         border: Border.all(color: context.nir.border),
-        borderRadius: BorderRadius.circular(18),
+        borderRadius: BorderRadius.circular(20),
       ),
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: children),
     );
@@ -447,7 +467,7 @@ class _RoleTile extends StatelessWidget {
   Widget build(BuildContext context) {
     final accent = context.cs.primary;
     return Material(
-      color: selected ? accent.withAlpha(28) : context.nir.surface.withAlpha(110),
+      color: selected ? accent.withAlpha(30) : context.nir.surface,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(16),
         side: BorderSide(color: selected ? accent : context.nir.border, width: selected ? 1.5 : 1),
