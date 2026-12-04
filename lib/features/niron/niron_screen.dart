@@ -284,7 +284,7 @@ class _NironScreenState extends State<NironScreen> {
                 _header(context),
                 const SizedBox(height: 10),
                 Wrap(
-                  alignment: AlignmentDirectional.centerEnd,
+                  alignment: WrapAlignment.end,
                   spacing: 8,
                   runSpacing: 8,
                   children: [
