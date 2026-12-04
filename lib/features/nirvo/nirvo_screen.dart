@@ -607,8 +607,12 @@ class _NirvoScreenState extends State<NirvoScreen> {
 
   Widget _workspaceNavigation() => SizedBox(
     height: 58,
-    child: ListView(
+    child: Scrollbar(
+      thumbVisibility: true,
+      interactive: true,
+      child: ListView(
       scrollDirection: Axis.horizontal,
+      physics: const BouncingScrollPhysics(),
       padding: const EdgeInsetsDirectional.fromSTEB(16, 7, 16, 7),
       children: [
         for (final tab in _NirvoTab.values)
@@ -627,6 +631,7 @@ class _NirvoScreenState extends State<NirvoScreen> {
             ),
           ),
       ],
+      ),
     ),
   );
 
@@ -1092,7 +1097,8 @@ class _NirvoScreenState extends State<NirvoScreen> {
       ),
       child: ShellScaffold(
         title: 'NIRVO | Speaking Intelligence',
-        body: Column(children: [
+        body: SafeArea(
+          child: Column(children: [
           Padding(
             padding: const EdgeInsetsDirectional.fromSTEB(16, 14, 16, 4),
             child: _workspaceHeader(),
@@ -1107,6 +1113,7 @@ class _NirvoScreenState extends State<NirvoScreen> {
             _NirvoTab.account => _accountTab(),
           }),
         ]),
+        ),
       ),
     );
   }
