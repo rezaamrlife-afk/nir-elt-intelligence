@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:math';
 import 'package:flutter/material.dart';
@@ -14,9 +15,11 @@ class NirevScreen extends StatefulWidget {
 class _NirevScreenState extends State<NirevScreen> {
   final api=NirevService.instance;
   final email=TextEditingController(),password=TextEditingController(),name=TextEditingController();
+  final newPassword=TextEditingController(),confirmPassword=TextEditingController();
+  late final StreamSubscription<AuthState> _authSubscription;
   final answer=TextEditingController(),className=TextEditingController(),classCode=TextEditingController();
   final profileName=TextEditingController(),goal=TextEditingController();
-  bool signup=false,busy=false,statusIsError=true;
+  bool signup=false,busy=false,statusIsError=true,resettingPassword=false;
   String role='learner',skill='grammar',type='practice',level='B1',status='',page='Dashboard';
   List<Map<String,dynamic>> assessments=[],scores=[],questions=[],classes=[],assignments=[],members=[];
   Map<String,dynamic>? profile,selectedClass,latestResult;
@@ -24,12 +27,34 @@ class _NirevScreenState extends State<NirevScreen> {
   final Map<int,String> answers={};
   final Stopwatch questionClock=Stopwatch();
   static const levels=['A1','A2','B1','B2','C1','C2'];
-  @override void initState(){super.initState();_load();}
-  @override void dispose(){email.dispose();password.dispose();name.dispose();answer.dispose();className.dispose();classCode.dispose();profileName.dispose();goal.dispose();super.dispose();}
+  @override void initState(){
+    super.initState();
+    email.text=NirevService.primaryEmail;
+    _authSubscription=api.client.auth.onAuthStateChange.listen((state){
+      if(state.event==AuthChangeEvent.passwordRecovery&&mounted){
+        setState((){
+          resettingPassword=true;
+          busy=false;
+          status='Choose a new password for your NIREV account.';
+          statusIsError=false;
+        });
+      }
+    });
+    _load();
+  }
+  @override void dispose(){
+    _authSubscription.cancel();
+    email.dispose();password.dispose();name.dispose();newPassword.dispose();confirmPassword.dispose();
+    answer.dispose();className.dispose();classCode.dispose();profileName.dispose();goal.dispose();
+    super.dispose();
+  }
   String get _role=>(profile?['role']??api.user?.userMetadata?['role']??'learner').toString();
   Future<void> _load() async {
     try {
       await api.initialize();
+      if(mounted&&api.passwordRecoveryPending){
+        setState(()=>resettingPassword=true);
+      }
       if(api.user==null){if(mounted)setState((){});return;}
       final u=api.user!;
       final p=await api.client.from('profiles').select('*').eq('id',u.id).maybeSingle();
@@ -90,16 +115,69 @@ class _NirevScreenState extends State<NirevScreen> {
     finally{if(mounted)setState(()=>busy=false);}
   }
   Future<void> _forgotPassword() async {
-    if(!_validEmail){setState(()=>status='Enter your account email first, then choose Forgot password.');return;}
+    if(!_validEmail){
+      setState(()=>status='Enter a valid account email first, then choose Forgot password.');
+      statusIsError=true;
+      return;
+    }
     setState(()=>busy=true);
     try{
       await api.sendPasswordReset(email.text);
       if(mounted)setState((){
-        status='If an account exists for this email, a password reset link has been sent.';
+        status='If an account exists for this email, a password reset link has been sent. Open it in this browser, then return to NIREV to choose a new password.';
         statusIsError=false;
       });
-    }catch(e){if(mounted)setState(()=>status=_authError(e));}
-    finally{if(mounted)setState(()=>busy=false);}
+    }catch(e){
+      if(mounted)setState((){
+        status=_authError(e);
+        statusIsError=true;
+      });
+    }finally{if(mounted)setState(()=>busy=false);}
+  }
+  Future<void> _sendResetForCurrentUser() async {
+    final currentEmail=api.user?.email;
+    if(currentEmail==null||currentEmail.trim().isEmpty){
+      setState((){
+        status='No email address is available for this NIREV session. Sign in again and retry.';
+        statusIsError=true;
+      });
+      return;
+    }
+    email.text=currentEmail;
+    await _forgotPassword();
+  }
+  Future<void> _saveNewPassword() async {
+    if(newPassword.text.length<8){
+      setState((){
+        status='Your new password must contain at least 8 characters.';
+        statusIsError=true;
+      });
+      return;
+    }
+    if(newPassword.text!=confirmPassword.text){
+      setState((){
+        status='The password confirmation does not match.';
+        statusIsError=true;
+      });
+      return;
+    }
+    setState(()=>busy=true);
+    try{
+      await api.updatePassword(newPassword.text);
+      newPassword.clear();
+      confirmPassword.clear();
+      if(mounted)setState((){
+        resettingPassword=false;
+        status='Your NIREV password has been updated successfully.';
+        statusIsError=false;
+      });
+      await _load();
+    }catch(e){
+      if(mounted)setState((){
+        status=_authError(e);
+        statusIsError=true;
+      });
+    }finally{if(mounted)setState(()=>busy=false);}
   }
   Future<void> _loadClasses() async {
     final u=api.user;if(u==null)return;
@@ -231,7 +309,39 @@ class _NirevScreenState extends State<NirevScreen> {
     ]));
     await Printing.layoutPdf(onLayout:(_)=>doc.save());
   }
-  @override Widget build(BuildContext context)=>ShellScaffold(title:'NIREV · Evaluation & Validation',body:api.user==null?_authView():_workspace());
+  @override Widget build(BuildContext context)=>ShellScaffold(
+    title:'NIREV · Evaluation & Validation',
+    body:resettingPassword?_passwordRecoveryView():api.user==null?_authView():_workspace(),
+  );
+  Widget _passwordRecoveryView()=>Center(
+    child:ConstrainedBox(
+      constraints:const BoxConstraints(maxWidth:460),
+      child:SingleChildScrollView(
+        padding:const EdgeInsets.all(20),
+        child:Card(
+          child:Padding(
+            padding:const EdgeInsets.all(22),
+            child:Column(
+              crossAxisAlignment:CrossAxisAlignment.stretch,
+              children:[
+                const Icon(Icons.lock_reset_outlined,size:46,color:Color(0xFFE87500)),
+                const Text('Set a new NIREV password',textAlign:TextAlign.center,style:TextStyle(fontSize:23,fontWeight:FontWeight.bold)),
+                const SizedBox(height:12),
+                Text('Account: ${api.client.auth.currentUser?.email??NirevService.primaryEmail}',textAlign:TextAlign.center),
+                const SizedBox(height:18),
+                TextField(controller:newPassword,obscureText:true,autocorrect:false,enableSuggestions:false,decoration:const InputDecoration(labelText:'New password')),
+                TextField(controller:confirmPassword,obscureText:true,autocorrect:false,enableSuggestions:false,decoration:const InputDecoration(labelText:'Confirm new password')),
+                const SizedBox(height:12),
+                FilledButton(onPressed:busy?null:_saveNewPassword,child:Text(busy?'Please wait…':'Save new password')),
+                if(status.isNotEmpty)Padding(padding:const EdgeInsets.only(top:12),child:Text(status,style:TextStyle(color:statusIsError?Colors.red:Colors.green))),
+                const Text('Use at least 8 characters. Your existing NIREV learning records remain unchanged.'),
+              ],
+            ),
+          ),
+        ),
+      ),
+    ),
+  );
   Widget _authView()=>Center(child:ConstrainedBox(constraints:const BoxConstraints(maxWidth:460),child:SingleChildScrollView(padding:const EdgeInsets.all(20),child:Card(child:Padding(padding:const EdgeInsets.all(22),child:Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
     const Icon(Icons.assessment_outlined,size:46,color:Color(0xFFE87500)),const Text('NIREV AI',textAlign:TextAlign.center,style:TextStyle(fontSize:26,fontWeight:FontWeight.bold)),
     if(signup)TextField(controller:name,decoration:const InputDecoration(labelText:'Full name')),
@@ -441,7 +551,10 @@ class _NirevScreenState extends State<NirevScreen> {
     ),
     TextField(controller:goal,decoration:const InputDecoration(labelText:'Learning goal')),
     FilledButton(onPressed:busy?null:_saveProfile,child:const Text('Save settings')),
-    OutlinedButton(onPressed:()=>api.client.auth.resetPasswordForEmail(api.user!.email!),child:const Text('Send password reset email'))
+    OutlinedButton(
+      onPressed:busy?null:_sendResetForCurrentUser,
+      child:const Text('Send password reset email'),
+    )
   ]);
   Widget _content(List<Widget> c)=>SingleChildScrollView(padding:const EdgeInsets.all(18),child:Center(child:ConstrainedBox(constraints:const BoxConstraints(maxWidth:940),child:Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[for(final w in c)Padding(padding:const EdgeInsets.only(bottom:14),child:w)]))));
   Widget _stat(String label,String value)=>SizedBox(width:145,child:Card(child:Padding(padding:const EdgeInsets.all(14),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[Text(label,style:const TextStyle(fontSize:13)),Text(value,style:const TextStyle(fontSize:23,fontWeight:FontWeight.bold,color:Color(0xFFE87500)))]))));
