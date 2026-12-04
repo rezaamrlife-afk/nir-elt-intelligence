@@ -42,7 +42,7 @@ const List<LearningMode> kModes = [
     name: 'General AI',
     tagline: 'Ask anything',
     icon: Icons.auto_awesome,
-    color: Color(0xFF10A37F),
+    color: Color(0xFF6366F1),
     prompts: [
       'Explain the difference between "make" and "do"',
       'Give me a 10-minute warm-up activity for B1 learners',
@@ -54,7 +54,7 @@ const List<LearningMode> kModes = [
     name: 'NIRON',
     tagline: 'Grammar & Vocabulary',
     icon: Icons.spellcheck,
-    color: Color(0xFF6C8EF5),
+    color: Color(0xFF2FA4E7),
     groups: [
       OptGroup('Focus', ['Grammar', 'Vocabulary', 'Both']),
       OptGroup('Level', kLevels),
