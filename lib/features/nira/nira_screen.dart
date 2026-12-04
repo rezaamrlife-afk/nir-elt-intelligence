@@ -98,6 +98,7 @@ class _NiraScreenState extends State<NiraScreen> {
   bool _showSavedWork = false;
   bool _showHistory = false;
   bool _showOverview = true;
+  bool _focusMode = false; // distraction-free learning view (UI only)
   bool _showAnalytics = false;
   bool _showProfile = false;
   int _usageCount = 0;
@@ -1293,6 +1294,27 @@ RESPONSE STANDARDS:
   @override
   Widget build(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
+    if (_focusMode && _signedIn) {
+      return Scaffold(
+        appBar: AppBar(
+          leading: IconButton(
+            tooltip: 'Exit focus mode',
+            onPressed: () => setState(() => _focusMode = false),
+            icon: const Icon(Icons.close_fullscreen_rounded),
+          ),
+          title: Text(_tool.label, maxLines: 1, overflow: TextOverflow.ellipsis),
+          actions: [
+            TextButton.icon(
+              onPressed: () => setState(() => _focusMode = false),
+              icon: const Icon(Icons.fullscreen_exit_rounded, size: 18),
+              label: const Text('Exit focus'),
+            ),
+            const SizedBox(width: 8),
+          ],
+        ),
+        body: SafeArea(child: _workspace(cs)),
+      );
+    }
     return ShellScaffold(
       title: 'NIRA AI · Teacher Intelligence',
       actions: [
@@ -1513,8 +1535,15 @@ RESPONSE STANDARDS:
 
   Widget _workspace(ColorScheme cs) {
     return LayoutBuilder(builder: (context, constraints) {
-      final wide = constraints.maxWidth > 850;
+      final wide = !_focusMode && constraints.maxWidth > 850;
+      final cardShape = RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(22),
+        side: BorderSide(color: Theme.of(context).dividerColor),
+      );
       final form = Card(
+        elevation: 0,
+        shape: cardShape,
+        clipBehavior: Clip.antiAlias,
         child: Padding(
           padding: const EdgeInsets.all(18),
           child: Column(
@@ -1545,6 +1574,9 @@ RESPONSE STANDARDS:
         ),
       );
       final result = Card(
+        elevation: 0,
+        shape: cardShape,
+        clipBehavior: Clip.antiAlias,
         child: Padding(
           padding: const EdgeInsets.all(18),
           child: Column(
@@ -1688,11 +1720,14 @@ RESPONSE STANDARDS:
         ),
       );
       return SingleChildScrollView(
-        padding: const EdgeInsets.all(16),
-        child: Column(
+        padding: EdgeInsets.all(constraints.maxWidth < 600 ? 12 : 20),
+        child: Center(
+          child: ConstrainedBox(
+            constraints: BoxConstraints(maxWidth: _focusMode ? 820 : 1180),
+            child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Wrap(
+            if (!_focusMode) _hero(context, cs, Wrap(
               alignment: WrapAlignment.spaceBetween,
               crossAxisAlignment: WrapCrossAlignment.center,
               spacing: 12,
@@ -1707,9 +1742,22 @@ RESPONSE STANDARDS:
                   label: const Text('Original NIRA services'),
                 ),
               ],
-            ),
-            const SizedBox(height: 14),
-            Wrap(spacing: 8, runSpacing: 8, children: [
+            )),
+            if (!_focusMode) const SizedBox(height: 14),
+            if (!_focusMode) Wrap(spacing: 8, runSpacing: 8, children: [
+              FilledButton.tonalIcon(
+                onPressed: () => setState(() {
+                  _focusMode = true;
+                  _showOverview = false;
+                  _showSavedWork = false;
+                  _showHistory = false;
+                  _showAnalytics = false;
+                  _showProfile = false;
+                  _error = null;
+                }),
+                icon: const Icon(Icons.center_focus_strong_rounded),
+                label: const Text('Focus mode'),
+              ),
               OutlinedButton.icon(
                 onPressed: _savedBusy ? null : () {
                   setState(() { _showOverview = true; _showSavedWork = false; _showHistory = false; _showAnalytics = false; _showProfile = false; });
@@ -1815,15 +1863,34 @@ RESPONSE STANDARDS:
               const SizedBox(height: 14),
               result,
             ],
-            const SizedBox(height: 16),
-            Text(
+            if (!_focusMode) const SizedBox(height: 16),
+            if (!_focusMode) Text(
               'NIRA account, authentication, AI generation and daily usage limits are handled by the original NIRA service. NIR Intelligence storage is not modified.',
               style: Theme.of(context).textTheme.bodySmall,
               textAlign: TextAlign.center,
             ),
           ],
+            ),
+          ),
         ),
       );
     });
+  }
+
+  /// Branded header card for the NIRA workspace (presentation only).
+  Widget _hero(BuildContext context, ColorScheme cs, Widget child) {
+    return Container(
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        gradient: LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: [cs.primary.withAlpha(40), Theme.of(context).scaffoldBackgroundColor],
+        ),
+        border: Border.all(color: Theme.of(context).dividerColor),
+        borderRadius: BorderRadius.circular(22),
+      ),
+      child: child,
+    );
   }
 }
