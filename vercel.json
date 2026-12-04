@@ -7,6 +7,10 @@
     {
       "source": "/nirve-api/:path*",
       "destination": "https://nirve-nir-academy-ai.vercel.app/api/:path*"
+    },
+    {
+      "source": "/nirev-api/:path*",
+      "destination": "https://nirev-nir-academy-ai.vercel.app/api/:path*"
     }
   ]
 }

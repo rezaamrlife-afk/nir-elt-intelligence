@@ -9,6 +9,7 @@ import '../niron/niron_screen.dart';
 import '../nirvo/nirvo_screen.dart';
 import '../nira/nira_screen.dart';
 import '../nirve/nirve_screen.dart';
+import '../nirev/nirev_screen.dart';
 import '../profile/profile_screen.dart';
 import '../settings/settings_screen.dart';
 
@@ -27,6 +28,7 @@ class HomeRouter extends StatelessWidget {
       Section.niron => const NironScreen(),
       Section.nira => const NiraScreen(),
       Section.nirve => const NirveScreen(),
+      Section.nirev => const NirevScreen(),
       Section.profile => const ProfileScreen(),
       Section.settings => const SettingsScreen(),
     };
