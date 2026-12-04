@@ -1,4 +1,3 @@
-
 import 'dart:async';
 import 'dart:math' as math;
 
@@ -260,55 +259,38 @@ class _NironScreenState extends State<NironScreen> {
     });
   }
 
-  @override
-  Widget build(BuildContext context) {
-    return ShellScaffold(
-      title: 'NIR Intelligence · NIRON Workspace',
-      body: Center(
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 1000),
-          child: ListView(
-            padding: EdgeInsets.all(MediaQuery.sizeOf(context).width < 600 ? 12 : 20),
-            children: [
-              if (_focusMode) ...[
-                Align(
-                  alignment: AlignmentDirectional.centerEnd,
-                  child: OutlinedButton.icon(
-                    onPressed: () => setState(() => _focusMode = false),
-                    icon: const Icon(Icons.close_fullscreen),
-                    label: Text('Exit Focus Mode · ${_tab.name}'),
-                  ),
-                ),
-                const SizedBox(height: 12),
-              ] else ...[
-                _header(context),
-                const SizedBox(height: 10),
-                Wrap(
-                  alignment: WrapAlignment.end,
-                  spacing: 8,
-                  runSpacing: 8,
-                  children: [
-                    OutlinedButton.icon(
-                      onPressed: _openFullNiron,
-                      icon: const Icon(Icons.open_in_new),
-                      label: const Text('Open full NIRON workspace'),
-                    ),
-                    OutlinedButton.icon(
-                      onPressed: () => setState(() => _focusMode = true),
-                      icon: const Icon(Icons.center_focus_strong),
-                      label: const Text('Focus Mode'),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 12),
-                _tabs(context),
-                const SizedBox(height: 18),
-              ],
-              if (_error != null) _errorCard(context),
-              if (_successMessage != null) _successCard(context),
-              if (_busy) const LinearProgressIndicator(),
-              const SizedBox(height: 10),
-              switch (_tab) {
+  static const _tabItems = <(_NironTab, String, IconData, String)>[
+    (_NironTab.journey, 'Journey', Icons.route_outlined, 'Start'),
+    (_NironTab.core, 'Core', Icons.psychology_outlined, 'Start'),
+    (_NironTab.vocabulary, 'Vocabulary', Icons.menu_book_outlined, 'Learn'),
+    (_NironTab.dictionary, 'Dictionary', Icons.import_contacts_outlined, 'Learn'),
+    (_NironTab.dictionaryPlus, 'Dictionary+', Icons.library_books_outlined, 'Learn'),
+    (_NironTab.vocabularyNetwork, 'Word Network', Icons.hub_outlined, 'Learn'),
+    (_NironTab.learningLab, 'Learning Lab', Icons.science_outlined, 'Practice'),
+    (_NironTab.vocabularyDrills, 'Adaptive Drills', Icons.quiz_outlined, 'Practice'),
+    (_NironTab.grammarLab, 'Grammar Lab', Icons.rule_outlined, 'Practice'),
+    (_NironTab.contextPractice, 'Context Practice', Icons.edit_note_outlined, 'Practice'),
+    (_NironTab.adaptiveCoach, 'Adaptive Coach', Icons.auto_awesome_outlined, 'Practice'),
+    (_NironTab.history, 'History', Icons.history, 'My progress'),
+    (_NironTab.savedOutputs, 'Saved Outputs', Icons.bookmarks_outlined, 'My progress'),
+    (_NironTab.dashboard, 'Progress', Icons.insights_outlined, 'My progress'),
+    (_NironTab.backup, 'Backup', Icons.backup_outlined, 'My progress'),
+  ];
+
+  String get _tabLabel => _tabItems.firstWhere((t) => t.$1 == _tab).$2;
+
+  void _selectTab(_NironTab tab) => setState(() {
+        _tab = tab;
+        _error = null;
+        _successMessage = null;
+      });
+
+  List<Widget> _content(BuildContext context) => [
+        if (_error != null) _errorCard(context),
+        if (_successMessage != null) _successCard(context),
+        if (_busy) const LinearProgressIndicator(),
+        const SizedBox(height: 10),
+        switch (_tab) {
                 _NironTab.journey => NironJourneyPanel(
                     onOpenCore: () => setState(() => _tab = _NironTab.core),
                     onOpenVocabulary: () => setState(() => _tab = _NironTab.vocabulary),
@@ -334,8 +316,94 @@ class _NironScreenState extends State<NironScreen> {
                 _NironTab.savedOutputs => _savedOutputsPanel(context),
                 _NironTab.dashboard => _dashboardPanel(context),
                 _NironTab.backup => _backupPanel(context),
-              },
+        },
+      ];
+
+  @override
+  Widget build(BuildContext context) {
+    final base = Theme.of(context);
+    final nir = context.nir;
+    final narrow = MediaQuery.sizeOf(context).width < 600;
+    final themed = base.copyWith(
+      cardTheme: CardThemeData(
+        elevation: 0,
+        clipBehavior: Clip.antiAlias,
+        color: nir.surface,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(22),
+          side: BorderSide(color: nir.border),
+        ),
+      ),
+    );
+    final pad = EdgeInsets.all(narrow ? 12 : 20);
+
+    if (_focusMode) {
+      return Theme(
+        data: themed,
+        child: Scaffold(
+          appBar: AppBar(
+            leading: IconButton(
+              tooltip: 'Exit focus mode',
+              icon: const Icon(Icons.close_fullscreen_rounded),
+              onPressed: () => setState(() => _focusMode = false),
+            ),
+            title: Text(_tabLabel, overflow: TextOverflow.ellipsis),
+            actions: [
+              PopupMenuButton<_NironTab>(
+                tooltip: 'Switch module',
+                icon: const Icon(Icons.swap_horiz_rounded),
+                onSelected: _selectTab,
+                itemBuilder: (_) => [
+                  for (final t in _tabItems)
+                    PopupMenuItem(
+                      value: t.$1,
+                      child: Row(children: [
+                        Icon(t.$3, size: 18),
+                        const SizedBox(width: 10),
+                        Flexible(child: Text(t.$2)),
+                      ]),
+                    ),
+                ],
+              ),
+              Padding(
+                padding: const EdgeInsetsDirectional.only(end: 8),
+                child: TextButton.icon(
+                  onPressed: () => setState(() => _focusMode = false),
+                  icon: const Icon(Icons.fullscreen_exit_rounded),
+                  label: const Text('Exit focus'),
+                ),
+              ),
             ],
+          ),
+          body: SafeArea(
+            child: Center(
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 820),
+                child: ListView(padding: pad, children: _content(context)),
+              ),
+            ),
+          ),
+        ),
+      );
+    }
+
+    return Theme(
+      data: themed,
+      child: ShellScaffold(
+        title: 'NIR Intelligence · NIRON Workspace',
+        body: Center(
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 1100),
+            child: ListView(
+              padding: pad,
+              children: [
+                _header(context),
+                const SizedBox(height: 14),
+                _tabs(context),
+                const SizedBox(height: 14),
+                ..._content(context),
+              ],
+            ),
           ),
         ),
       ),
@@ -344,80 +412,113 @@ class _NironScreenState extends State<NironScreen> {
 
   Widget _header(BuildContext context) {
     final c = Theme.of(context).colorScheme;
+    final nir = context.nir;
+    final narrow = MediaQuery.sizeOf(context).width < 600;
+    final focusBtn = FilledButton.icon(
+      onPressed: () => setState(() => _focusMode = true),
+      icon: const Icon(Icons.center_focus_strong_rounded),
+      label: const Text('Focus Mode'),
+    );
+    final fullBtn = OutlinedButton.icon(
+      onPressed: _openFullNiron,
+      icon: const Icon(Icons.open_in_new_rounded),
+      label: const Text('Open full NIRON workspace'),
+    );
     return Container(
-      padding: EdgeInsets.all(MediaQuery.sizeOf(context).width < 380 ? 14 : 20),
+      padding: EdgeInsets.all(narrow ? 16 : 22),
       decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(20),
+        borderRadius: BorderRadius.circular(22),
         gradient: LinearGradient(
-          colors: [c.primary.withOpacity(.16), c.secondary.withOpacity(.08)],
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: [c.primary.withAlpha(24), Theme.of(context).scaffoldBackgroundColor],
         ),
-        border: Border.all(color: c.primary.withOpacity(.18)),
+        border: Border.all(color: nir.border),
       ),
-      child: Row(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Container(
-            width: 48,
-            height: 48,
-            decoration: BoxDecoration(color: c.primary.withOpacity(.14), borderRadius: BorderRadius.circular(14)),
-            child: Icon(Icons.spellcheck_rounded, color: c.primary, size: 28),
+          Row(
+            children: [
+              Container(
+                width: 52,
+                height: 52,
+                decoration: BoxDecoration(
+                  borderRadius: BorderRadius.circular(16),
+                  gradient: const LinearGradient(
+                    begin: Alignment.topLeft,
+                    end: Alignment.bottomRight,
+                    colors: [Color(0xFF5B5BF0), Color(0xFF3730A3)],
+                  ),
+                  boxShadow: [BoxShadow(color: c.primary.withAlpha(60), blurRadius: 14, offset: const Offset(0, 6))],
+                ),
+                child: const Icon(Icons.spellcheck_rounded, color: Colors.white, size: 28),
+              ),
+              const SizedBox(width: 14),
+              const Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text('NIRON', style: TextStyle(fontSize: 24, fontWeight: FontWeight.w800)),
+                    SizedBox(height: 2),
+                    Text('Grammar & Vocabulary Intelligence', style: TextStyle(fontSize: 13)),
+                  ],
+                ),
+              ),
+            ],
           ),
-          const SizedBox(width: 14),
-          const Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
+          const SizedBox(height: 16),
+          if (narrow) ...[
+            SizedBox(height: 52, child: focusBtn),
+            const SizedBox(height: 8),
+            SizedBox(height: 48, child: fullBtn),
+          ] else
+            Wrap(
+              spacing: 10,
+              runSpacing: 10,
               children: [
-                Text('NIRON', style: TextStyle(fontSize: 22, fontWeight: FontWeight.w800)),
-                SizedBox(height: 4),
-                Text('Grammar & Vocabulary Intelligence', style: TextStyle(fontSize: 13)),
+                SizedBox(height: 48, child: focusBtn),
+                SizedBox(height: 48, child: fullBtn),
               ],
             ),
-          ),
-          const Icon(Icons.auto_awesome, size: 22),
         ],
       ),
     );
   }
 
   Widget _tabs(BuildContext context) {
-    final tabs = [
-      (_NironTab.journey, 'Journey', Icons.route_outlined),
-      (_NironTab.core, 'Core', Icons.psychology_outlined),
-      (_NironTab.vocabulary, 'Vocabulary', Icons.menu_book_outlined),
-      (_NironTab.dictionary, 'Dictionary', Icons.import_contacts_outlined),
-      (_NironTab.dictionaryPlus, 'Dictionary+', Icons.library_books_outlined),
-      (_NironTab.learningLab, 'Learning Lab', Icons.science_outlined),
-      (_NironTab.vocabularyDrills, 'Adaptive Drills', Icons.quiz_outlined),
-      (_NironTab.grammarLab, 'Grammar Lab', Icons.rule_outlined),
-      (_NironTab.contextPractice, 'Context Practice', Icons.edit_note_outlined),
-      (_NironTab.vocabularyNetwork, 'Word Network', Icons.hub_outlined),
-      (_NironTab.adaptiveCoach, 'Adaptive Coach', Icons.auto_awesome_outlined),
-      (_NironTab.history, 'History', Icons.history),
-      (_NironTab.savedOutputs, 'Saved Outputs', Icons.bookmarks_outlined),
-      (_NironTab.dashboard, 'Progress', Icons.insights_outlined),
-      (_NironTab.backup, 'Backup', Icons.backup_outlined),
-    ];
-    return SingleChildScrollView(
-      scrollDirection: Axis.horizontal,
-      physics: const BouncingScrollPhysics(),
-      padding: const EdgeInsets.symmetric(horizontal: 2),
-      child: Row(
-        children: [
-          for (final item in tabs)
-            Padding(
-              padding: const EdgeInsetsDirectional.only(end: 8),
-              child: ChoiceChip(
-                selected: _tab == item.$1,
-                avatar: Icon(item.$3, size: 17),
-                label: Text(item.$2),
-                onSelected: (_) => setState(() {
-                  _tab = item.$1;
-                  _error = null;
-                  _successMessage = null;
-                }),
-              ),
+    final c = Theme.of(context).colorScheme;
+    final groups = <String>[];
+    for (final t in _tabItems) {
+      if (!groups.contains(t.$4)) groups.add(t.$4);
+    }
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        for (final g in groups) ...[
+          Padding(
+            padding: const EdgeInsets.only(top: 4, bottom: 6, left: 4, right: 4),
+            child: Text(
+              g.toUpperCase(),
+              style: TextStyle(fontSize: 11, fontWeight: FontWeight.w800, letterSpacing: .8, color: c.onSurfaceVariant),
             ),
+          ),
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            children: [
+              for (final item in _tabItems.where((t) => t.$4 == g))
+                ChoiceChip(
+                  selected: _tab == item.$1,
+                  avatar: Icon(item.$3, size: 17),
+                  label: Text(item.$2),
+                  onSelected: (_) => _selectTab(item.$1),
+                ),
+            ],
+          ),
+          const SizedBox(height: 8),
         ],
-      ),
+      ],
     );
   }
 
