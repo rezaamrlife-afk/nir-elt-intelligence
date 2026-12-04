@@ -3,6 +3,7 @@ import 'dart:math';
 import 'package:flutter/material.dart';
 import 'package:pdf/widgets.dart' as pw;
 import 'package:printing/printing.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
 import '../../services/nirev_service.dart';
 import '../shell/shell_scaffold.dart';
 
@@ -45,7 +46,11 @@ class _NirevScreenState extends State<NirevScreen> {
       await _loadClasses();
     } catch(e){if(mounted)setState(()=>status='NIREV data could not be loaded: $e');}
   }
-  bool get _validEmail=>RegExp(r'^[^\\s@]+@[^\\s@]+\\.[^\\s@]+
+  bool get _validEmail {
+    final value=email.text.trim();
+    final at=value.indexOf('@');
+    return at>0 && at==value.lastIndexOf('@') && value.substring(at+1).contains('.') && !value.contains(' ');
+  }
   Future<void> _loadClasses() async {
     final u=api.user;if(u==null)return;
     try{
