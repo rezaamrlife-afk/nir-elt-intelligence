@@ -206,7 +206,8 @@ class SettingsScreen extends StatelessWidget {
                 padding: const EdgeInsets.all(16),
                 decoration: BoxDecoration(
                   color: nir.surface,
-                  borderRadius: BorderRadius.circular(16),
+                  border: Border.all(color: nir.border),
+                  borderRadius: BorderRadius.circular(20),
                 ),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -214,11 +215,14 @@ class SettingsScreen extends StatelessWidget {
                     Row(
                       children: [
                         Container(
-                          width: 9,
-                          height: 9,
+                          width: 10,
+                          height: 10,
                           decoration: BoxDecoration(
                             shape: BoxShape.circle,
-                            color: app.ai.isLive ? context.cs.primary : nir.secondaryText,
+                            color: app.ai.isLive ? const Color(0xFF22C55E) : nir.secondaryText,
+                            boxShadow: app.ai.isLive
+                                ? [BoxShadow(color: const Color(0xFF22C55E).withAlpha(90), blurRadius: 8)]
+                                : null,
                           ),
                         ),
                         const SizedBox(width: 8),
@@ -362,20 +366,32 @@ class _Group extends StatelessWidget {
     final nir = context.nir;
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 16),
-      child: Material(
-        color: nir.surface.withAlpha(110),
-        clipBehavior: Clip.antiAlias,
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(16),
-          side: BorderSide(color: nir.border),
-        ),
-        child: Column(
-          children: [
-            for (var i = 0; i < children.length; i++) ...[
-              if (i > 0) Divider(height: 1, color: nir.border),
-              children[i],
-            ],
+      child: DecoratedBox(
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(20),
+          boxShadow: [
+            BoxShadow(
+              color: context.cs.primary.withAlpha(14),
+              blurRadius: 18,
+              offset: const Offset(0, 6),
+            ),
           ],
+        ),
+        child: Material(
+          color: nir.surface,
+          clipBehavior: Clip.antiAlias,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(20),
+            side: BorderSide(color: nir.border),
+          ),
+          child: Column(
+            children: [
+              for (var i = 0; i < children.length; i++) ...[
+                if (i > 0) Divider(height: 1, color: nir.border),
+                children[i],
+              ],
+            ],
+          ),
         ),
       ),
     );
