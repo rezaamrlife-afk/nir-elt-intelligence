@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
@@ -37,8 +38,9 @@ class NirevService {
   Future<void> signOut() async {
     await initialize(); await client.auth.signOut(); await (await SharedPreferences.getInstance()).remove(tokenKey);
   }
+  Uri get _apiUri => kIsWeb ? Uri.base.resolve('/nirev-api/groq') : Uri.parse('https://nirev-nir-academy-ai.vercel.app/api/groq');
   Future<String> ask(String system,String prompt) async {
-    final r=await http.post(Uri.parse('/nirev-api/groq'),headers:const {'Content-Type':'application/json'},
+    final r=await http.post(_apiUri,headers:const {'Content-Type':'application/json'},
       body:jsonEncode({'model':'openai/gpt-oss-120b','temperature':0.35,'max_tokens':3000,'messages':[{'role':'system','content':system},{'role':'user','content':prompt}]})).timeout(const Duration(seconds:75));
     final d=jsonDecode(r.body); if(d is! Map)throw const FormatException('Invalid NIREV response');
     if(r.statusCode<200||r.statusCode>=300)throw Exception(d['error']??'NIREV AI error');
