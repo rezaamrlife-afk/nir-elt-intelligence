@@ -242,24 +242,70 @@ class _NirevScreenState extends State<NirevScreen> {
     ]);
   }
   Widget _recordsBody(){
-    if(page=='Reports')return _content([const Text('Assessment Reports',style:TextStyle(fontSize:24,fontWeight:FontWeight.bold)),if(scores.isEmpty)const Text('No reports yet.'),...scores.map((s)=>Card(child:ExpansionTile(title:Text('${s['skill']} · ${s['score']}/100'),subtitle:Text('CEFR ${s['cefr_level']} · IELTS ${s['band']??s['details']?['ieltsBand']??'—'} · ${s['created_at']??''}'),children:[...(s['details']?['perQuestion'] as List? ?? const []).map((e){final q=Map<String,dynamic>.from(e as Map);return ListTile(title:Text(q['question']?.toString()??'Question'),subtitle:Text(q['rationale']?.toString()??''),trailing:Text('${q['normalised']??'—'}/100'));}),Align(alignment:Alignment.centerRight,child:TextButton.icon(onPressed:()=>_exportPdf(s),icon:const Icon(Icons.picture_as_pdf),label:const Text('Export PDF')))])))]);
-    final vals=scores.reversed.toList(),avg=scores.isEmpty?0.0:scores.map((e)=>(e['score'] as num?)?.toDouble()??0).reduce((a,b)=>a+b)/scores.length;
-    final bySkill=<String,List<double>>{};for(final s in scores){bySkill.putIfAbsent((s['skill']??'Other').toString(),()=>[]).add((s['score'] as num?)?.toDouble()??0);}
-    final trend=vals.length<2?0.0:((vals.last['score'] as num).toDouble()-(vals.first['score'] as num).toDouble())/(vals.length-1);
+    if(page=='Reports')return _content([
+      const Text('Assessment Reports',style:TextStyle(fontSize:24,fontWeight:FontWeight.bold)),
+      if(scores.isEmpty)const Text('No reports yet.'),
+      ...scores.map((s)=>Card(child:ExpansionTile(
+        title:Text('${s['skill']} · ${s['score']}/100'),
+        subtitle:Text('CEFR ${s['cefr_level']} · IELTS estimate ${s['band']??s['details']?['ieltsBand']??'—'} · ${s['created_at']??''}'),
+        children:[
+          ...(s['details']?['perQuestion'] as List? ?? const []).map((e){final q=Map<String,dynamic>.from(e as Map);return ListTile(title:Text(q['question']?.toString()??'Question'),subtitle:Text(q['rationale']?.toString()??''),trailing:Text('${q['normalised']??'—'}/100'));}),
+          Align(alignment:Alignment.centerRight,child:TextButton.icon(onPressed:()=>_exportPdf(s),icon:const Icon(Icons.picture_as_pdf),label:const Text('Export PDF')))
+        ]
+      )))
+    ]);
+    final vals=scores.reversed.toList();
+    final values=vals.map((e)=>(e['score'] as num?)?.toDouble()??0).toList();
+    final avg=values.isEmpty?0.0:values.reduce((a,b)=>a+b)/values.length;
+    final best=values.isEmpty?0.0:values.reduce(max);
+    final bySkill=<String,List<double>>{};
+    for(final row in scores){bySkill.putIfAbsent((row['skill']??'Other').toString(),()=>[]).add((row['score'] as num?)?.toDouble()??0);}
+    final trend=values.length<2?0.0:(values.last-values.first)/(values.length-1);
+    final consistency=values.length<2?0: max(0,100-sqrt(values.map((v)=>pow(v-avg,2)).reduce((a,b)=>a+b)/values.length).round());
+    final current=_cefr(avg);
+    const threshold={'A1':40.0,'A2':55.0,'B1':70.0,'B2':80.0,'C1':90.0,'C2':100.0};
+    const order=['A1','A2','B1','B2','C1','C2'];
+    final nextIndex=order.indexOf(current)+1;
+    final next=nextIndex<order.length?order[nextIndex]:null;
+    final target=next==null?100.0:threshold[next]!;
+    final slope=trend;
+    final sessionsPerWeek=trend < -1 ? 5 : trend.abs()<1 ? 4 : avg<60 ? 4 : 3;
+    final days=slope>0&&target>avg?max(1,(((target-avg)/slope)/sessionsPerWeek*7).ceil()):null;
+    final confidence=values.length<3?'low':values.length<10?'medium':'high';
+    final gaps=bySkill.entries.map((e){
+      final mean=e.value.reduce((a,b)=>a+b)/e.value.length;
+      final cefr=_cefr(mean);final i=order.indexOf(cefr)+1;
+      final goal=i<order.length?threshold[order[i]]!:100.0;
+      return {'skill':e.key,'average':mean,'gap':max(0,goal-mean)};
+    }).toList()..sort((a,b)=>(b['gap'] as num).compareTo(a['gap'] as num));
     return _content([
       Text(page,style:const TextStyle(fontSize:24,fontWeight:FontWeight.bold)),
-      Wrap(spacing:10,children:[_stat('Average',avg.toStringAsFixed(1)),_stat('Best',scores.isEmpty?'—':scores.map((e)=>(e['score'] as num).toDouble()).reduce(max).toStringAsFixed(1)),_stat('Sessions',scores.length.toString()),_stat('Trend',scores.length<2?'—':trend>=0?'+${trend.toStringAsFixed(1)}':'${trend.toStringAsFixed(1)}')]),
+      Wrap(spacing:10,runSpacing:10,children:[
+        _stat('Average',avg.toStringAsFixed(1)),
+        _stat('Best',values.isEmpty?'—':best.toStringAsFixed(1)),
+        _stat('Sessions',scores.length.toString()),
+        _stat('Consistency','${consistency}%'),
+      ]),
       if(page=='Progress')...[
-        const Text('CEFR progression',style:TextStyle(fontWeight:FontWeight.bold,fontSize:18)),
-        Text(scores.isEmpty?'Complete assessments to establish your level.':'Latest estimated CEFR: ${scores.first['cefr_level']??'—'}'),
-        const Text('Milestone guide: A1 0–39 · A2 40–54 · B1 55–69 · B2 70–79 · C1 80–89 · C2 90–100'),
-        if(scores.length>=2)Text('Recent score movement: ${trend>=0?'improving':'declining'} based on your saved results.')
+        const Text('Progress & CEFR prediction',style:TextStyle(fontWeight:FontWeight.bold,fontSize:18)),
+        Text('Current estimated level: $current'),
+        Text(next==null?'You have reached the highest CEFR level in this scoring model.':'Next milestone: $next · target score ${target.toStringAsFixed(0)}'),
+        Text(days==null?'A reliable date estimate is not available yet; keep completing assessments.':'Estimated time to next level: about $days days at $sessionsPerWeek sessions per week.'),
+        Text('Prediction confidence: $confidence · based on ${scores.length} completed assessments.'),
+        const Text('CEFR milestones'),
+        ...order.map((l){final reached=avg>=threshold[l]!;return Row(children:[Icon(reached?Icons.check_circle:Icons.radio_button_unchecked,size:18,color:reached?const Color(0xFFE87500):null),const SizedBox(width:8),Expanded(child:Text('$l · ${threshold[l]!.toStringAsFixed(0)} points')),Text(reached?'Reached':'In progress')]);}),
+        const Text('Recommended focus skills',style:TextStyle(fontWeight:FontWeight.bold)),
+        if(gaps.isEmpty)const Text('Complete more assessments to identify skill gaps.'),
+        ...gaps.take(2).map((g)=>Text('${g['skill']}: ${(g['average'] as num).toStringAsFixed(1)} average · ${(g['gap'] as num).toStringAsFixed(1)} points to next level')),
       ]else...[
         const Text('Performance by skill',style:TextStyle(fontWeight:FontWeight.bold,fontSize:18)),
-        ...bySkill.entries.map((e){final mean=e.value.reduce((a,b)=>a+b)/e.value.length;return Column(crossAxisAlignment:CrossAxisAlignment.start,children:[Text('${e.key} · ${mean.toStringAsFixed(1)}%'),LinearProgressIndicator(value:mean/100,color:const Color(0xFFE87500)),const SizedBox(height:8)]);})
+        ...bySkill.entries.map((e){final mean=e.value.reduce((a,b)=>a+b)/e.value.length;return Column(crossAxisAlignment:CrossAxisAlignment.start,children:[Text('${e.key} · ${mean.toStringAsFixed(1)}%'),LinearProgressIndicator(value:mean/100,color:const Color(0xFFE87500)),const SizedBox(height:8)]);}),
+        Text('Overall trajectory: ${trend>1?'improving':trend< -1?'declining':'stable'} · consistency $consistency%'),
+        const Text('Recent score history',style:TextStyle(fontWeight:FontWeight.bold)),
+        ...vals.take(12).map((e)=>Row(children:[SizedBox(width:100,child:Text((e['skill']??'Assessment').toString())),Expanded(child:LinearProgressIndicator(value:((e['score'] as num?)?.toDouble()??0)/100,color:const Color(0xFFE87500))),const SizedBox(width:8),Text('${e['score']}')]))
       ],
       const Text('Score history',style:TextStyle(fontWeight:FontWeight.bold,fontSize:18)),
-      ...vals.map(_scoreTile)
+      ...scores.map(_scoreTile)
     ]);
   }
   Widget _scoreTile(Map<String,dynamic> s)=>ListTile(leading:CircleAvatar(backgroundColor:const Color(0x22E87500),child:Text((s['score']??'—').toString())),title:Text('${s['skill']??'Assessment'}'),subtitle:Text('CEFR ${s['cefr_level']??'—'} · ${s['created_at']??''}'));
