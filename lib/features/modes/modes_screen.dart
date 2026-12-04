@@ -30,17 +30,29 @@ class ModesScreen extends StatelessWidget {
           itemBuilder: (_, i) {
             final m = kModes[i];
             final active = app.current.modeId == m.id;
-            return Material(
+            return DecoratedBox(
+              decoration: BoxDecoration(
+                borderRadius: BorderRadius.circular(20),
+                boxShadow: [
+                  BoxShadow(
+                    color: (active ? context.cs.primary : m.color).withAlpha(active ? 46 : 18),
+                    blurRadius: active ? 22 : 14,
+                    offset: const Offset(0, 6),
+                  ),
+                ],
+              ),
+              child: Material(
               color: nir.surface,
               shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(18),
+                borderRadius: BorderRadius.circular(20),
                 side: BorderSide(
-                  color: active ? context.cs.primary : Colors.transparent,
-                  width: 1.5,
+                  color: active ? context.cs.primary : nir.border,
+                  width: active ? 1.6 : 1,
                 ),
               ),
               child: InkWell(
-                borderRadius: BorderRadius.circular(18),
+                borderRadius: BorderRadius.circular(20),
+                hoverColor: m.color.withAlpha(16),
                 onTap: () {
                   if (m.id == 'niron') {
                     app.setSection(Section.niron);
@@ -53,12 +65,14 @@ class ModesScreen extends StatelessWidget {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      ModeAvatar(mode: m, size: 40),
-                      const SizedBox(height: 12),
+                      ModeAvatar(mode: m, size: 44),
+                      const SizedBox(height: 14),
                       Text(m.name,
-                          style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700)),
+                          style: const TextStyle(
+                              fontSize: 16.5, fontWeight: FontWeight.w800, letterSpacing: -0.2)),
+                      const SizedBox(height: 2),
                       Text(m.tagline,
-                          style: TextStyle(fontSize: 12, color: m.color)),
+                          style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: m.color)),
                       const SizedBox(height: 6),
                       Expanded(
                         child: Text(
@@ -72,6 +86,7 @@ class ModesScreen extends StatelessWidget {
                     ],
                   ),
                 ),
+              ),
               ),
             );
           },
