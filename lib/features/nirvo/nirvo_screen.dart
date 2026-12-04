@@ -506,10 +506,136 @@ class _NirvoScreenState extends State<NirvoScreen> {
     icon: Icon(_listening ? Icons.mic_off : Icons.mic),
     label: Text(_listening ? 'Stop listening' : 'Speak'));
 
+  String _tabLabel(_NirvoTab tab) => switch (tab) {
+    _NirvoTab.chat => 'Speaking Chat',
+    _NirvoTab.practice => 'Practice',
+    _NirvoTab.ielts => 'IELTS Mock Test',
+    _NirvoTab.learning => 'Learning Path',
+    _NirvoTab.progress => 'Dashboard',
+    _NirvoTab.account => 'Account',
+  };
+
+  IconData _tabIcon(_NirvoTab tab) => switch (tab) {
+    _NirvoTab.chat => Icons.forum_outlined,
+    _NirvoTab.practice => Icons.graphic_eq_rounded,
+    _NirvoTab.ielts => Icons.assignment_turned_in_outlined,
+    _NirvoTab.learning => Icons.route_outlined,
+    _NirvoTab.progress => Icons.insights_rounded,
+    _NirvoTab.account => Icons.person_outline_rounded,
+  };
+
+  Widget _workspaceHeader() {
+    final dark = Theme.of(context).brightness == Brightness.dark;
+    final accent = dark ? const Color(0xFFD4AF37) : const Color(0xFFA9233A);
+    final blush = dark ? const Color(0xFFE8A0A0) : const Color(0xFF7A1B2C);
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsetsDirectional.fromSTEB(18, 17, 18, 17),
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(22),
+        border: Border.all(color: accent.withOpacity(.30)),
+        gradient: LinearGradient(
+          begin: AlignmentDirectional.topStart,
+          end: AlignmentDirectional.bottomEnd,
+          colors: [
+            accent.withOpacity(dark ? .13 : .075),
+            Theme.of(context).colorScheme.surface,
+            blush.withOpacity(dark ? .07 : .035),
+          ],
+        ),
+      ),
+      child: Row(
+        children: [
+          Container(
+            width: 48, height: 48,
+            decoration: BoxDecoration(
+              shape: BoxShape.circle,
+              color: accent.withOpacity(.12),
+              border: Border.all(color: accent.withOpacity(.55)),
+              boxShadow: [BoxShadow(color: accent.withOpacity(.12), blurRadius: 18)],
+            ),
+            alignment: Alignment.center,
+            child: Text('N', style: TextStyle(
+              color: accent, fontSize: 25, fontWeight: FontWeight.w800,
+              fontFamily: 'serif', letterSpacing: 1.5,
+            )),
+          ),
+          const SizedBox(width: 13),
+          Expanded(child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text('NIRVO', style: TextStyle(
+                color: accent, fontSize: 23, fontWeight: FontWeight.w700,
+                letterSpacing: 4.2, fontFamily: 'serif',
+              )),
+              Text('S P E A K I N G   I N T E L L I G E N C E',
+                maxLines: 1, overflow: TextOverflow.ellipsis,
+                style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                  letterSpacing: 1.05, fontWeight: FontWeight.w700,
+                )),
+              const SizedBox(height: 4),
+              Text('AI speaking coach · NIR Academy',
+                style: Theme.of(context).textTheme.bodySmall),
+            ],
+          )),
+          const SizedBox(width: 8),
+          Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+              decoration: BoxDecoration(
+                color: accent.withOpacity(.12),
+                borderRadius: BorderRadius.circular(30),
+                border: Border.all(color: accent.withOpacity(.35)),
+              ),
+              child: Row(mainAxisSize: MainAxisSize.min, children: [
+                Icon(Icons.circle, size: 7, color: accent),
+                const SizedBox(width: 6),
+                Text('WORKSPACE', style: TextStyle(
+                  color: accent, fontSize: 9, letterSpacing: 1.1,
+                  fontWeight: FontWeight.w800,
+                )),
+              ]),
+            ),
+            const SizedBox(height: 6),
+            Text('${_sessions.length} saved sessions',
+              style: Theme.of(context).textTheme.labelSmall),
+          ]),
+        ],
+      ),
+    );
+  }
+
+  Widget _workspaceNavigation() => SizedBox(
+    height: 58,
+    child: ListView(
+      scrollDirection: Axis.horizontal,
+      padding: const EdgeInsetsDirectional.fromSTEB(16, 7, 16, 7),
+      children: [
+        for (final tab in _NirvoTab.values)
+          Padding(
+            padding: const EdgeInsetsDirectional.only(end: 8),
+            child: ChoiceChip(
+              avatar: Icon(_tabIcon(tab), size: 17),
+              label: Text(_tabLabel(tab)),
+              selected: _tab == tab,
+              showCheckmark: false,
+              onSelected: (_) => setState(() => _tab = tab),
+              padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 8),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(14),
+              ),
+            ),
+          ),
+      ],
+    ),
+  );
+
   Widget _chatTab() => Column(children: [
     Padding(
-      padding: const EdgeInsets.all(12),
-      child: Wrap(spacing: 8, runSpacing: 8, children: [
+      padding: const EdgeInsetsDirectional.fromSTEB(12, 10, 12, 4),
+      child: _card('Conversation Studio',
+        'Choose how NIRVO guides your speaking session.',
+        Wrap(spacing: 8, runSpacing: 8, children: [
         SizedBox(width: 120, child: _drop('CEFR', _level,
           ['A1','A2','B1','B2','C1','C2'], (v) => setState(() => _level = v!))),
         SizedBox(width: 175, child: _drop('Mode', _mode, _modes,
@@ -523,7 +649,7 @@ class _NirvoScreenState extends State<NirvoScreen> {
           (v) => setState(() => _language = v!))),
         SizedBox(width: 140, child: _drop('Voice', _accent, ['American','British'],
           (v) => setState(() => _accent = v!))),
-      ]),
+        ]),
     ),
     Padding(
       padding: const EdgeInsets.symmetric(horizontal: 12),
@@ -541,7 +667,50 @@ class _NirvoScreenState extends State<NirvoScreen> {
     ),
     Expanded(
       child: _chat.isEmpty
-        ? const Center(child: Text('Start speaking with NIRVO. Choose a topic, then speak or type.'))
+        ? Center(child: Padding(
+            padding: const EdgeInsets.all(20),
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 560),
+              child: Column(mainAxisSize: MainAxisSize.min, children: [
+                Container(
+                  width: 76, height: 76,
+                  decoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    color: Theme.of(context).colorScheme.primary.withOpacity(.10),
+                    border: Border.all(color: Theme.of(context).colorScheme.primary.withOpacity(.35)),
+                  ),
+                  child: Icon(Icons.graphic_eq_rounded, size: 34,
+                    color: Theme.of(context).colorScheme.primary),
+                ),
+                const SizedBox(height: 18),
+                Text('Your speaking space',
+                  style: Theme.of(context).textTheme.headlineSmall?.copyWith(
+                    fontWeight: FontWeight.w700, fontFamily: 'serif')),
+                const SizedBox(height: 7),
+                Text('Start with a topic below, or speak naturally. NIRVO will adapt to your CEFR level and selected coaching mode.',
+                  textAlign: TextAlign.center,
+                  style: Theme.of(context).textTheme.bodyMedium),
+                const SizedBox(height: 18),
+                Wrap(alignment: WrapAlignment.center, spacing: 8, runSpacing: 8,
+                  children: [
+                    for (final prompt in [
+                      'Talk about your daily routine',
+                      'Describe a memorable journey',
+                      'Discuss a future career goal',
+                    ])
+                      ActionChip(
+                        avatar: const Icon(Icons.auto_awesome_outlined, size: 16),
+                        label: Text(prompt),
+                        onPressed: _busy ? null : () {
+                          _message.text = prompt;
+                          _send();
+                        },
+                      ),
+                  ],
+                ),
+              ]),
+            ),
+          ))
         : ListView(padding: const EdgeInsets.all(16), children: [
           for (final message in _chat)
             Align(
@@ -549,14 +718,38 @@ class _NirvoScreenState extends State<NirvoScreen> {
                 ? AlignmentDirectional.centerEnd : AlignmentDirectional.centerStart,
               child: Container(
                 constraints: const BoxConstraints(maxWidth: 760),
-                margin: const EdgeInsets.only(bottom: 10),
-                padding: const EdgeInsets.all(14),
+                margin: const EdgeInsets.only(bottom: 12),
+                padding: const EdgeInsets.all(15),
                 decoration: BoxDecoration(
+                  gradient: message['role'] == 'user'
+                    ? LinearGradient(colors: [
+                        Theme.of(context).colorScheme.primaryContainer,
+                        Theme.of(context).colorScheme.primaryContainer.withOpacity(.82),
+                      ])
+                    : null,
                   color: message['role'] == 'user'
-                    ? Theme.of(context).colorScheme.primaryContainer
-                    : Theme.of(context).colorScheme.surfaceContainerHighest,
-                  borderRadius: BorderRadius.circular(14)),
+                    ? null : Theme.of(context).colorScheme.surfaceContainerHighest,
+                  border: Border.all(
+                    color: Theme.of(context).colorScheme.outlineVariant.withOpacity(.65)),
+                  borderRadius: BorderRadius.only(
+                    topLeft: const Radius.circular(18),
+                    topRight: const Radius.circular(18),
+                    bottomLeft: Radius.circular(message['role'] == 'user' ? 18 : 5),
+                    bottomRight: Radius.circular(message['role'] == 'user' ? 5 : 18),
+                  ),
+                ),
                 child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Row(mainAxisSize: MainAxisSize.min, children: [
+                    Icon(message['role'] == 'user'
+                      ? Icons.person_outline_rounded : Icons.auto_awesome_rounded,
+                      size: 15, color: Theme.of(context).colorScheme.primary),
+                    const SizedBox(width: 6),
+                    Text(message['role'] == 'user' ? 'YOU' : 'NIRVO',
+                      style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                        letterSpacing: 1.1, fontWeight: FontWeight.w800,
+                        color: Theme.of(context).colorScheme.primary)),
+                  ]),
+                  const SizedBox(height: 7),
                   SelectableText(message['content']!),
                   if (message['role'] == 'assistant')
                     Align(alignment: AlignmentDirectional.centerEnd,
@@ -867,35 +1060,53 @@ class _NirvoScreenState extends State<NirvoScreen> {
   }
 
   @override
-  Widget build(BuildContext context) => ShellScaffold(
-    title: 'NIRVO | Speaking Intelligence',
-    body: Column(children: [
-      Padding(padding: const EdgeInsets.all(12), child: Wrap(
-        spacing: 8, runSpacing: 8,
-        children: [
-          for (final tab in _NirvoTab.values)
-            ChoiceChip(
-              label: Text(switch (tab) {
-                _NirvoTab.chat => 'Speaking Chat',
-                _NirvoTab.practice => 'Practice',
-                _NirvoTab.ielts => 'IELTS Mock Test',
-                _NirvoTab.learning => 'Learning Path',
-                _NirvoTab.progress => 'Dashboard',
-                _NirvoTab.account => 'Account',
-              }),
-              selected: _tab == tab,
-              onSelected: (_) => setState(() => _tab = tab),
-            ),
-        ],
-      )),
-      Expanded(child: switch (_tab) {
-        _NirvoTab.chat => _chatTab(),
-        _NirvoTab.practice => _practiceTab(),
-        _NirvoTab.ielts => _ieltsTab(),
-        _NirvoTab.learning => _learningTab(),
-        _NirvoTab.progress => _progressTab(),
-        _NirvoTab.account => _accountTab(),
-      }),
-    ]),
-  );
+  Widget build(BuildContext context) {
+    final base = Theme.of(context);
+    final dark = base.brightness == Brightness.dark;
+    final accent = dark ? const Color(0xFFD4AF37) : const Color(0xFFA9233A);
+    final blush = dark ? const Color(0xFFE8A0A0) : const Color(0xFF7A1B2C);
+    final scheme = base.colorScheme.copyWith(
+      primary: accent,
+      secondary: blush,
+    );
+    return Theme(
+      data: base.copyWith(
+        colorScheme: scheme,
+        inputDecorationTheme: base.inputDecorationTheme.copyWith(
+          filled: true,
+          fillColor: scheme.surfaceContainerHighest.withOpacity(.48),
+          border: OutlineInputBorder(
+            borderRadius: BorderRadius.circular(13),
+            borderSide: BorderSide(color: scheme.outlineVariant),
+          ),
+          enabledBorder: OutlineInputBorder(
+            borderRadius: BorderRadius.circular(13),
+            borderSide: BorderSide(color: scheme.outlineVariant),
+          ),
+          focusedBorder: OutlineInputBorder(
+            borderRadius: BorderRadius.circular(13),
+            borderSide: BorderSide(color: accent, width: 1.5),
+          ),
+        ),
+      ),
+      child: ShellScaffold(
+        title: 'NIRVO | Speaking Intelligence',
+        body: Column(children: [
+          Padding(
+            padding: const EdgeInsetsDirectional.fromSTEB(16, 14, 16, 4),
+            child: _workspaceHeader(),
+          ),
+          _workspaceNavigation(),
+          Expanded(child: switch (_tab) {
+            _NirvoTab.chat => _chatTab(),
+            _NirvoTab.practice => _practiceTab(),
+            _NirvoTab.ielts => _ieltsTab(),
+            _NirvoTab.learning => _learningTab(),
+            _NirvoTab.progress => _progressTab(),
+            _NirvoTab.account => _accountTab(),
+          }),
+        ]),
+      ),
+    );
+  }
 }
