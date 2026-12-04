@@ -650,6 +650,7 @@ class _NirvoScreenState extends State<NirvoScreen> {
         SizedBox(width: 140, child: _drop('Voice', _accent, ['American','British'],
           (v) => setState(() => _accent = v!))),
         ]),
+      ),
     ),
     Padding(
       padding: const EdgeInsets.symmetric(horizontal: 12),
