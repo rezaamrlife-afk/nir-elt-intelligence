@@ -157,8 +157,10 @@ class _NirvoScreenState extends State<NirvoScreen> {
   }
 
   String _spokenEnglish(String reply) {
-    if (_language != 'fa') return reply;
-    return reply.split(RegExp(r'\n\s*\n|\n')).first.trim();
+    final first = _language == 'fa'
+        ? reply.split(RegExp(r'\\n\\s*\\n|\\n')).first.trim()
+        : reply.trim();
+    return first.length > 600 ? first.substring(0, 600) : first;
   }
 
   Future<void> _speak(String reply) async {

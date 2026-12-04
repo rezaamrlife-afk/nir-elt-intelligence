@@ -43,11 +43,13 @@ class NirvoStore {
   Future<Map<String, dynamic>> memory() => _map(_memoryKey);
   Future<Map<String, dynamic>> learningPath() => _map(_pathKey);
 
-  Future<void> saveMemory(Map<String, dynamic> value) async =>
-      (await SharedPreferences.getInstance()).setString(_memoryKey, jsonEncode(value));
+  Future<void> saveMemory(Map<String, dynamic> value) async {
+    await (await SharedPreferences.getInstance()).setString(_memoryKey, jsonEncode(value));
+  }
 
-  Future<void> saveLearningPath(Map<String, dynamic> value) async =>
-      (await SharedPreferences.getInstance()).setString(_pathKey, jsonEncode(value));
+  Future<void> saveLearningPath(Map<String, dynamic> value) async {
+    await (await SharedPreferences.getInstance()).setString(_pathKey, jsonEncode(value));
+  }
 
   DateTime _time(Map<String, dynamic>? value) {
     final raw = value?['updatedAt'] ?? value?['createdAt'] ?? value?['lastPractice'];
