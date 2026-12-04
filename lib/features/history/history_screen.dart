@@ -62,8 +62,16 @@ class _HistoryScreenState extends State<HistoryScreen> {
                   fillColor: nir.surface,
                   contentPadding: const EdgeInsets.symmetric(vertical: 12),
                   border: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(14),
-                    borderSide: BorderSide.none,
+                    borderRadius: BorderRadius.circular(16),
+                    borderSide: BorderSide(color: nir.border),
+                  ),
+                  enabledBorder: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(16),
+                    borderSide: BorderSide(color: nir.border),
+                  ),
+                  focusedBorder: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(16),
+                    borderSide: BorderSide(color: context.cs.primary, width: 1.4),
                   ),
                 ),
               ),
@@ -81,8 +89,10 @@ class _HistoryScreenState extends State<HistoryScreen> {
                         if (r is String) return SectionLabel(r);
                         final c = r as Chat;
                         final mode = modeById(c.modeId);
-                        return ListTile(
-                          leading: ModeAvatar(mode: mode, size: 38),
+                        return Padding(
+                          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 1),
+                          child: ListTile(
+                          leading: ModeAvatar(mode: mode, size: 40),
                           title: Text(
                             c.title.isEmpty ? context.t('newChat') : c.title,
                             maxLines: 1,
@@ -99,6 +109,7 @@ class _HistoryScreenState extends State<HistoryScreen> {
                             onPressed: () => app.deleteChat(c.id),
                           ),
                           onTap: () => app.openChat(c.id),
+                          ),
                         );
                       },
                     ),
