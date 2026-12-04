@@ -77,6 +77,9 @@ class NirevService {
             await prefs.remove(emailKey);
           }
         } catch (_) {
+          if (client.auth.currentUser != null) {
+            await client.auth.signOut();
+          }
           await prefs.remove(tokenKey);
           await prefs.remove(emailKey);
         }
