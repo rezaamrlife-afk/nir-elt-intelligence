@@ -87,7 +87,7 @@ class _NirevScreenState extends State<NirevScreen> {
     finally{if(mounted)setState(()=>busy=false);}
   }
   Future<void> _next() async {
-    final q=questions[index],value=answer.text.trim();
+    final value=answer.text.trim();
     if(value.isEmpty){setState(()=>status='Please answer the question before continuing.');return;}
     answers[index]=value;
     if(index<questions.length-1){setState(() { index++; answer.text=answers[index]??''; status=''; });questionClock..reset()..start();return;}
