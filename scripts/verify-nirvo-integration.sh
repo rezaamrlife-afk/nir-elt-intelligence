@@ -8,9 +8,22 @@ test -s lib/features/nirvo/nirvo_embed_stub.dart
 grep -Fq "nirvo" lib/core/app_state.dart
 grep -Fq "Section.nirvo => const NirvoScreen()" lib/features/shell/home_router.dart
 grep -Fq "(Section.nirvo, Icons.record_voice_over_rounded, 'nav_nirvo')" lib/features/shell/shell_scaffold.dart
-grep -Fq "https://nirvo-nir-academy-ai.vercel.app/" lib/features/nirvo/nirvo_screen.dart
-grep -Fq "microphone; autoplay; clipboard-write; fullscreen" lib/features/nirvo/nirvo_embed_web.dart
-grep -Fq "LaunchMode.externalApplication" lib/features/nirvo/nirvo_embed_stub.dart
+grep -Fq "NirvoService" lib/features/nirvo/nirvo_screen.dart
+grep -Fq "NirvoAuthService" lib/features/nirvo/nirvo_screen.dart
+grep -Fq "NirvoVoiceService" lib/features/nirvo/nirvo_screen.dart
+grep -Fq "Speaking Coach" lib/features/nirvo/nirvo_screen.dart
+grep -Fq "Free Conversation" lib/features/nirvo/nirvo_service.dart
+grep -Fq "Roleplay" lib/features/nirvo/nirvo_service.dart
+grep -Fq "Vocabulary Focus" lib/features/nirvo/nirvo_service.dart
+grep -Fq "Weakness Focus" lib/features/nirvo/nirvo_service.dart
+grep -Fq "nirvo-nir-academy-ai.vercel.app/api/groq" api/nirvo/groq.js
+grep -Fq "nirvo-nir-academy-ai.vercel.app/api/tts" api/nirvo/tts.js
+grep -Fq "liixgxwpcxusocpixadt.supabase.co" lib/services/nirvo_auth_service.dart
+grep -Fq "from('sessions')" lib/services/nirvo_store.dart
+grep -Fq "nirvo_sessions" lib/services/nirvo_store.dart
+grep -Fq "playAudio" lib/services/nirvo_voice_service.dart
+! grep -q "niron_api_service.dart" lib/services/nirvo_service.dart
+! grep -q "nirvo_embed_" lib/features/nirvo/nirvo_screen.dart
 
 for key in "'nav_nirvo':"; do
   test "$(grep -Fc "$key" lib/core/l10n.dart)" -eq 5

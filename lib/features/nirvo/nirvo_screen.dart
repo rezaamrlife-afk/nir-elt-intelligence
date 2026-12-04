@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 
 import '../../services/nir_cloud_service.dart';
+import '../../services/nirvo_auth_service.dart';
 import '../../services/nirvo_service.dart';
 import '../../services/nirvo_store.dart';
 import '../../services/nirvo_voice_service.dart';
@@ -61,6 +62,7 @@ class _NirvoScreenState extends State<NirvoScreen> {
 
   String get _question => _questions[_part]!.first;
   bool get _signedIn => NirCloudService.instance.currentUser != null;
+  bool get _nirvoSignedIn => NirvoAuthService.instance.currentUser != null;
 
   @override
   void initState() {
@@ -70,6 +72,7 @@ class _NirvoScreenState extends State<NirvoScreen> {
   }
 
   Future<void> _restore() async {
+    try { await NirvoAuthService.instance.initialize(); } catch (_) {}
     if (NirCloudService.instance.currentUser != null) {
       try {
         await _store.syncCloud();
@@ -77,7 +80,7 @@ class _NirvoScreenState extends State<NirvoScreen> {
         // Local records remain available if cloud sync is temporarily offline.
       }
     }
-    final sessions = await _store.sessions();
+    final sessions = await _store.sessionsForDashboard();
     final memory = await _store.memory();
     final path = await _store.learningPath();
     if (!mounted) return;
@@ -118,12 +121,31 @@ class _NirvoScreenState extends State<NirvoScreen> {
     String type, List<Map<String, String>> transcript, String summary
   ) async {
     final now = DateTime.now();
-    await _store.saveSession({
+    final localSession = {
       'id': now.microsecondsSinceEpoch.toString(),
       'type': type, 'topic': _topic.text, 'level': _level,
       'createdAt': now.toIso8601String(), 'transcript': transcript,
       'summary': summary,
-    });
+    };
+    await _store.saveSession(localSession);
+    if (_nirvoSignedIn) {
+      try {
+        final remoteId = await _store.saveOriginalSession(
+          source: type == 'Speaking Chat' ? 'chat' : 'practice',
+          topic: type.startsWith('IELTS') ? '$type · ${_topic.text}' : _topic.text,
+          transcript: transcript.map((turn) =>
+            '${turn['role']}: ${turn['content']}').join('\\n'),
+          insight: summary,
+        );
+        if (remoteId != null) {
+          localSession['originalSessionId'] = remoteId.toString();
+          await _store.saveSession(localSession);
+        }
+      } catch (_) {
+        if (mounted) setState(() =>
+          _status = 'Saved on this device. Original NIRVO cloud history is temporarily unavailable.');
+      }
+    }
     if (_signedIn) {
       try { await _store.syncCloud(); } catch (_) {}
     }
@@ -281,15 +303,39 @@ class _NirvoScreenState extends State<NirvoScreen> {
 
   Future<void> _signIn({required bool create}) async {
     try {
-      final cloud = NirCloudService.instance;
+      final auth = NirvoAuthService.instance;
       if (create) {
-        await cloud.signUp(_email.text, _password.text,
-          displayName: _displayName.text);
+        await auth.signUp(_email.text, _password.text,
+          firstName: _displayName.text);
       } else {
-        await cloud.signIn(_email.text, _password.text);
+        await auth.signIn(_email.text, _password.text);
       }
-      await _syncNow();
-      if (mounted) setState(() => _status = 'Account connected.');
+      await _restore();
+      if (_signedIn) { try { await _store.syncCloud(); } catch (_) {} }
+      if (mounted) setState(() => _status = auth.currentUser == null
+        ? 'Check your email to confirm your NIRVO account.'
+        : 'Original NIRVO account connected.');
+    } catch (error) {
+      if (mounted) setState(() => _status = error.toString());
+    }
+  }
+
+  Future<void> _resetPassword() async {
+    try {
+      await NirvoAuthService.instance.resetPassword(_email.text);
+      if (mounted) setState(() => _status = 'Password reset email sent.');
+    } catch (error) {
+      if (mounted) setState(() => _status = error.toString());
+    }
+  }
+
+  Future<void> _saveNirvoProfile() async {
+    try {
+      await NirvoAuthService.instance.updateProfile({
+        'first_name': _displayName.text.trim(),
+        'pref_accent': _accent,
+      });
+      if (mounted) setState(() => _status = 'NIRVO profile updated.');
     } catch (error) {
       if (mounted) setState(() => _status = error.toString());
     }
@@ -541,29 +587,34 @@ class _NirvoScreenState extends State<NirvoScreen> {
   ]);
 
   Widget _accountTab() {
-    final user = NirCloudService.instance.currentUser;
+    final user = NirvoAuthService.instance.currentUser;
     return ListView(padding: const EdgeInsets.all(16), children: [
-      _card('NIRVO Account & Profile',
-        'Uses the secure NIR Intelligence account. NIRVO records remain in separate cloud collections.',
+      _card('Original NIRVO Account & Profile',
+        'Uses your existing NIRVO login and Supabase history. Existing account data is not migrated or overwritten.',
         Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           if (user != null) ...[
-            Text('Signed in as ${user.email ?? 'Account'}'),
-            const SizedBox(height: 12),
-            OutlinedButton.icon(
-              onPressed: _syncing ? null : _syncNow,
-              icon: _syncing
-                ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2))
-                : const Icon(Icons.sync),
-              label: const Text('Sync NIRVO data')),
+            Text('Signed in as ${user.email ?? 'NIRVO account'}'),
+            const SizedBox(height: 10),
+            TextField(controller: _displayName,
+              decoration: const InputDecoration(labelText: 'First name', border: OutlineInputBorder())),
+            const SizedBox(height: 10),
+            _drop('Speaking voice', _accent, ['American','British'],
+              (v) => setState(() => _accent = v!)),
+            const SizedBox(height: 10),
+            FilledButton(onPressed: _saveNirvoProfile,
+              child: const Text('Save NIRVO profile')),
             OutlinedButton.icon(
               onPressed: () async {
-                await NirCloudService.instance.signOut();
-                if (mounted) setState(() => _status = 'Signed out. Local NIRVO data is preserved.');
+                await NirvoAuthService.instance.signOut();
+                if (mounted) {
+                  setState(() => _status = 'NIRVO signed out. Saved local history is preserved.');
+                  await _restore();
+                }
               },
-              icon: const Icon(Icons.logout), label: const Text('Sign out')),
+              icon: const Icon(Icons.logout), label: const Text('Sign out of NIRVO')),
           ] else ...[
             TextField(controller: _displayName,
-              decoration: const InputDecoration(labelText: 'Display name', border: OutlineInputBorder())),
+              decoration: const InputDecoration(labelText: 'First name (for new account)', border: OutlineInputBorder())),
             const SizedBox(height: 10),
             TextField(controller: _email, keyboardType: TextInputType.emailAddress,
               decoration: const InputDecoration(labelText: 'Email', border: OutlineInputBorder())),
@@ -571,13 +622,28 @@ class _NirvoScreenState extends State<NirvoScreen> {
             TextField(controller: _password, obscureText: true,
               decoration: const InputDecoration(labelText: 'Password', border: OutlineInputBorder())),
             const SizedBox(height: 10),
-            Wrap(spacing: 8, children: [
+            Wrap(spacing: 8, runSpacing: 8, children: [
               FilledButton(onPressed: () => _signIn(create: false), child: const Text('Sign in')),
               OutlinedButton(onPressed: () => _signIn(create: true), child: const Text('Create account')),
+              TextButton(onPressed: _resetPassword, child: const Text('Forgot password?')),
             ]),
           ],
           const SizedBox(height: 12),
           Text(_status, style: TextStyle(color: Theme.of(context).colorScheme.error)),
+        ])),
+      _card('NIR Intelligence Cloud Sync',
+        _signedIn
+          ? 'Your NIRVO learning records can also sync to your signed-in NIR Intelligence account in isolated collections.'
+          : 'Sign in to NIR Intelligence from its Profile section to enable a second, isolated cloud backup.',
+        Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Text(_signedIn ? 'NIR Intelligence account connected.' : 'NIR Intelligence account not connected.'),
+          const SizedBox(height: 8),
+          OutlinedButton.icon(
+            onPressed: !_signedIn || _syncing ? null : _syncNow,
+            icon: _syncing
+              ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2))
+              : const Icon(Icons.sync),
+            label: const Text('Sync NIRVO learning data')),
         ])),
     ]);
   }
