@@ -87,13 +87,6 @@ class AppTheme {
       dividerColor: border,
       textTheme: textTheme,
       visualDensity: VisualDensity.standard,
-      pageTransitionsTheme: const PageTransitionsTheme(builders: {
-        TargetPlatform.android: ZoomPageTransitionsBuilder(),
-        TargetPlatform.iOS: CupertinoPageTransitionsBuilder(),
-        TargetPlatform.linux: ZoomPageTransitionsBuilder(),
-        TargetPlatform.macOS: CupertinoPageTransitionsBuilder(),
-        TargetPlatform.windows: ZoomPageTransitionsBuilder(),
-      }),
       extensions: [
         NirColors(sidebar: sidebar, surface: surface, secondaryText: secondary, border: border),
       ],
