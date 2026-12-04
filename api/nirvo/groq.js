@@ -29,7 +29,8 @@ module.exports = async function handler(req, res) {
         'Content-Type': 'application/json',
         'Accept': 'application/json',
         // The original API deliberately accepts only its own production origin.
-        'Origin': TRUSTED_ORIGIN,\n        'X-Forwarded-For': ip
+        'Origin': TRUSTED_ORIGIN,
+        'X-Forwarded-For': ip
       },
       body: JSON.stringify(body)
     });
