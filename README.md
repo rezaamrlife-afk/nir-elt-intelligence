@@ -26,12 +26,13 @@ These chat modes use the shared Groq-backed chat service with mode-specific guid
 
 ### NIRVO Speaking Intelligence workspace
 
-- Dedicated NIRVO navigation and workspace inside NIR Intelligence.
-- Embeds the original NIRVO application at `https://nirvo-nir-academy-ai.vercel.app/` on web, with microphone, autoplay and clipboard permissions.
-- On Android and other non-web targets, opens the original secure NIRVO workspace in the platform browser.
-- Preserves original NIRVO sign-in, Google OAuth, password reset, speaking chat, live voice, Gemini TTS, speech practice, IELTS Speaking Parts 1–3, learning memory, learning path, dashboard, progress, profile and preferences.
-- NIRVO keeps its original Supabase project, user identity, session archive and server-side Groq/Gemini credentials. No cross-project identity linking, data copying or database migration is performed.
-- The shared NIRVO chat mode remains available separately; the dedicated workspace provides access to the full original feature set.
+- Native Flutter workspace inside NIR Intelligence; the original standalone NIRVO application remains unchanged.
+- Speaking Coach, Free Conversation, Roleplay, Vocabulary Focus, Weakness Focus, Smart Actions, speech recognition and Gemini TTS.
+- Speaking Practice, IELTS Speaking Parts 1–3, learning memory, adaptive CEFR path, session dashboard and progress history.
+- Original NIRVO email/password authentication and existing `sessions` history remain connected to the original NIRVO Supabase project. Existing records are read without migration or schema changes.
+- Groq and Gemini TTS requests pass through same-origin serverless bridges to the original NIRVO backend; provider keys and rate limits remain server-side.
+- When the learner is also signed in to NIR Intelligence, NIRVO learning data can be backed up in isolated `nirvo_*` collections using the existing NIR Intelligence records table. No SQL or schema changes are made.
+- NIRON, NIRA and NIRVE workspaces and their storage remain separate.
 
 ### NIRON workspace
 
