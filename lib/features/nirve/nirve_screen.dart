@@ -793,6 +793,58 @@ class _NirveScreenState extends State<NirveScreen> {
       icon: const Icon(Icons.center_focus_strong_rounded, size: 18),
       label: const Text('Focus mode'),
     );
+    if (narrow) {
+      return Container(
+        width: double.infinity,
+        padding: const EdgeInsets.fromLTRB(12, 10, 10, 10),
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(20),
+          gradient: LinearGradient(
+            begin: Alignment.topLeft,
+            end: Alignment.bottomRight,
+            colors: [colors.primary.withAlpha(24), Theme.of(context).scaffoldBackgroundColor],
+          ),
+          border: Border.all(color: Theme.of(context).dividerColor),
+        ),
+        child: Row(children: [
+          Container(
+            width: 40,
+            height: 40,
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(12),
+              gradient: const LinearGradient(
+                begin: Alignment.topLeft,
+                end: Alignment.bottomRight,
+                colors: [Color(0xFF5B5BF0), Color(0xFF3730A3)],
+              ),
+            ),
+            child: const Icon(Icons.edit_note_rounded, color: Colors.white, size: 23),
+          ),
+          const SizedBox(width: 10),
+          const Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text('NIRVE', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800, letterSpacing: 1)),
+                Text('Writing Intelligence', maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 12)),
+              ],
+            ),
+          ),
+          IconButton.filledTonal(
+            tooltip: 'New analysis',
+            onPressed: _busy ? null : () => setState(() => _tab = 0),
+            icon: const Icon(Icons.add_rounded),
+          ),
+          const SizedBox(width: 4),
+          FilledButton.icon(
+            onPressed: () => setState(() => _nirveFocus = true),
+            icon: const Icon(Icons.center_focus_strong_rounded, size: 18),
+            label: const Text('Focus'),
+          ),
+        ]),
+      );
+    }
     return Container(
       width: double.infinity,
       padding: EdgeInsets.all(narrow ? 16 : 20),
@@ -858,10 +910,8 @@ class _NirveScreenState extends State<NirveScreen> {
       (Icons.trending_up_rounded, 'Progress Tracking'),
       (Icons.menu_book_rounded, 'Expert Feedback'),
     ];
-    return Wrap(
-      spacing: 8,
-      runSpacing: 6,
-      children: [
+    final narrowStrip = MediaQuery.sizeOf(context).width < 600;
+    final chips = <Widget>[
         for (final item in items)
           Container(
             padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
@@ -876,8 +926,16 @@ class _NirveScreenState extends State<NirveScreen> {
               Text(item.$2, style: Theme.of(context).textTheme.labelSmall),
             ]),
           ),
-      ],
-    );
+    ];
+    if (narrowStrip) {
+      return SingleChildScrollView(
+        scrollDirection: Axis.horizontal,
+        child: Row(children: [
+          for (final c in chips) Padding(padding: const EdgeInsetsDirectional.only(end: 8), child: c),
+        ]),
+      );
+    }
+    return Wrap(spacing: 8, runSpacing: 6, children: chips);
   }
 
   Widget _performanceOverview() {
@@ -955,14 +1013,16 @@ class _NirveScreenState extends State<NirveScreen> {
 
   Widget _nirveTabs() {
     return Wrap(
-      spacing: 8,
-      runSpacing: 8,
+      spacing: 6,
+      runSpacing: 4,
       children: [
         for (final item in _nirveTabItems)
           ChoiceChip(
             selected: _tab == item.$1,
             avatar: Icon(item.$3, size: 17),
             label: Text(item.$2),
+            visualDensity: VisualDensity.compact,
+            materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
             onSelected: _busy ? null : (_) => setState(() => _tab = item.$1),
           ),
       ],
