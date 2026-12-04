@@ -530,8 +530,8 @@ class _NirvoScreenState extends State<NirvoScreen> {
 
   Widget _workspaceHeader() {
     final dark = Theme.of(context).brightness == Brightness.dark;
-    final accent = dark ? const Color(0xFFD4AF37) : const Color(0xFFA9233A);
-    final blush = dark ? const Color(0xFFE8A0A0) : const Color(0xFF7A1B2C);
+    final accent = Theme.of(context).colorScheme.primary;
+    final blush = Theme.of(context).colorScheme.secondary;
     return Container(
       width: double.infinity,
       padding: const EdgeInsetsDirectional.fromSTEB(18, 17, 18, 17),
@@ -586,8 +586,14 @@ class _NirvoScreenState extends State<NirvoScreen> {
             ],
           )),
         ]);
+        final focusBtn = FilledButton.icon(
+          onPressed: () => setState(() => _immersive = true),
+          icon: const Icon(Icons.center_focus_strong_rounded, size: 18),
+          label: const Text('Focus mode'),
+          style: FilledButton.styleFrom(visualDensity: VisualDensity.compact),
+        );
         final workspaceStatus = Column(
-          crossAxisAlignment: CrossAxisAlignment.end,
+          crossAxisAlignment: CrossAxisAlignment.start,
           mainAxisSize: MainAxisSize.min,
           children: [
             Container(
@@ -609,13 +615,6 @@ class _NirvoScreenState extends State<NirvoScreen> {
             const SizedBox(height: 6),
             Text('${_sessions.length} saved sessions',
               style: Theme.of(context).textTheme.labelSmall),
-            const SizedBox(height: 8),
-            FilledButton.tonalIcon(
-              onPressed: () => setState(() => _immersive = true),
-              icon: const Icon(Icons.center_focus_strong_rounded, size: 18),
-              label: const Text('Focus mode'),
-              style: FilledButton.styleFrom(visualDensity: VisualDensity.compact),
-            ),
           ],
         );
         if (compact) {
@@ -623,9 +622,14 @@ class _NirvoScreenState extends State<NirvoScreen> {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               brand,
-              const SizedBox(height: 10),
-              Align(alignment: AlignmentDirectional.centerEnd,
-                child: workspaceStatus),
+              const SizedBox(height: 12),
+              Row(children: [
+                Expanded(child: Align(
+                  alignment: AlignmentDirectional.centerStart,
+                  child: workspaceStatus)),
+                const SizedBox(width: 10),
+                focusBtn,
+              ]),
             ],
           );
         }
@@ -633,6 +637,8 @@ class _NirvoScreenState extends State<NirvoScreen> {
           Expanded(child: brand),
           const SizedBox(width: 12),
           workspaceStatus,
+          const SizedBox(width: 12),
+          focusBtn,
         ]);
       }),
     );
@@ -670,13 +676,14 @@ class _NirvoScreenState extends State<NirvoScreen> {
   );
 
   Widget _chatSettingsWrap(Widget settings) {
-    if (!_immersive) return Expanded(flex: 2, child: settings);
+    final compactScreen = MediaQuery.sizeOf(context).width < 600;
+    if (!_immersive && !compactScreen) return Expanded(flex: 2, child: settings);
     final toggle = Align(
       alignment: AlignmentDirectional.centerEnd,
       child: TextButton.icon(
         onPressed: () => setState(() => _showImmersiveSettings = !_showImmersiveSettings),
         icon: Icon(_showImmersiveSettings ? Icons.expand_less_rounded : Icons.tune_rounded, size: 18),
-        label: Text(_showImmersiveSettings ? 'Hide session settings' : 'Session settings'),
+        label: Text(_showImmersiveSettings ? 'Hide settings' : 'Session settings & quick actions'),
       ),
     );
     if (!_showImmersiveSettings) return toggle;
@@ -1134,8 +1141,8 @@ class _NirvoScreenState extends State<NirvoScreen> {
   Widget build(BuildContext context) {
     final base = Theme.of(context);
     final dark = base.brightness == Brightness.dark;
-    final accent = dark ? const Color(0xFFD4AF37) : const Color(0xFFA9233A);
-    final blush = dark ? const Color(0xFFE8A0A0) : const Color(0xFF7A1B2C);
+    final accent = base.colorScheme.primary;
+    final blush = base.colorScheme.secondary;
     final scheme = base.colorScheme.copyWith(
       primary: accent,
       secondary: blush,
