@@ -12,10 +12,14 @@ class NirevService {
   static const key='sb_publishable_CKMZ3EEdqPjgDMKO6gQuUQ_jIQtD2qO';
   static const tokenKey='nirev_original_refresh_token_v1';
   final client=SupabaseClient(url,key);
-  bool ready=false,loading=false;
+  bool ready=false;
+  Future<void>? _initializing;
   User? get user=>ready?client.auth.currentUser:null;
-  Future<void> initialize() async {
-    if(ready||loading)return; loading=true;
+  Future<void> initialize() {
+    if(ready)return Future<void>.value();
+    return _initializing ??= _initialize();
+  }
+  Future<void> _initialize() async {
     try {
       final p=await SharedPreferences.getInstance(), t=p.getString(tokenKey);
       if(t!=null&&t.isNotEmpty){try{await client.auth.setSession(t);}catch(_){await p.remove(tokenKey);}}
@@ -25,17 +29,31 @@ class NirevService {
         else if(s.event==AuthChangeEvent.signedOut){await prefs.remove(tokenKey);}
       });
       ready=true;
-    } finally {loading=false;}
+    } finally {_initializing=null;}
   }
   Future<void> signIn(String e,String p) async {
     await initialize(); final r=await client.auth.signInWithPassword(email:e.trim(),password:p);
     final t=r.session?.refreshToken; if(t!=null)await (await SharedPreferences.getInstance()).setString(tokenKey,t);
   }
-  Future<void> signUp(String e,String p,String n,String role) async {
-    await initialize(); final r=await client.auth.signUp(email:e.trim(),password:p,data:{'full_name':n.trim(),'role':role});
+  /// Returns true when Supabase created an authenticated session immediately.
+  /// Returns false when email confirmation is required; account creation still succeeded.
+  Future<bool> signUp(String e,String p,String n,String role) async {
+    await initialize();
+    final r=await client.auth.signUp(
+      email:e.trim(),
+      password:p,
+      data:{'full_name':n.trim(),'role':role},
+    );
     final t=r.session?.refreshToken;
-    if(t!=null){await (await SharedPreferences.getInstance()).setString(tokenKey,t);}
-    else{throw Exception('Check your email to confirm your NIREV account, then sign in.');}
+    if(t!=null&&t.isNotEmpty){
+      await (await SharedPreferences.getInstance()).setString(tokenKey,t);
+      return true;
+    }
+    return false;
+  }
+  Future<void> sendPasswordReset(String email) async {
+    await initialize();
+    await client.auth.resetPasswordForEmail(email.trim());
   }
   Future<void> signOut() async {
     await initialize(); await client.auth.signOut(); await (await SharedPreferences.getInstance()).remove(tokenKey);
