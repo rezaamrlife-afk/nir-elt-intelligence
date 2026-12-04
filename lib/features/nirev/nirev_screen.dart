@@ -18,31 +18,31 @@ class _NirevScreenState extends State<NirevScreen> {
   @override void initState(){super.initState();_load();}
   @override void dispose(){email.dispose();password.dispose();name.dispose();answer.dispose();super.dispose();}
   Future<void> _load() async {
-    try{await api.initialize();if(api.user!=null){final a=await api.rows('assessments'),s=await api.rows('scores');if(mounted)setState(()=>{assessments=a,scores=s});}}
+    try{await api.initialize();if(api.user!=null){final a=await api.rows('assessments'),s=await api.rows('scores');if(mounted)setState(() { assessments=a; scores=s; });}}
     catch(e){if(mounted)setState(()=>status=e.toString());}
   }
   Future<void> _auth() async {
-    setState(()=>{busy=true,status=''});
+    setState(() { busy=true; status=''; });
     try{if(signup){await api.signUp(email.text,password.text,name.text,role);}else{await api.signIn(email.text,password.text);}await _load();}
     catch(e){if(mounted)setState(()=>status=e.toString());}
     finally{if(mounted)setState(()=>busy=false);}
   }
   Future<void> _start() async {
-    setState(()=>{busy=true,status='',questions=[]});
+    setState(() { busy=true; status=''; questions=[]; });
     try{
       final raw=await api.ask('You are NIREV CEFR assessment designer. Return only JSON: {"questions":[{"question":"...","options":["..."],"rubric":"..."}]}.',
         'Create five '+skill+' questions at CEFR '+level+' for a '+type+' assessment. Use multiple choice where appropriate. Return valid JSON only.');
       final m=RegExp(r'\{[\s\S]*\}').firstMatch(raw);if(m==null)throw Exception('Question response invalid');
       final q=jsonDecode(m.group(0)!)['questions'];if(q is! List||q.isEmpty)throw Exception('No questions generated');
       final u=api.user!;final row=await api.client.from('assessments').insert({'user_id':u.id,'type':type,'skill':skill,'status':'active','started_at':DateTime.now().toUtc().toIso8601String()}).select().single();
-      if(mounted)setState(()=>{questions:q.whereType<Map>().map((e)=>Map<String,dynamic>.from(e)).toList(),assessmentId:row['id'].toString(),index=0,answers.clear(),page='Assessment'});
+      if(mounted)setState(() { questions=q.whereType<Map>().map((e)=>Map<String,dynamic>.from(e)).toList(); assessmentId=row['id'].toString(); index=0; answers.clear(); page='Assessment'; });
     }catch(e){if(mounted)setState(()=>status=e.toString());}
     finally{if(mounted)setState(()=>busy=false);}
   }
   Future<void> _next() async {
     answers[index]=answer.text.trim();
-    if(index<questions.length-1){setState(()=>{index++,answer.text=answers[index]??''});return;}
-    setState(()=>{busy=true,status='Scoring…'});
+    if(index<questions.length-1){setState(() { index++; answer.text=answers[index]??''; });return;}
+    setState(() { busy=true; status='Scoring…'; });
     try{
       final payload=questions.asMap().entries.map((e)=>{'question':e.value['question'],'answer':answers[e.key]??'','rubric':e.value['rubric']}).toList();
       final raw=await api.ask('You are NIREV scorer. Return JSON only: {"total_score":0,"cefr_level":"A1|A2|B1|B2|C1|C2","feedback":"...","breakdown":{}}. Score 0-100. Results are indicative, not official.',
@@ -51,7 +51,7 @@ class _NirevScreenState extends State<NirevScreen> {
       final d=Map<String,dynamic>.from(jsonDecode(m.group(0)!));final u=api.user!;
       await api.client.from('assessments').update({'status':'completed','completed_at':DateTime.now().toUtc().toIso8601String()}).eq('id',assessmentId!);
       await api.client.from('scores').insert({'user_id':u.id,'assessment_id':assessmentId,'skill':skill,'score':d['total_score']??0,'cefr_level':d['cefr_level']??level,'details':d});
-      await _load();if(mounted)setState(()=>{questions=[],page='Reports',status='Indicative result — not an official certification.'});
+      await _load();if(mounted)setState(() { questions=[]; page='Reports'; status='Indicative result — not an official certification.'; });
       if(mounted)showDialog(context:context,builder:(_)=>AlertDialog(title:const Text('NIREV result'),content:Text('Score: '+(d['total_score']??'—').toString()+'/100\nCEFR: '+(d['cefr_level']??level).toString()+'\n\n'+(d['feedback']??'').toString()),actions:[TextButton(onPressed:()=>Navigator.pop(context),child:const Text('Close'))]));
     }catch(e){if(mounted)setState(()=>status=e.toString());}
     finally{if(mounted)setState(()=>busy=false);}
