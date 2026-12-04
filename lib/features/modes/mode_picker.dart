@@ -24,7 +24,7 @@ void showModePicker(BuildContext context) {
               child: Align(
                 alignment: AlignmentDirectional.centerStart,
                 child: Text(ctx.t('chooseMode'),
-                    style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w600)),
+                    style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800, letterSpacing: -0.2)),
               ),
             ),
             Flexible(
@@ -33,7 +33,9 @@ void showModePicker(BuildContext context) {
                 children: [
                   for (final m in kModes)
                     ListTile(
-                      leading: ModeAvatar(mode: m, size: 38),
+                      selected: app.current.modeId == m.id,
+                      contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 2),
+                      leading: ModeAvatar(mode: m, size: 40),
                       title: Text(m.name, style: const TextStyle(fontWeight: FontWeight.w600)),
                       subtitle: Text(
                         '${m.tagline} · ${L.mode(ctx, m.id)}',
