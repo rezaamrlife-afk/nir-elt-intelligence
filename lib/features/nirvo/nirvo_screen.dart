@@ -35,6 +35,7 @@ class _NirvoScreenState extends State<NirvoScreen> {
   String _language = 'en', _accent = 'American';
   String _feedback = 'Concise corrections';
   String _practiceFeedback = '', _ieltsFeedback = '', _status = '';
+  Map<String, dynamic> _practiceResult = {};
   bool _busy = false, _listening = false, _voiceReady = false;
   bool _voiceConversation = false, _syncing = false;
   int _part = 1;
@@ -253,7 +254,7 @@ class _NirvoScreenState extends State<NirvoScreen> {
         'latestPracticeMemory': practiceMemory,
       };
       if (!mounted) return;
-      setState(() => _practiceFeedback = feedback);
+      setState(() { _practiceFeedback = feedback; _practiceResult = result; });
       await _store.saveMemory(_memory);
       await _save('Speaking Practice', [{'role': 'user', 'content': text}],
         feedback,
@@ -276,15 +277,9 @@ class _NirvoScreenState extends State<NirvoScreen> {
 
   String _formatPracticeFeedback(Map<String, dynamic> result) {
     final lines = <String>[];
-    final overall = result['overall_score'];
-    final grammar = result['grammar_score'];
     final vocabulary = result['vocabulary_score'];
-    lines.add('Overall: ${overall == null ? 'Not enough evidence' : '$overall/100'}');
-    lines.add('Grammar: ${grammar == null ? 'Not scored (short sample)' : '$grammar/100'}'
-      '${result['grammar_cefr'] == null ? '' : ' · ${result['grammar_cefr']}'}');
     lines.add('Vocabulary: ${vocabulary == null ? 'Not scored (short sample)' : '$vocabulary/100'}'
       '${result['vocabulary_cefr'] == null ? '' : ' · ${result['vocabulary_cefr']}'}');
-    lines.add('Speech clarity and fluency: Not acoustically measured from transcript.');
     final feedback = result['feedback'];
     if (feedback is List && feedback.isNotEmpty) {
       lines.add('');
@@ -525,6 +520,31 @@ class _NirvoScreenState extends State<NirvoScreen> {
     ),
   ]);
 
+  Widget _practiceScoreCard(String label, dynamic score, {String? note}) =>
+    SizedBox(width: 142, child: Card(
+      child: Padding(padding: const EdgeInsets.all(12), child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Text(label, style: Theme.of(context).textTheme.labelMedium),
+          const SizedBox(height: 8),
+          Text(score is num ? '${score.round()}/100' : '—',
+            style: Theme.of(context).textTheme.titleLarge
+              ?.copyWith(fontWeight: FontWeight.bold)),
+          if (note != null)
+            Text(note, style: Theme.of(context).textTheme.bodySmall),
+        ],
+      )),
+    ));
+
+  Widget _practiceScoreCards() => Wrap(spacing: 8, runSpacing: 8, children: [
+    _practiceScoreCard('Overall', _practiceResult['overall_score']),
+    _practiceScoreCard('Speech Clarity', _practiceResult['pronunciation_score'],
+      note: 'Not acoustically measured'),
+    _practiceScoreCard('Fluency', _practiceResult['fluency_score'],
+      note: 'Not acoustically measured'),
+    _practiceScoreCard('Grammar', _practiceResult['grammar_score'],
+      note: _practiceResult['grammar_cefr']?.toString()),
+  ]);
+
   Widget _practiceTab() => ListView(padding: const EdgeInsets.all(16), children: [
     _card('Speaking Practice',
       'Speak about a topic or paste a transcript for focused feedback.',
@@ -546,7 +566,15 @@ class _NirvoScreenState extends State<NirvoScreen> {
         ]),
         if (_confidence > 0)
           Text('Speech recognition confidence: ${(_confidence * 100).round()}% (not a pronunciation score)'),
-        const SizedBox(height: 12), _output(_practiceFeedback),
+        const SizedBox(height: 12),
+        if (_practiceResult.isNotEmpty) ...[
+          _practiceScoreCards(),
+          const Padding(
+            padding: EdgeInsets.symmetric(vertical: 8),
+            child: Text('Pronunciation estimate: spelling-based practice only. Audio-level pronunciation is not scored.'),
+          ),
+        ],
+        _output(_practiceFeedback),
       ])),
   ]);
 

@@ -134,7 +134,10 @@ Do not state that the learner mispronounced anything. Pronunciation notes must b
     final data = Map<String, dynamic>.from(decoded);
     int? cleanScore(dynamic value) {
       if (value is! num || !value.isFinite) return null;
-      return value.round().clamp(0, 100);
+      final rounded = value.round();
+      if (rounded < 0) return 0;
+      if (rounded > 100) return 100;
+      return rounded;
     }
     String? cleanLevel(dynamic value) {
       final text = value?.toString().toUpperCase().trim();
