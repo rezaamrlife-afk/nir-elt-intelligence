@@ -38,7 +38,9 @@ class _NirvoScreenState extends State<NirvoScreen> {
   Map<String, dynamic> _practiceResult = {};
   bool _busy = false, _listening = false, _voiceReady = false;
   bool _voiceConversation = false, _syncing = false;
-  int _part = 1;
+  int _part = 1, _questionIndex = 0, _ieltsSeconds = 0;
+  bool _ieltsPrep = false;
+  Timer? _ieltsTimer;
   double _confidence = 0;
   List<Map<String, dynamic>> _sessions = [];
   Map<String, dynamic> _memory = {}, _path = {};
@@ -61,7 +63,7 @@ class _NirvoScreenState extends State<NirvoScreen> {
       'Should schools focus more on practical skills?'],
   };
 
-  String get _question => _questions[_part]!.first;
+  String get _question => _questions[_part]![_questionIndex % _questions[_part]!.length];
   bool get _signedIn => NirCloudService.instance.currentUser != null;
   bool get _nirvoSignedIn => NirvoAuthService.instance.currentUser != null;
 
@@ -111,6 +113,7 @@ class _NirvoScreenState extends State<NirvoScreen> {
 
   @override
   void dispose() {
+    _ieltsTimer?.cancel();
     _message.dispose();
     _practice.dispose();
     _ielts.dispose();
@@ -326,6 +329,41 @@ class _NirvoScreenState extends State<NirvoScreen> {
       if (mounted) setState(() => _busy = false);
     }
   }
+
+  void _startIeltsTimer() {
+    _ieltsTimer?.cancel();
+    setState(() {
+      _ieltsPrep = _part == 2;
+      _ieltsSeconds = _part == 2 ? 60 : (_part == 1 ? 30 : 60);
+    });
+    _ieltsTimer = Timer.periodic(const Duration(seconds: 1), (timer) {
+      if (!mounted) { timer.cancel(); return; }
+      if (_ieltsSeconds <= 1) {
+        if (_ieltsPrep) {
+          setState(() { _ieltsPrep = false; _ieltsSeconds = 120; });
+        } else {
+          timer.cancel();
+          setState(() { _ieltsSeconds = 0; _status = 'IELTS response time is over. You can submit your answer for feedback.'; });
+        }
+      } else {
+        setState(() => _ieltsSeconds--);
+      }
+    });
+  }
+
+  void _nextIeltsQuestion() {
+    _ieltsTimer?.cancel();
+    setState(() {
+      _questionIndex = (_questionIndex + 1) % _questions[_part]!.length;
+      _ieltsSeconds = 0;
+      _ieltsPrep = false;
+      _ieltsFeedback = '';
+      _ielts.clear();
+    });
+  }
+
+  String get _ieltsTimerLabel =>
+      '${(_ieltsSeconds ~/ 60).toString().padLeft(2, '0')}:${(_ieltsSeconds % 60).toString().padLeft(2, '0')}';
 
   Future<void> _savePath() async {
     const levels = ['A1', 'A2', 'B1', 'B2', 'C1', 'C2'];
@@ -589,7 +627,25 @@ class _NirvoScreenState extends State<NirvoScreen> {
             ButtonSegment(value: 3, label: Text('Part 3')),
           ],
           selected: {_part},
-          onSelectionChanged: (s) => setState(() { _part = s.first; _ieltsFeedback = ''; })),
+          onSelectionChanged: (s) => setState(() {
+            _ieltsTimer?.cancel();
+            _part = s.first; _questionIndex = 0; _ieltsSeconds = 0;
+            _ieltsPrep = false; _ieltsFeedback = '';
+          })),
+        const SizedBox(height: 12),
+        Wrap(spacing: 8, runSpacing: 8, crossAxisAlignment: WrapCrossAlignment.center,
+          children: [
+            FilledButton.tonalIcon(
+              onPressed: _startIeltsTimer,
+              icon: const Icon(Icons.timer_outlined),
+              label: Text(_part == 2 ? 'Start 1-min prep + 2-min talk' : 'Start answer timer')),
+            if (_ieltsSeconds > 0)
+              Chip(label: Text('${_ieltsPrep ? 'Preparation' : 'Speaking'} · $_ieltsTimerLabel')),
+            OutlinedButton.icon(
+              onPressed: _nextIeltsQuestion,
+              icon: const Icon(Icons.skip_next),
+              label: const Text('Next question')),
+          ]),
         const SizedBox(height: 14),
         Container(width: double.infinity, padding: const EdgeInsets.all(14),
           decoration: BoxDecoration(
