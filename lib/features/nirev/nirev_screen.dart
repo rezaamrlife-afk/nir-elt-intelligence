@@ -153,7 +153,8 @@ class _NirevScreenState extends State<NirevScreen> {
       final ids=mem.map((e)=>e['student_id'].toString()).toList();
       final prof=ids.isEmpty?[]:await api.client.from('profiles').select('id,full_name,email,level').inFilter('id',ids);
       final scr=ids.isEmpty?[]:await api.client.from('scores').select('user_id,score,skill,cefr_level,created_at').inFilter('user_id',ids).order('created_at',ascending:false);
-      if(mounted)setState(() { members=mem.map((e)=>Map<String,dynamic>.from(e)).toList(); _classProfiles=prof.map((e)=>Map<String,dynamic>.from(e)).toList(); _classScores=scr.map((e)=>Map<String,dynamic>.from(e)).toList(); page='Class Details'; });
+      final asg=ids.isEmpty?[]:await api.client.from('assignments').select('id,student_id,skill,level,message,status,created_at').eq('teacher_id',api.user!.id).inFilter('student_id',ids).order('created_at',ascending:false);
+      if(mounted)setState(() { members=mem.map((e)=>Map<String,dynamic>.from(e)).toList(); _classProfiles=prof.map((e)=>Map<String,dynamic>.from(e)).toList(); _classScores=scr.map((e)=>Map<String,dynamic>.from(e)).toList(); _classAssignments=asg.map((e)=>Map<String,dynamic>.from(e)).toList(); page='Class Details'; });
     }catch(e){if(mounted)setState(()=>status='Could not load class: $e');}
   }
   List<Map<String,dynamic>> _classProfiles=[],_classScores=[],_classAssignments=[];

@@ -33,7 +33,9 @@ class NirevService {
   }
   Future<void> signUp(String e,String p,String n,String role) async {
     await initialize(); final r=await client.auth.signUp(email:e.trim(),password:p,data:{'full_name':n.trim(),'role':role});
-    final t=r.session?.refreshToken; if(t!=null)await (await SharedPreferences.getInstance()).setString(tokenKey,t);
+    final t=r.session?.refreshToken;
+    if(t!=null){await (await SharedPreferences.getInstance()).setString(tokenKey,t);}
+    else{throw Exception('Check your email to confirm your NIREV account, then sign in.');}
   }
   Future<void> signOut() async {
     await initialize(); await client.auth.signOut(); await (await SharedPreferences.getInstance()).remove(tokenKey);
