@@ -139,7 +139,7 @@ class _NirvoScreenState extends State<NirvoScreen> {
           source: type == 'Speaking Chat' ? 'chat' : 'practice',
           topic: type.startsWith('IELTS') ? '$type · ${_topic.text}' : _topic.text,
           transcript: transcript.map((turn) =>
-            '${turn['role']}: ${turn['content']}').join('\\n'),
+            '${turn['role']}: ${turn['content']}').join('\n'),
           insight: summary,
         );
         if (remoteId != null) {
