@@ -53,8 +53,14 @@ class NirevService {
       final savedEmail = prefs.getString(emailKey);
       if (_hasRecoveryCallback) _passwordRecoveryPending = true;
 
-      // A legacy refresh token without its account identity must not silently
+      // A legacy session without its account identity must not silently
       // restore a different NIREV user on a shared browser/device.
+      if (!_hasRecoveryCallback &&
+          !_passwordRecoveryPending &&
+          savedEmail == null &&
+          client.auth.currentUser != null) {
+        await client.auth.signOut();
+      }
       if (token != null && token.isNotEmpty && savedEmail == null) {
         await prefs.remove(tokenKey);
       } else if (!_hasRecoveryCallback &&
