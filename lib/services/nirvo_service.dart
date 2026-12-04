@@ -95,22 +95,72 @@ When feedback is requested, separate strengths, corrections with reasons, natura
 useful vocabulary and one practical next step. Do not add unsolicited tips in Free Conversation.''';
   }
 
-  Future<String> evaluatePractice({
+  Future<Map<String, dynamic>> evaluatePractice({
     required String transcript,
     required String level,
     required String focus,
   }) async {
     final result = await _postJson('/api/nirvo/groq', {
       'model': 'openai/gpt-oss-120b',
-      'max_tokens': 1400,
-      'temperature': 0.35,
+      'max_tokens': 1800,
+      'temperature': 0.3,
       'messages': [
-        {'role': 'system', 'content': 'You are NIRVO Speaking Practice assessor. Assess the transcript at CEFR A1-C2. Give strengths, evidence-based grammar and vocabulary corrections, fluency/coherence observations, natural alternatives, and targeted next steps. Do not claim acoustic pronunciation analysis. Clearly label any estimate as AI-generated and unofficial.'},
+        {'role': 'system', 'content': '''You are NIRVO's evidence-based English speaking practice assessor.
+Assess only what can be judged from the supplied transcript. Do not invent acoustic pronunciation
+or spoken-fluency evidence. Return ONLY valid JSON with this structure:
+{
+  "grammar_score": 0-100 or null,
+  "grammar_cefr": "A1|A2|B1|B2|C1|C2" or null,
+  "vocabulary_score": 0-100 or null,
+  "vocabulary_cefr": "A1|A2|B1|B2|C1|C2" or null,
+  "feedback": [{"type":"strength|improve","title":"...","detail":"..."}],
+  "encouragement": "one motivating sentence",
+  "pron_watch": [{"word":"exact word from transcript","tip":"spelling-based practice tip, max 15 words"}],
+  "memory": {
+    "mistakes": [{"category":"tense|agreement|articles|prepositions|word order|word choice|other","quote":"exact words from transcript","fix":"corrected words"}],
+    "new_words": ["up to five useful words or collocations"]
+  }
+}
+Use null for grammar under 10 words and vocabulary under 25 words. Give 3-4 useful feedback items.
+Do not state that the learner mispronounced anything. Pronunciation notes must be spelling-based only.'''},
         {'role': 'user', 'content': 'Learner level: $level\nFocus: $focus\nTranscript:\n$transcript'},
       ],
     });
-    return _content(result);
+    final raw = _content(result);
+    final match = RegExp(r'\\{[\\s\\S]*\\}').firstMatch(raw);
+    if (match == null) throw const NirvoApiException('NIRVO practice feedback was not valid JSON.');
+    final decoded = jsonDecode(match.group(0)!);
+    if (decoded is! Map) throw const NirvoApiException('NIRVO practice feedback was not a JSON object.');
+    final data = Map<String, dynamic>.from(decoded);
+    int? cleanScore(dynamic value) {
+      if (value is! num || !value.isFinite) return null;
+      return value.round().clamp(0, 100);
+    }
+    String? cleanLevel(dynamic value) {
+      final text = value?.toString().toUpperCase().trim();
+      return const ['A1','A2','B1','B2','C1','C2'].contains(text) ? text : null;
+    }
+    final words = transcript.trim().split(RegExp(r'\\s+')).where((w) => w.isNotEmpty).length;
+    final grammar = words >= 10 ? cleanScore(data['grammar_score']) : null;
+    final vocabulary = words >= 25 ? cleanScore(data['vocabulary_score']) : null;
+    final components = [grammar, vocabulary].whereType<int>().toList();
+    final overall = components.length >= 2
+        ? ((grammar! * 0.6 + vocabulary! * 0.4).round()) : null;
+    return {
+      'grammar_score': grammar,
+      'grammar_cefr': grammar == null ? null : cleanLevel(data['grammar_cefr']),
+      'vocabulary_score': vocabulary,
+      'vocabulary_cefr': vocabulary == null ? null : cleanLevel(data['vocabulary_cefr']),
+      'fluency_score': null,
+      'pronunciation_score': null,
+      'overall_score': overall,
+      'feedback': data['feedback'] is List ? data['feedback'] : const [],
+      'encouragement': data['encouragement']?.toString() ?? 'Keep practicing consistently.',
+      'pron_watch': data['pron_watch'] is List ? data['pron_watch'] : const [],
+      'memory': data['memory'] is Map ? Map<String, dynamic>.from(data['memory']) : <String, dynamic>{},
+    };
   }
+
 
   Future<String> evaluateIelts({
     required int part,

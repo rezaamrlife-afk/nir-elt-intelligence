@@ -123,14 +123,18 @@ class _NirvoScreenState extends State<NirvoScreen> {
   }
 
   Future<void> _save(
-    String type, List<Map<String, String>> transcript, String summary
-  ) async {
+    String type, List<Map<String, String>> transcript, String summary, {
+    Map<String, dynamic>? scores,
+    Map<String, dynamic>? memory,
+  }) async {
     final now = DateTime.now();
     final localSession = {
       'id': now.microsecondsSinceEpoch.toString(),
       'type': type, 'topic': _topic.text, 'level': _level,
       'createdAt': now.toIso8601String(), 'transcript': transcript,
       'summary': summary,
+      if (scores != null) 'scores': scores,
+      if (memory != null) 'memory': memory,
     };
     await _store.saveSession(localSession);
     if (_nirvoSignedIn) {
@@ -141,6 +145,8 @@ class _NirvoScreenState extends State<NirvoScreen> {
           transcript: transcript.map((turn) =>
             '${turn['role']}: ${turn['content']}').join('\n'),
           insight: summary,
+          scores: scores,
+          memory: memory,
         );
         if (remoteId != null) {
           localSession['originalSessionId'] = remoteId.toString();
@@ -234,9 +240,8 @@ class _NirvoScreenState extends State<NirvoScreen> {
     try {
       final result = await _api.evaluatePractice(
         transcript: text, level: _level, focus: _focus);
-      if (!mounted) return;
-      setState(() => _practiceFeedback = result);
-      await _save('Speaking Practice', [{'role': 'user', 'content': text}], result);
+      final feedback = _formatPracticeFeedback(result);
+      final practiceMemory = Map<String, dynamic>.from(result['memory'] as Map? ?? {});
       final weaknesses = List<String>.from(
         _memory['recurringWeaknesses'] ?? [])..add(_focus);
       _memory = {
@@ -245,8 +250,22 @@ class _NirvoScreenState extends State<NirvoScreen> {
         'updatedAt': DateTime.now().toIso8601String(),
         'recurringWeaknesses': weaknesses.toSet().toList(),
         'lastTranscript': text,
+        'latestPracticeMemory': practiceMemory,
       };
+      if (!mounted) return;
+      setState(() => _practiceFeedback = feedback);
       await _store.saveMemory(_memory);
+      await _save('Speaking Practice', [{'role': 'user', 'content': text}],
+        feedback,
+        scores: {
+          'overall': result['overall_score'],
+          'pronunciation': result['pronunciation_score'],
+          'fluency': result['fluency_score'],
+          'grammar': result['grammar_score'],
+          'vocabulary': result['vocabulary_score'],
+        },
+        memory: practiceMemory,
+      );
       if (_signedIn) { try { await _store.syncCloud(); } catch (_) {} }
     } catch (error) {
       if (mounted) setState(() => _status = error.toString());
@@ -254,6 +273,44 @@ class _NirvoScreenState extends State<NirvoScreen> {
       if (mounted) setState(() => _busy = false);
     }
   }
+
+  String _formatPracticeFeedback(Map<String, dynamic> result) {
+    final lines = <String>[];
+    final overall = result['overall_score'];
+    final grammar = result['grammar_score'];
+    final vocabulary = result['vocabulary_score'];
+    lines.add('Overall: ${overall == null ? 'Not enough evidence' : '$overall/100'}');
+    lines.add('Grammar: ${grammar == null ? 'Not scored (short sample)' : '$grammar/100'}'
+      '${result['grammar_cefr'] == null ? '' : ' · ${result['grammar_cefr']}'}');
+    lines.add('Vocabulary: ${vocabulary == null ? 'Not scored (short sample)' : '$vocabulary/100'}'
+      '${result['vocabulary_cefr'] == null ? '' : ' · ${result['vocabulary_cefr']}'}');
+    lines.add('Speech clarity and fluency: Not acoustically measured from transcript.');
+    final feedback = result['feedback'];
+    if (feedback is List && feedback.isNotEmpty) {
+      lines.add('');
+      lines.add('Detailed Feedback');
+      for (final item in feedback.whereType<Map>()) {
+        final title = item['title']?.toString() ?? '';
+        final detail = item['detail']?.toString() ?? '';
+        if (title.isNotEmpty || detail.isNotEmpty) lines.add('• $title: $detail');
+      }
+    }
+    final encouragement = result['encouragement']?.toString() ?? '';
+    if (encouragement.isNotEmpty) {
+      lines.add('');
+      lines.add(encouragement);
+    }
+    final watch = result['pron_watch'];
+    if (watch is List && watch.isNotEmpty) {
+      lines.add('');
+      lines.add('Spelling-based pronunciation practice');
+      for (final item in watch.whereType<Map>()) {
+        lines.add('• ${item['word']}: ${item['tip']}');
+      }
+    }
+    return lines.join('\\n');
+  }
+
 
   Future<void> _runIelts() async {
     final text = _ielts.text.trim();

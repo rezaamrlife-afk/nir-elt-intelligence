@@ -59,6 +59,8 @@ class NirvoStore {
     required String topic,
     required String transcript,
     required String insight,
+    Map<String, dynamic>? scores,
+    Map<String, dynamic>? memory,
   }) async {
     final auth = NirvoAuthService.instance;
     final user = auth.currentUser;
@@ -72,6 +74,12 @@ class NirvoStore {
       'transcript': cleanTranscript.length > 2000
           ? cleanTranscript.substring(0, 2000) : cleanTranscript,
       'insight': insight.trim().isEmpty ? null : insight.trim(),
+      if (scores != null) 'overall_score': scores['overall'],
+      if (scores != null) 'pronunciation_score': scores['pronunciation'],
+      if (scores != null) 'fluency_score': scores['fluency'],
+      if (scores != null) 'grammar_score': scores['grammar'],
+      if (scores != null) 'vocabulary_score': scores['vocabulary'],
+      if (memory != null && memory.isNotEmpty) 'memory': memory,
     }).select('id').single();
     return row['id'];
   }
