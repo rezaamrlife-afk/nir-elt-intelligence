@@ -162,7 +162,15 @@ class _ChatScreenState extends State<ChatScreen> {
           Container(
             decoration: BoxDecoration(
               color: nir.surface,
-              borderRadius: BorderRadius.circular(28),
+              borderRadius: BorderRadius.circular(26),
+              border: Border.all(color: nir.border),
+              boxShadow: [
+                BoxShadow(
+                  color: context.cs.primary.withAlpha(22),
+                  blurRadius: 24,
+                  offset: const Offset(0, 8),
+                ),
+              ],
             ),
             padding: const EdgeInsetsDirectional.only(start: 4, end: 6, top: 4, bottom: 4),
             child: Row(
@@ -315,9 +323,9 @@ class _Welcome extends StatelessWidget {
               Text(
                 mode.id == 'general' ? context.t('welcome') : mode.name,
                 textAlign: TextAlign.center,
-                style: const TextStyle(fontSize: 24, fontWeight: FontWeight.w700),
+                style: const TextStyle(fontSize: 28, fontWeight: FontWeight.w800, letterSpacing: -0.4, height: 1.2),
               ),
-              const SizedBox(height: 8),
+              const SizedBox(height: 10),
               Text(
                 L.mode(context, mode.id),
                 textAlign: TextAlign.center,
@@ -335,13 +343,16 @@ class _Welcome extends StatelessWidget {
                 Padding(
                   padding: const EdgeInsets.only(bottom: 8),
                   child: Material(
-                    color: Colors.transparent,
+                    color: nir.surface,
+                    elevation: 0,
+                    shadowColor: Colors.black,
                     shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(14),
+                      borderRadius: BorderRadius.circular(16),
                       side: BorderSide(color: nir.border),
                     ),
                     child: InkWell(
-                      borderRadius: BorderRadius.circular(14),
+                      borderRadius: BorderRadius.circular(16),
+                      hoverColor: context.cs.primary.withAlpha(14),
                       onTap: () => onPrompt(p),
                       child: Padding(
                         padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
@@ -462,8 +473,9 @@ class _MessageView extends StatelessWidget {
             child: Container(
               padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
               decoration: BoxDecoration(
-                color: nir.surface,
+                color: context.cs.primary.withAlpha(30),
                 borderRadius: BorderRadius.circular(20),
+                border: Border.all(color: context.cs.primary.withAlpha(56)),
               ),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
