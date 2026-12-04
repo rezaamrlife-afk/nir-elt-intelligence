@@ -33,6 +33,7 @@ class ShellScaffold extends StatelessWidget {
                 style:
                     const TextStyle(fontSize: 18, fontWeight: FontWeight.w600)),
         actions: actions,
+        shape: Border(bottom: BorderSide(color: nir.border)),
       );
 
       if (wide) {
@@ -115,11 +116,8 @@ class Sidebar extends StatelessWidget {
           ),
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: 12),
-            child: _SideTile(
-              icon: Icons.add_rounded,
+            child: _NewChatButton(
               label: context.t('newChat'),
-              selected: false,
-              outlined: true,
               onTap: () => _go(context, () => app.newChat()),
             ),
           ),
@@ -172,7 +170,7 @@ class Sidebar extends StatelessWidget {
               children: [
                 CircleAvatar(
                   radius: 16,
-                  backgroundColor: context.cs.primary.withAlpha(50),
+                  backgroundColor: context.cs.primary.withAlpha(46),
                   child: Text(
                     (app.profileName.isEmpty ? 'N' : app.profileName[0])
                         .toUpperCase(),
@@ -212,9 +210,9 @@ class _BrandLogo extends StatelessWidget {
       padding: const EdgeInsets.all(3),
       decoration: BoxDecoration(
         color: Theme.of(context).brightness == Brightness.dark
-            ? const Color(0xFF202A26)
-            : const Color(0xFFEAF3EE),
-        borderRadius: BorderRadius.circular(12),
+            ? const Color(0xFF1B1F33)
+            : const Color(0xFFECEEFF),
+        borderRadius: BorderRadius.circular(13),
         border: Border.all(color: context.nir.border),
       ),
       clipBehavior: Clip.antiAlias,
@@ -248,24 +246,23 @@ class _SideTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final nir = context.nir;
-    final onSurface = context.cs.onSurface;
-    final accent = Theme.of(context).brightness == Brightness.dark
-        ? const Color(0xFF65C995)
-        : const Color(0xFF18794E);
+    final accent = context.cs.primary;
 
     return Material(
-      color: selected ? accent.withAlpha(22) : Colors.transparent,
+      color: selected ? accent.withAlpha(30) : Colors.transparent,
       shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(12),
-        side: outlined ? BorderSide(color: nir.border) : BorderSide.none,
+        borderRadius: BorderRadius.circular(14),
+        side: outlined
+            ? BorderSide(color: nir.border)
+            : (selected ? BorderSide(color: accent.withAlpha(60)) : BorderSide.none),
       ),
       child: InkWell(
-        borderRadius: BorderRadius.circular(12),
+        borderRadius: BorderRadius.circular(14),
         splashFactory: NoSplash.splashFactory,
         splashColor: Colors.transparent,
         highlightColor: Colors.transparent,
-        hoverColor: Colors.transparent,
-        focusColor: Colors.transparent,
+        hoverColor: accent.withAlpha(14),
+        focusColor: accent.withAlpha(20),
         onTap: onTap,
         child: ConstrainedBox(
           constraints: const BoxConstraints(minHeight: 44),
@@ -286,14 +283,74 @@ class _SideTile extends StatelessWidget {
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: TextStyle(
-                      color: selected ? onSurface : null,
+                      color: selected ? accent : null,
                       fontSize: 14.5,
                       fontWeight:
-                          selected ? FontWeight.w600 : FontWeight.w400,
+                          selected ? FontWeight.w700 : FontWeight.w500,
                     ),
                   ),
                 ),
               ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Primary call-to-action in the sidebar: brand-gradient pill.
+class _NewChatButton extends StatelessWidget {
+  const _NewChatButton({required this.label, required this.onTap});
+  final String label;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return Material(
+      color: Colors.transparent,
+      child: Ink(
+        decoration: BoxDecoration(
+          gradient: const LinearGradient(
+            begin: Alignment.topLeft,
+            end: Alignment.bottomRight,
+            colors: [Color(0xFF5B5BF0), Color(0xFF3F3AC4)],
+          ),
+          borderRadius: BorderRadius.circular(14),
+          boxShadow: [
+            BoxShadow(
+              color: const Color(0xFF5B5BF0).withAlpha(64),
+              blurRadius: 14,
+              offset: const Offset(0, 5),
+            ),
+          ],
+        ),
+        child: InkWell(
+          borderRadius: BorderRadius.circular(14),
+          onTap: onTap,
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(minHeight: 46),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 14),
+              child: Row(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  const Icon(Icons.add_rounded, size: 20, color: Colors.white),
+                  const SizedBox(width: 8),
+                  Flexible(
+                    child: Text(
+                      label,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        color: Colors.white,
+                        fontWeight: FontWeight.w700,
+                        fontSize: 14.5,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
             ),
           ),
         ),
