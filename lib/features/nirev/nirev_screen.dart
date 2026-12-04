@@ -156,7 +156,7 @@ class _NirevScreenState extends State<NirevScreen> {
       if(mounted)setState(() { members=mem.map((e)=>Map<String,dynamic>.from(e)).toList(); _classProfiles=prof.map((e)=>Map<String,dynamic>.from(e)).toList(); _classScores=scr.map((e)=>Map<String,dynamic>.from(e)).toList(); page='Class Details'; });
     }catch(e){if(mounted)setState(()=>status='Could not load class: $e');}
   }
-  List<Map<String,dynamic>> _classProfiles=[],_classScores=[];
+  List<Map<String,dynamic>> _classProfiles=[],_classScores=[],_classAssignments=[];
   Future<void> _assign(Map<String,dynamic> student) async {
     var s='grammar',l='B1';final msg=TextEditingController();
     final chosen=await showDialog<Map<String,String>>(context:context,builder:(ctx)=>StatefulBuilder(builder:(ctx,setD)=>AlertDialog(title:Text('Assign to ${student['full_name']??'learner'}'),content:Column(mainAxisSize:MainAxisSize.min,children:[
@@ -311,7 +311,8 @@ class _NirevScreenState extends State<NirevScreen> {
       Expanded(child:Text(selectedClass?['name']?.toString()??'Class',style:const TextStyle(fontSize:23,fontWeight:FontWeight.bold))),
       TextButton(onPressed:()=>showDialog(context:context,builder:(_)=>AlertDialog(title:const Text('Class code'),content:SelectableText(selectedClass?['code']?.toString()??''),actions:[TextButton(onPressed:()=>Navigator.pop(context),child:const Text('Close'))])),child:const Text('Show code'))
     ]),
-    Text('${members.length} enrolled learners'),
+    Text('${members.length} enrolled learners · ${_classAssignments.length} assignments'),
+    if(_classScores.isNotEmpty)Text('Class average: ${(_classScores.map((e)=>(e['score'] as num).toDouble()).reduce((a,b)=>a+b)/_classScores.length).toStringAsFixed(1)}%'),
     if(members.isEmpty)const Text('No students have joined this class yet.'),
     ...members.map((m)=>_memberCard(m))
   ]);
@@ -322,11 +323,16 @@ class _NirevScreenState extends State<NirevScreen> {
     final own=_classScores.where((x)=>x['user_id']==id).toList();
     final avg=own.isEmpty?'—':(own.map((e)=>(e['score'] as num).toDouble()).reduce((a,b)=>a+b)/own.length).toStringAsFixed(1);
     final current=p['level']??(own.isNotEmpty?own.first['cefr_level']:'—');
-    return Card(child:ListTile(
-      title:Text((p['full_name']??p['email']??'Learner').toString()),
-      subtitle:Text('${own.length} assessments · average $avg · CEFR $current'),
-      trailing:IconButton(icon:const Icon(Icons.assignment_add),onPressed:()=>_assign(p.isEmpty?{'id':id}:p)),
-    ));
+    final bySkill=<String,List<double>>{};
+    for(final row in own){bySkill.putIfAbsent((row['skill']??'Other').toString(),()=>[]).add((row['score'] as num).toDouble());}
+    final history=_classAssignments.where((a)=>a['student_id']==id).toList();
+    return Card(child:Padding(padding:const EdgeInsets.all(12),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+      Row(children:[Expanded(child:Text((p['full_name']??p['email']??'Learner').toString(),style:const TextStyle(fontWeight:FontWeight.bold))),Text('CEFR $current')]),
+      Text('${own.length} assessments · average $avg'),
+      ...bySkill.entries.map((e){final mean=e.value.reduce((a,b)=>a+b)/e.value.length;return Padding(padding:const EdgeInsets.only(top:5),child:Row(children:[SizedBox(width:92,child:Text(e.key)),Expanded(child:LinearProgressIndicator(value:mean/100,color:const Color(0xFFE87500))),const SizedBox(width:8),Text(mean.toStringAsFixed(0))]));}),
+      if(history.isNotEmpty)Padding(padding:const EdgeInsets.only(top:8),child:Text('Assignments: ${history.map((a)=>'${a['skill']} ${a['level']} · ${a['status']}').join(' | ')}')),
+      Align(alignment:Alignment.centerRight,child:TextButton.icon(onPressed:()=>_assign(p.isEmpty?{'id':id}:p),icon:const Icon(Icons.assignment_add),label:const Text('Assign assessment')))
+    ])));
   }
   Widget _settingsBody()=>_content([
     const Text('Account Settings',style:TextStyle(fontSize:24,fontWeight:FontWeight.bold)),
