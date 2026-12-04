@@ -20,6 +20,7 @@ class NirevService {
   static const url = 'https://odzuzbazeysyxlwczjax.supabase.co';
   static const key = 'sb_publishable_CKMZ3EEdqPjgDMKO6gQuUQ_jIQtD2qO';
   static const tokenKey = 'nirev_original_refresh_token_v1';
+  static const emailKey = 'nirev_original_session_email_v1';
 
   final client = SupabaseClient(url, key);
   bool ready = false;
@@ -27,8 +28,7 @@ class NirevService {
   Future<void>? _initializing;
 
   User? get user => ready ? client.auth.currentUser : null;
-  bool get passwordRecoveryPending =>
-      _passwordRecoveryPending || _hasRecoveryCallback;
+  bool get passwordRecoveryPending => _passwordRecoveryPending;
 
   bool get _hasRecoveryCallback {
     if (!kIsWeb) return false;
@@ -50,16 +50,29 @@ class NirevService {
     try {
       final prefs = await SharedPreferences.getInstance();
       final token = prefs.getString(tokenKey);
+      final savedEmail = prefs.getString(emailKey);
+      if (_hasRecoveryCallback) _passwordRecoveryPending = true;
 
-      // Never overwrite the one-time recovery session with an older saved session.
-      if (!_hasRecoveryCallback &&
+      // A legacy refresh token without its account identity must not silently
+      // restore a different NIREV user on a shared browser/device.
+      if (token != null && token.isNotEmpty && savedEmail == null) {
+        await prefs.remove(tokenKey);
+      } else if (!_hasRecoveryCallback &&
           !_passwordRecoveryPending &&
           token != null &&
           token.isNotEmpty) {
         try {
           await client.auth.setSession(token);
+          final restoredEmail = client.auth.currentUser?.email?.toLowerCase();
+          if (restoredEmail == null ||
+              restoredEmail != savedEmail!.trim().toLowerCase()) {
+            await client.auth.signOut();
+            await prefs.remove(tokenKey);
+            await prefs.remove(emailKey);
+          }
         } catch (_) {
           await prefs.remove(tokenKey);
+          await prefs.remove(emailKey);
         }
       }
 
@@ -67,8 +80,13 @@ class NirevService {
         final refreshToken = state.session?.refreshToken;
         if (refreshToken != null && refreshToken.isNotEmpty) {
           await prefs.setString(tokenKey, refreshToken);
+          final sessionEmail = state.session?.user.email;
+          if (sessionEmail != null) {
+            await prefs.setString(emailKey, sessionEmail.toLowerCase());
+          }
         } else if (state.event == AuthChangeEvent.signedOut) {
           await prefs.remove(tokenKey);
+          await prefs.remove(emailKey);
         }
         if (state.event == AuthChangeEvent.passwordRecovery) {
           _passwordRecoveryPending = true;
@@ -88,8 +106,9 @@ class NirevService {
     );
     final refreshToken = result.session?.refreshToken;
     if (refreshToken != null && refreshToken.isNotEmpty) {
-      await (await SharedPreferences.getInstance())
-          .setString(tokenKey, refreshToken);
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setString(tokenKey, refreshToken);
+      await prefs.setString(emailKey, email.trim().toLowerCase());
     }
     _passwordRecoveryPending = false;
   }
@@ -110,8 +129,9 @@ class NirevService {
     );
     final refreshToken = result.session?.refreshToken;
     if (refreshToken != null && refreshToken.isNotEmpty) {
-      await (await SharedPreferences.getInstance())
-          .setString(tokenKey, refreshToken);
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setString(tokenKey, refreshToken);
+      await prefs.setString(emailKey, email.trim().toLowerCase());
       return true;
     }
     return false;
@@ -129,8 +149,12 @@ class NirevService {
     );
     final refreshToken = client.auth.currentSession?.refreshToken;
     if (refreshToken != null && refreshToken.isNotEmpty) {
-      await (await SharedPreferences.getInstance())
-          .setString(tokenKey, refreshToken);
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setString(tokenKey, refreshToken);
+      final currentEmail = client.auth.currentUser?.email;
+      if (currentEmail != null) {
+        await prefs.setString(emailKey, currentEmail.toLowerCase());
+      }
     }
     _passwordRecoveryPending = false;
   }
@@ -138,7 +162,9 @@ class NirevService {
   Future<void> signOut() async {
     await initialize();
     await client.auth.signOut();
-    await (await SharedPreferences.getInstance()).remove(tokenKey);
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.remove(tokenKey);
+    await prefs.remove(emailKey);
     _passwordRecoveryPending = false;
   }
 
