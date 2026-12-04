@@ -18,6 +18,8 @@ class NirvoScreen extends StatefulWidget {
 }
 
 class _NirvoScreenState extends State<NirvoScreen> {
+  bool _immersive = false;
+  bool _showImmersiveSettings = false;
   final _api = NirvoService();
   final _store = NirvoStore();
   final _voice = NirvoVoiceService();
@@ -607,6 +609,13 @@ class _NirvoScreenState extends State<NirvoScreen> {
             const SizedBox(height: 6),
             Text('${_sessions.length} saved sessions',
               style: Theme.of(context).textTheme.labelSmall),
+            const SizedBox(height: 8),
+            FilledButton.tonalIcon(
+              onPressed: () => setState(() => _immersive = true),
+              icon: const Icon(Icons.center_focus_strong_rounded, size: 18),
+              label: const Text('Focus mode'),
+              style: FilledButton.styleFrom(visualDensity: VisualDensity.compact),
+            ),
           ],
         );
         if (compact) {
@@ -660,10 +669,23 @@ class _NirvoScreenState extends State<NirvoScreen> {
     ),
   );
 
+  Widget _chatSettingsWrap(Widget settings) {
+    if (!_immersive) return Expanded(flex: 2, child: settings);
+    final toggle = Align(
+      alignment: AlignmentDirectional.centerEnd,
+      child: TextButton.icon(
+        onPressed: () => setState(() => _showImmersiveSettings = !_showImmersiveSettings),
+        icon: Icon(_showImmersiveSettings ? Icons.expand_less_rounded : Icons.tune_rounded, size: 18),
+        label: Text(_showImmersiveSettings ? 'Hide session settings' : 'Session settings'),
+      ),
+    );
+    if (!_showImmersiveSettings) return toggle;
+    return Expanded(flex: 2, child: Column(children: [toggle, Expanded(child: settings)]));
+  }
+
   Widget _chatTab() => Column(children: [
-    Expanded(
-      flex: 2,
-      child: SingleChildScrollView(
+    _chatSettingsWrap(
+      SingleChildScrollView(
         padding: const EdgeInsets.only(bottom: 8),
         child: Column(children: [
     Padding(
@@ -1118,9 +1140,25 @@ class _NirvoScreenState extends State<NirvoScreen> {
       primary: accent,
       secondary: blush,
     );
+    final tabBody = switch (_tab) {
+      _NirvoTab.chat => _chatTab(),
+      _NirvoTab.practice => _practiceTab(),
+      _NirvoTab.ielts => _ieltsTab(),
+      _NirvoTab.learning => _learningTab(),
+      _NirvoTab.progress => _progressTab(),
+      _NirvoTab.account => _accountTab(),
+    };
     return Theme(
       data: base.copyWith(
         colorScheme: scheme,
+        cardTheme: CardThemeData(
+          elevation: 0,
+          clipBehavior: Clip.antiAlias,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(22),
+            side: BorderSide(color: scheme.outlineVariant),
+          ),
+        ),
         inputDecorationTheme: base.inputDecorationTheme.copyWith(
           filled: true,
           fillColor: scheme.surfaceContainerHighest.withOpacity(.48),
@@ -1138,7 +1176,53 @@ class _NirvoScreenState extends State<NirvoScreen> {
           ),
         ),
       ),
-      child: ShellScaffold(
+      child: _immersive
+        ? Scaffold(
+            appBar: AppBar(
+              leading: IconButton(
+                tooltip: 'Exit focus mode',
+                icon: const Icon(Icons.close_fullscreen_rounded),
+                onPressed: () => setState(() => _immersive = false),
+              ),
+              title: Text('NIRVO · ${_tabLabel(_tab)}', overflow: TextOverflow.ellipsis),
+              actions: [
+                PopupMenuButton<_NirvoTab>(
+                  tooltip: 'Switch section',
+                  icon: const Icon(Icons.swap_horiz_rounded),
+                  onSelected: (t) => setState(() => _tab = t),
+                  itemBuilder: (_) => [
+                    for (final t in _NirvoTab.values)
+                      PopupMenuItem(
+                        value: t,
+                        child: Row(children: [
+                          Icon(_tabIcon(t), size: 18),
+                          const SizedBox(width: 10),
+                          Flexible(child: Text(_tabLabel(t))),
+                        ]),
+                      ),
+                  ],
+                ),
+                Padding(
+                  padding: const EdgeInsetsDirectional.only(end: 8),
+                  child: TextButton.icon(
+                    onPressed: () => setState(() => _immersive = false),
+                    icon: const Icon(Icons.fullscreen_exit_rounded),
+                    label: const Text('Exit focus'),
+                  ),
+                ),
+              ],
+            ),
+            body: SafeArea(
+              child: Align(
+                alignment: Alignment.topCenter,
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 860),
+                  child: tabBody,
+                ),
+              ),
+            ),
+          )
+        : ShellScaffold(
         title: 'NIRVO | Speaking Intelligence',
         body: SafeArea(
           child: Column(children: [
@@ -1147,14 +1231,7 @@ class _NirvoScreenState extends State<NirvoScreen> {
             child: _workspaceHeader(),
           ),
           _workspaceNavigation(),
-          Expanded(child: switch (_tab) {
-            _NirvoTab.chat => _chatTab(),
-            _NirvoTab.practice => _practiceTab(),
-            _NirvoTab.ielts => _ieltsTab(),
-            _NirvoTab.learning => _learningTab(),
-            _NirvoTab.progress => _progressTab(),
-            _NirvoTab.account => _accountTab(),
-          }),
+          Expanded(child: tabBody),
         ]),
         ),
       ),
