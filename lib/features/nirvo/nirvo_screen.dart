@@ -83,7 +83,12 @@ class _NirvoScreenState extends State<NirvoScreen> {
     final sessions = await _store.sessionsForDashboard();
     final memory = await _store.memory();
     final path = await _store.learningPath();
+    final user = NirvoAuthService.instance.currentUser;
     if (!mounted) return;
+    if (user != null) {
+      _displayName.text = user.userMetadata?['first_name']?.toString() ?? '';
+      _accent = user.userMetadata?['pref_accent'] == 'British' ? 'British' : 'American';
+    }
     setState(() {
       _sessions = sessions;
       _memory = memory;
