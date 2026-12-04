@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'nir_cloud_service.dart';
+import 'nirvo_auth_service.dart';
 
 /// Isolated NIRVO archive. Cloud rows use separate collection names in the
 /// existing NIR Intelligence records table; no schema or SQL change is needed.
@@ -62,13 +63,14 @@ class NirvoStore {
     final auth = NirvoAuthService.instance;
     final user = auth.currentUser;
     if (user == null) return null;
+    final cleanTranscript = transcript.trim();
     final row = await auth.client.from('sessions').insert({
       'user_id': user.id,
       'source': source,
       'topic': topic,
       'duration_sec': 0,
-      'transcript': transcript.trim().substring(
-        0, transcript.trim().length.clamp(0, 2000)),
+      'transcript': cleanTranscript.length > 2000
+          ? cleanTranscript.substring(0, 2000) : cleanTranscript,
       'insight': insight.trim().isEmpty ? null : insight.trim(),
     }).select('id').single();
     return row['id'];

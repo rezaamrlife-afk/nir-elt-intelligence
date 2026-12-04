@@ -149,7 +149,7 @@ class _NirvoScreenState extends State<NirvoScreen> {
     if (_signedIn) {
       try { await _store.syncCloud(); } catch (_) {}
     }
-    final sessions = await _store.sessions();
+    final sessions = await _store.sessionsForDashboard();
     if (mounted) setState(() => _sessions = sessions);
   }
 
