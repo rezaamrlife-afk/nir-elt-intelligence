@@ -63,9 +63,10 @@ class _NirevScreenState extends State<NirevScreen> {
     return error.toString().replaceFirst('Exception: ', '');
   }
   Future<void> _auth() async {
-    if(!_validEmail){setState(()=>status='Please enter a valid email address.');return;}
-    if(password.text.length<8){setState(()=>status='Password must contain at least 8 characters.');return;}
-    if(signup&&name.text.trim().isEmpty){setState(()=>status='Please enter your full name.');return;}
+    if(!_validEmail){setState(() { status='Please enter a valid email address.'; statusIsError=true; });return;}
+    if(password.text.isEmpty){setState(() { status='Please enter your password.'; statusIsError=true; });return;}
+    if(signup&&password.text.length<8){setState(() { status='Password must contain at least 8 characters for a new account.'; statusIsError=true; });return;}
+    if(signup&&name.text.trim().isEmpty){setState(() { status='Please enter your full name.'; statusIsError=true; });return;}
     setState(() { busy=true; status=''; statusIsError=true; });
     try{
       if(signup){
