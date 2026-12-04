@@ -93,11 +93,6 @@ Learning memory: ${jsonEncode(memory)}. Use it discreetly; never expose it as a 
 Be pedagogically supportive, accurate and concise. Never claim to hear pronunciation from text.
 When feedback is requested, separate strengths, corrections with reasons, natural phrasing,
 useful vocabulary and one practical next step. Do not add unsolicited tips in Free Conversation.''';
-Feedback preference: $feedbackPreference.
-Learning memory: ${jsonEncode(memory)}. Use it discreetly; never expose it as a data dump.
-Be pedagogically supportive, accurate and concise. Never claim to hear pronunciation from text.
-When feedback is requested, separate strengths, corrections with reasons, natural phrasing,
-useful vocabulary and one practical next step. Do not add unsolicited tips in Free Conversation.''';
   }
 
   Future<String> evaluatePractice({
