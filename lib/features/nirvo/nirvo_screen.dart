@@ -28,12 +28,19 @@ class _NirvoScreenState extends State<NirvoScreen> {
   final _email = TextEditingController();
   final _password = TextEditingController();
   final _displayName = TextEditingController();
+  final _lastName = TextEditingController();
+  final _nativeLanguage = TextEditingController();
+  final _purpose = TextEditingController();
   final List<Map<String, String>> _chat = [];
 
   _NirvoTab _tab = _NirvoTab.chat;
   String _level = 'B1', _mode = 'Speaking Coach', _focus = 'Grammar';
   String _language = 'en', _accent = 'American';
   String _feedback = 'Concise corrections';
+  String _currentLevel = 'B1', _targetLevel = 'B2';
+  String _dailyMinutes = '20', _weeklyDays = '5', _weeklySessions = '5';
+  String _profileFeedback = 'Balanced';
+  final Set<String> _profileFocus = {'Speaking', 'Vocabulary'};
   String _practiceFeedback = '', _ieltsFeedback = '', _status = '';
   Map<String, dynamic> _practiceResult = {};
   bool _busy = false, _listening = false, _voiceReady = false;
@@ -89,8 +96,24 @@ class _NirvoScreenState extends State<NirvoScreen> {
     final user = NirvoAuthService.instance.currentUser;
     if (!mounted) return;
     if (user != null) {
-      _displayName.text = user.userMetadata?['first_name']?.toString() ?? '';
-      _accent = user.userMetadata?['pref_accent'] == 'British' ? 'British' : 'American';
+      final metadata = user.userMetadata ?? {};
+      _displayName.text = metadata['first_name']?.toString() ?? '';
+      _lastName.text = metadata['last_name']?.toString() ?? '';
+      _nativeLanguage.text = metadata['native_language']?.toString() ?? '';
+      _purpose.text = metadata['goal_purpose']?.toString() ?? '';
+      _accent = metadata['pref_accent'] == 'British' ? 'British' : 'American';
+      _currentLevel = metadata['level_current']?.toString() ?? 'B1';
+      _targetLevel = metadata['level_target']?.toString() ?? 'B2';
+      _dailyMinutes = (metadata['goal_daily_min'] ?? 20).toString();
+      _weeklyDays = (metadata['goal_weekly_days'] ?? 5).toString();
+      _weeklySessions = (metadata['goal_weekly_sessions'] ?? 5).toString();
+      _profileFeedback = metadata['pref_feedback']?.toString() ?? 'Balanced';
+      final focus = metadata['goal_focus'];
+      if (focus is List) {
+        _profileFocus
+          ..clear()
+          ..addAll(focus.map((e) => e.toString()));
+      }
     }
     setState(() {
       _sessions = sessions;
@@ -121,6 +144,9 @@ class _NirvoScreenState extends State<NirvoScreen> {
     _email.dispose();
     _password.dispose();
     _displayName.dispose();
+    _lastName.dispose();
+    _nativeLanguage.dispose();
+    _purpose.dispose();
     unawaited(_voice.dispose());
     _api.dispose();
     super.dispose();
@@ -428,7 +454,17 @@ class _NirvoScreenState extends State<NirvoScreen> {
     try {
       await NirvoAuthService.instance.updateProfile({
         'first_name': _displayName.text.trim(),
+        'last_name': _lastName.text.trim(),
+        'native_language': _nativeLanguage.text.trim(),
+        'level_current': _currentLevel,
+        'level_target': _targetLevel,
+        'goal_purpose': _purpose.text.trim(),
+        'goal_daily_min': int.tryParse(_dailyMinutes),
+        'goal_weekly_days': int.tryParse(_weeklyDays),
+        'goal_weekly_sessions': int.tryParse(_weeklySessions),
+        'goal_focus': _profileFocus.toList(),
         'pref_accent': _accent,
+        'pref_feedback': _profileFeedback,
       });
       if (mounted) setState(() => _status = 'NIRVO profile updated.');
     } catch (error) {
@@ -744,11 +780,47 @@ class _NirvoScreenState extends State<NirvoScreen> {
             TextField(controller: _displayName,
               decoration: const InputDecoration(labelText: 'First name', border: OutlineInputBorder())),
             const SizedBox(height: 10),
+            TextField(controller: _lastName,
+              decoration: const InputDecoration(labelText: 'Last name', border: OutlineInputBorder())),
+            const SizedBox(height: 10),
+            TextField(controller: _nativeLanguage,
+              decoration: const InputDecoration(labelText: 'Native language', border: OutlineInputBorder())),
+            const SizedBox(height: 10),
+            _drop('Current CEFR level', _currentLevel, ['A1','A2','B1','B2','C1','C2'],
+              (v) => setState(() => _currentLevel = v!)),
+            const SizedBox(height: 10),
+            _drop('Target CEFR level', _targetLevel, ['A1','A2','B1','B2','C1','C2'],
+              (v) => setState(() => _targetLevel = v!)),
+            const SizedBox(height: 10),
+            TextField(controller: _purpose,
+              decoration: const InputDecoration(labelText: 'Learning purpose', border: OutlineInputBorder())),
+            const SizedBox(height: 10),
+            _drop('Daily goal (minutes)', _dailyMinutes, ['10','15','20','30','45','60'],
+              (v) => setState(() => _dailyMinutes = v!)),
+            const SizedBox(height: 10),
+            _drop('Weekly learning days', _weeklyDays, ['1','2','3','4','5','6','7'],
+              (v) => setState(() => _weeklyDays = v!)),
+            const SizedBox(height: 10),
+            _drop('Weekly sessions', _weeklySessions, ['1','2','3','4','5','6','7'],
+              (v) => setState(() => _weeklySessions = v!)),
+            const SizedBox(height: 10),
             _drop('Speaking voice', _accent, ['American','British'],
               (v) => setState(() => _accent = v!)),
             const SizedBox(height: 10),
+            _drop('Feedback style', _profileFeedback, ['Brief','Balanced','Detailed'],
+              (v) => setState(() => _profileFeedback = v!)),
+            const SizedBox(height: 10),
+            const Text('Focus areas'),
+            Wrap(spacing: 6, children: [
+              for (final area in ['Speaking','Grammar','Vocabulary','Fluency','Pronunciation','Confidence'])
+                FilterChip(label: Text(area), selected: _profileFocus.contains(area),
+                  onSelected: (selected) => setState(() {
+                    selected ? _profileFocus.add(area) : _profileFocus.remove(area);
+                  })),
+            ]),
+            const SizedBox(height: 10),
             FilledButton(onPressed: _saveNirvoProfile,
-              child: const Text('Save NIRVO profile')),
+              child: const Text('Save NIRVO profile & preferences')),
             OutlinedButton.icon(
               onPressed: () async {
                 await NirvoAuthService.instance.signOut();
