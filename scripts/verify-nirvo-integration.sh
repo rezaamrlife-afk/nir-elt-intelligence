@@ -12,10 +12,11 @@ grep -Fq "NirvoService" lib/features/nirvo/nirvo_screen.dart
 grep -Fq "NirvoAuthService" lib/features/nirvo/nirvo_screen.dart
 grep -Fq "NirvoVoiceService" lib/features/nirvo/nirvo_screen.dart
 grep -Fq "Speaking Coach" lib/features/nirvo/nirvo_screen.dart
-grep -Fq "Free Conversation" lib/features/nirvo/nirvo_service.dart
-grep -Fq "Roleplay" lib/features/nirvo/nirvo_service.dart
-grep -Fq "Vocabulary Focus" lib/features/nirvo/nirvo_service.dart
-grep -Fq "Weakness Focus" lib/features/nirvo/nirvo_service.dart
+grep -Fq "Free Conversation" lib/services/nirvo_service.dart
+grep -Fq "Roleplay" lib/services/nirvo_service.dart
+grep -Fq "Vocabulary Focus" lib/services/nirvo_service.dart
+grep -Fq "Weakness Focus" lib/services/nirvo_service.dart
+grep -Fq "Start 1-min prep + 2-min talk" lib/features/nirvo/nirvo_screen.dart
 grep -Fq "nirvo-nir-academy-ai.vercel.app/api/groq" api/nirvo/groq.js
 grep -Fq "nirvo-nir-academy-ai.vercel.app/api/tts" api/nirvo/tts.js
 grep -Fq "liixgxwpcxusocpixadt.supabase.co" lib/services/nirvo_auth_service.dart
