@@ -47,7 +47,7 @@ class _NirevScreenState extends State<NirevScreen> {
   }
   Future<void> _auth() async {
     if(email.text.trim().isEmpty||password.text.length<8){setState(()=>status='Enter a valid email and a password of at least 8 characters.');return;}
-    setState(()=>{busy=true,status=''});
+    setState(() { busy=true; status=''; });
     try{
       if(signup){if(name.text.trim().isEmpty)throw Exception('Enter your full name.');await api.signUp(email.text,password.text,name.text,role);}
       else{await api.signIn(email.text,password.text);}
@@ -69,7 +69,7 @@ class _NirevScreenState extends State<NirevScreen> {
   }
   Future<void> _start() async {
     final u=api.user;if(u==null)return;
-    setState(()=>{busy=true,status='',questions=[],answers.clear(),index=0});
+    setState(() { busy=true; status=''; questions=[]; answers.clear(); index=0; });
     try{
       final count=type=='practice'?5:type=='placement'?8:10;
       final recent=scores.where((s)=>s['skill']==skill).take(5).expand((s)=>(s['details']?['questions'] as List? ?? const [])).map((e)=>e.toString()).toList();
@@ -81,7 +81,7 @@ class _NirevScreenState extends State<NirevScreen> {
       final qs=parsed.take(count).map((e)=>Map<String,dynamic>.from(e as Map)).toList();
       for(final q in qs){q['text']??=q['question'];q['type']??='short-answer';q['options']??=null;q['rubric']??='Assess accuracy, range, appropriacy and completeness.';}
       final row=await api.client.from('assessments').insert({'user_id':u.id,'type':type,'skill':skill,'status':'active','started_at':DateTime.now().toUtc().toIso8601String()}).select().single();
-      if(mounted)setState(()=>{questions=qs,assessmentId=row['id'].toString(),page='Assessment',answer.clear()});
+      if(mounted)setState(() { questions=qs; assessmentId=row['id'].toString(); page='Assessment'; answer.clear(); });
       questionClock..reset()..start();
     }catch(e){if(mounted)setState(()=>status='Assessment could not start: $e');}
     finally{if(mounted)setState(()=>busy=false);}
@@ -90,8 +90,8 @@ class _NirevScreenState extends State<NirevScreen> {
     final q=questions[index],value=answer.text.trim();
     if(value.isEmpty){setState(()=>status='Please answer the question before continuing.');return;}
     answers[index]=value;
-    if(index<questions.length-1){setState(()=>{index++,answer.text=answers[index]??'',status=''});questionClock..reset()..start();return;}
-    questionClock.stop();setState(()=>{busy=true,status='Scoring each response…'});
+    if(index<questions.length-1){setState(() { index++; answer.text=answers[index]??''; status=''; });questionClock..reset()..start();return;}
+    questionClock.stop();setState(() { busy=true; status='Scoring each response…'; });
     try{
       final graded=<Map<String,dynamic>>[];
       for(var i=0;i<questions.length;i++){
@@ -111,7 +111,7 @@ class _NirevScreenState extends State<NirevScreen> {
       latestResult=Map<String,dynamic>.from(saved);
       if(assignmentId!=null){await api.client.from('assignments').update({'status':'completed'}).eq('id',assignmentId!);}
       await _load();
-      if(mounted)setState(()=>{questions=[],page='Reports',status='Assessment saved successfully.'});
+      if(mounted)setState(() { questions=[]; page='Reports'; status='Assessment saved successfully.'; });
       if(mounted)await showDialog(context:context,builder:(_)=>AlertDialog(title:const Text('NIREV assessment result'),content:Text('Score: ${total.toStringAsFixed(1)}/100\nCEFR: $cefr\nIELTS estimate: $band\n\n${graded.map((e)=>e['rationale']).join('\n\n')}\n\nIndicative assessment only; not an official IELTS certificate.'),actions:[TextButton(onPressed:()=>Navigator.pop(context),child:const Text('Close'))]));
     }catch(e){if(mounted)setState(()=>status=e.toString());}
     finally{if(mounted)setState(()=>busy=false);}
@@ -124,7 +124,7 @@ class _NirevScreenState extends State<NirevScreen> {
   String _ielts(double s)=>s>=95?'9.0':s>=87?'8.5':s>=80?'8.0':s>=73?'7.5':s>=66?'7.0':s>=60?'6.5':s>=53?'6.0':s>=46?'5.5':s>=40?'5.0':s>=33?'4.5':s>=26?'4.0':'3.5';
   Future<void> _abandon() async {
     if(assessmentId!=null){try{await api.client.from('assessments').update({'status':'abandoned','completed_at':DateTime.now().toUtc().toIso8601String()}).eq('id',assessmentId!);}catch(_){}}
-    setState(()=>{questions=[],assignmentId=null,page='Assessment',status='Assessment abandoned.'});
+    setState(() { questions=[]; assignmentId=null; page='Assessment'; status='Assessment abandoned.'; });
   }
   Future<void> _saveProfile() async {
     try{setState(()=>busy=true);final u=api.user!;final updates={'full_name':profileName.text.trim(),'level':(profile?['level']??'B1').toString(),'goal':goal.text.trim(),'updated_at':DateTime.now().toUtc().toIso8601String()};await api.client.from('profiles').update(updates).eq('id',u.id);await _load();if(mounted)setState(()=>status='Profile updated.');}
@@ -153,7 +153,7 @@ class _NirevScreenState extends State<NirevScreen> {
       final ids=mem.map((e)=>e['student_id'].toString()).toList();
       final prof=ids.isEmpty?[]:await api.client.from('profiles').select('id,full_name,email,level').inFilter('id',ids);
       final scr=ids.isEmpty?[]:await api.client.from('scores').select('user_id,score,skill,cefr_level,created_at').inFilter('user_id',ids).order('created_at',ascending:false);
-      if(mounted)setState(()=>{members=mem.map((e)=>Map<String,dynamic>.from(e)).toList(),_classProfiles=prof.map((e)=>Map<String,dynamic>.from(e)).toList(),_classScores=scr.map((e)=>Map<String,dynamic>.from(e)).toList(),page='Class Details'});
+      if(mounted)setState(() { members=mem.map((e)=>Map<String,dynamic>.from(e)).toList(); _classProfiles=prof.map((e)=>Map<String,dynamic>.from(e)).toList(); _classScores=scr.map((e)=>Map<String,dynamic>.from(e)).toList(); page='Class Details'; });
     }catch(e){if(mounted)setState(()=>status='Could not load class: $e');}
   }
   List<Map<String,dynamic>> _classProfiles=[],_classScores=[];
@@ -169,7 +169,7 @@ class _NirevScreenState extends State<NirevScreen> {
     catch(e){if(mounted)setState(()=>status='Assignment failed: $e');}
   }
   Future<void> _openAssignment(Map<String,dynamic> a) async {
-    setState(()=>{skill=(a['skill']??'grammar').toString(),level=(a['level']??'B1').toString(),assignmentId=a['id'].toString(),type='practice',page='Assessment',status='Assigned assessment: ${a['message']??'Complete the assigned skill.'}'});
+    setState(() { skill=(a['skill']??'grammar').toString(); level=(a['level']??'B1').toString(); assignmentId=a['id'].toString(); type='practice'; page='Assessment'; status='Assigned assessment: ${a['message']??'Complete the assigned skill.'}'; });
   }
   Future<void> _exportPdf(Map<String,dynamic> score) async {
     final d=Map<String,dynamic>.from(score['details'] is Map?score['details']:{});final per=d['perQuestion'] is List?d['perQuestion'] as List:[];
@@ -198,7 +198,7 @@ class _NirevScreenState extends State<NirevScreen> {
   Widget _workspace(){
     final pages=_role=='teacher'?['Dashboard','Assessment','Analytics','Progress','Reports','Classroom','Settings']:['Dashboard','Assessment','Analytics','Progress','Reports','Classroom','Settings'];
     return Column(children:[
-      SizedBox(height:52,child:ListView(scrollDirection:Axis.horizontal,padding:const EdgeInsets.symmetric(horizontal:8),children:[for(final p in pages)Padding(padding:const EdgeInsets.all(4),child:ChoiceChip(label:Text(p),selected:page==p||page=='Class Details'&&p=='Classroom',onSelected:(_)=>setState(()=>{page=p,status=''}))),TextButton(onPressed:()async{await api.signOut();if(mounted)setState(()=>{profile=null,status='',page='Dashboard'});},child:const Text('Sign out'))])),
+      SizedBox(height:52,child:ListView(scrollDirection:Axis.horizontal,padding:const EdgeInsets.symmetric(horizontal:8),children:[for(final p in pages)Padding(padding:const EdgeInsets.all(4),child:ChoiceChip(label:Text(p),selected:page==p||page=='Class Details'&&p=='Classroom',onSelected:(_)=>setState(()=>{page=p,status=''}))),TextButton(onPressed:()async{await api.signOut();if(mounted)setState(() { profile=null; status=''; page='Dashboard'; });},child:const Text('Sign out'))])),
       if(status.isNotEmpty)Padding(padding:const EdgeInsets.symmetric(horizontal:14,vertical:5),child:Text(status,style:TextStyle(color:status.toLowerCase().contains('failed')||status.toLowerCase().contains('could not')?Colors.red:const Color(0xFFE87500)))),
       Expanded(child:_body())
     ]);
