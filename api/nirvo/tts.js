@@ -28,7 +28,8 @@ module.exports = async function handler(req, res) {
       headers: {
         'Content-Type': 'application/json',
         'Accept': 'audio/wav',
-        'Origin': TRUSTED_ORIGIN,\n        'X-Forwarded-For': ip
+        'Origin': TRUSTED_ORIGIN,
+        'X-Forwarded-For': ip
       },
       body: JSON.stringify(body)
     });
