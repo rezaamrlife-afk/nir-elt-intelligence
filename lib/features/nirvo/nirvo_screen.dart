@@ -81,9 +81,10 @@ class _NirvoScreenState extends State<NirvoScreen> {
         // Local records remain available if cloud sync is temporarily offline.
       }
     }
+    final restoredSessions = sessions.isEmpty ? await _store.sessions() : sessions;
     if (!mounted) return;
     setState(() {
-      _sessions = sessions.isEmpty ? await _store.sessions() : sessions;
+      _sessions = restoredSessions;
       _memory = memory;
       _path = path;
     });
