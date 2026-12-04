@@ -546,8 +546,9 @@ class _NirvoScreenState extends State<NirvoScreen> {
           ],
         ),
       ),
-      child: Row(
-        children: [
+      child: LayoutBuilder(builder: (context, constraints) {
+        final compact = constraints.maxWidth < 520;
+        final brand = Row(children: [
           Container(
             width: 48, height: 48,
             decoration: BoxDecoration(
@@ -573,15 +574,20 @@ class _NirvoScreenState extends State<NirvoScreen> {
               Text('S P E A K I N G   I N T E L L I G E N C E',
                 maxLines: 1, overflow: TextOverflow.ellipsis,
                 style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                  letterSpacing: 1.05, fontWeight: FontWeight.w700,
+                  letterSpacing: compact ? .65 : 1.05,
+                  fontWeight: FontWeight.w700,
                 )),
               const SizedBox(height: 4),
               Text('AI speaking coach · NIR Academy',
+                maxLines: 2, overflow: TextOverflow.ellipsis,
                 style: Theme.of(context).textTheme.bodySmall),
             ],
           )),
-          const SizedBox(width: 8),
-          Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
+        ]);
+        final workspaceStatus = Column(
+          crossAxisAlignment: CrossAxisAlignment.end,
+          mainAxisSize: MainAxisSize.min,
+          children: [
             Container(
               padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
               decoration: BoxDecoration(
@@ -601,9 +607,25 @@ class _NirvoScreenState extends State<NirvoScreen> {
             const SizedBox(height: 6),
             Text('${_sessions.length} saved sessions',
               style: Theme.of(context).textTheme.labelSmall),
-          ]),
-        ],
-      ),
+          ],
+        );
+        if (compact) {
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              brand,
+              const SizedBox(height: 10),
+              Align(alignment: AlignmentDirectional.centerEnd,
+                child: workspaceStatus),
+            ],
+          );
+        }
+        return Row(children: [
+          Expanded(child: brand),
+          const SizedBox(width: 12),
+          workspaceStatus,
+        ]);
+      }),
     );
   }
 
@@ -685,7 +707,10 @@ class _NirvoScreenState extends State<NirvoScreen> {
     Expanded(
       flex: 3,
       child: _chat.isEmpty
-        ? Center(child: Padding(
+        ? SingleChildScrollView(
+            padding: const EdgeInsets.all(12),
+            physics: const ClampingScrollPhysics(),
+            child: Center(child: Padding(
             padding: const EdgeInsets.all(20),
             child: ConstrainedBox(
               constraints: const BoxConstraints(maxWidth: 560),
@@ -728,7 +753,7 @@ class _NirvoScreenState extends State<NirvoScreen> {
                 ),
               ]),
             ),
-          ))
+          )))
         : ListView(padding: const EdgeInsets.all(16), children: [
           for (final message in _chat)
             Align(
