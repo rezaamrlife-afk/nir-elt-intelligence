@@ -154,7 +154,7 @@ class NirevService {
 
     // Password recovery does not require restoring a previous user session.
     // Match the original NIREV web flow: return to its app entry point.
-    final redirect = kIsWeb ? Uri.base.resolve('/index.html').toString() : null;
+    final redirect = kIsWeb ? Uri.base.origin : null;
     await client.auth.resetPasswordForEmail(
       normalizedEmail,
       redirectTo: redirect,
