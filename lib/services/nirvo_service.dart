@@ -127,7 +127,7 @@ Do not state that the learner mispronounced anything. Pronunciation notes must b
       ],
     });
     final raw = _content(result);
-    final match = RegExp(r'\\{[\\s\\S]*\\}').firstMatch(raw);
+    final match = RegExp(r'\{[\s\S]*\}').firstMatch(raw);
     if (match == null) throw const NirvoApiException('NIRVO practice feedback was not valid JSON.');
     final decoded = jsonDecode(match.group(0)!);
     if (decoded is! Map) throw const NirvoApiException('NIRVO practice feedback was not a JSON object.');
@@ -143,7 +143,7 @@ Do not state that the learner mispronounced anything. Pronunciation notes must b
       final text = value?.toString().toUpperCase().trim();
       return const ['A1','A2','B1','B2','C1','C2'].contains(text) ? text : null;
     }
-    final words = transcript.trim().split(RegExp(r'\\s+')).where((w) => w.isNotEmpty).length;
+    final words = transcript.trim().split(RegExp(r'\s+')).where((w) => w.isNotEmpty).length;
     final grammar = words >= 10 ? cleanScore(data['grammar_score']) : null;
     final vocabulary = words >= 25 ? cleanScore(data['vocabulary_score']) : null;
     final components = [grammar, vocabulary].whereType<int>().toList();
