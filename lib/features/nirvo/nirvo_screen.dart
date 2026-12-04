@@ -70,21 +70,19 @@ class _NirvoScreenState extends State<NirvoScreen> {
   }
 
   Future<void> _restore() async {
-    final sessions = await _store.sessions();
-    var memory = await _store.memory();
-    final path = await _store.learningPath();
     if (NirCloudService.instance.currentUser != null) {
       try {
         await _store.syncCloud();
-        memory = await _store.memory();
       } catch (_) {
         // Local records remain available if cloud sync is temporarily offline.
       }
     }
-    final restoredSessions = sessions.isEmpty ? await _store.sessions() : sessions;
+    final sessions = await _store.sessions();
+    final memory = await _store.memory();
+    final path = await _store.learningPath();
     if (!mounted) return;
     setState(() {
-      _sessions = restoredSessions;
+      _sessions = sessions;
       _memory = memory;
       _path = path;
     });
@@ -337,7 +335,7 @@ class _NirvoScreenState extends State<NirvoScreen> {
           ['A1','A2','B1','B2','C1','C2'], (v) => setState(() => _level = v!))),
         SizedBox(width: 175, child: _drop('Mode', _mode, _modes,
           (v) => setState(() => _mode = v!))),
-        SizedBox(width: 165, child: _drop('Topic', _topic.text, _topics,
+        SizedBox(width: 165, child: _drop('Topic', _topics.contains(_topic.text) ? _topic.text : 'Daily Life', _topics,
           (v) => setState(() => _topic.text = v!))),
         SizedBox(width: 170, child: _drop('Feedback', _feedback,
           ['Concise corrections','Detailed feedback','Fluency first','Vocabulary first'],
