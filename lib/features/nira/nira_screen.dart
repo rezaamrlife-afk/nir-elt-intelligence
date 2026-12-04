@@ -1515,6 +1515,22 @@ RESPONSE STANDARDS:
     ]);
   }
 
+  String _prettyTool(String raw) => raw
+      .replaceAll(RegExp(r'[_-]+'), ' ')
+      .trim()
+      .split(RegExp(r'\s+'))
+      .where((w) => w.isNotEmpty)
+      .map((w) => w.length <= 2 ? w.toUpperCase() : w[0].toUpperCase() + w.substring(1))
+      .join(' ');
+
+  String _prettyDate(String? raw) {
+    final d = DateTime.tryParse(raw ?? '')?.toLocal();
+    if (d == null) return raw ?? '';
+    const m = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+    String two(int n) => n.toString().padLeft(2, '0');
+    return '${d.day} ${m[d.month - 1]} ${d.year} · ${two(d.hour)}:${two(d.minute)}';
+  }
+
   Widget _historyPanel(ColorScheme cs) {
     if (_savedBusy) return const Center(child: CircularProgressIndicator());
     if (_historyItems.isEmpty) return const Center(child: Padding(
@@ -1526,9 +1542,9 @@ RESPONSE STANDARDS:
         Card(child: ListTile(
           leading: Icon(item['success'] == false ? Icons.error_outline_rounded : Icons.check_circle_outline_rounded,
             color: item['success'] == false ? cs.error : cs.primary),
-          title: Text((item['tool'] ?? 'NIRA tool').toString().replaceAll('_', ' ')),
-          subtitle: Text(item['created_at']?.toString() ?? ''),
-          trailing: item['duration_ms'] == null ? null : Text('${(item['duration_ms'] as num) / 1000}s'),
+          title: Text(_prettyTool((item['tool'] ?? 'NIRA tool').toString()), style: const TextStyle(fontWeight: FontWeight.w700)),
+          subtitle: Text(_prettyDate(item['created_at']?.toString())),
+          trailing: item['duration_ms'] is num ? Text('${((item['duration_ms'] as num) / 1000).toStringAsFixed(1)}s', style: TextStyle(color: cs.onSurfaceVariant)) : null,
         )),
     ]);
   }
@@ -1744,8 +1760,8 @@ RESPONSE STANDARDS:
               ],
             )),
             if (!_focusMode) const SizedBox(height: 14),
-            if (!_focusMode) Wrap(spacing: 8, runSpacing: 8, children: [
-              FilledButton.tonalIcon(
+            if (!_focusMode) _navBar(context,
+              FilledButton.icon(
                 onPressed: () => setState(() {
                   _focusMode = true;
                   _showOverview = false;
@@ -1758,7 +1774,7 @@ RESPONSE STANDARDS:
                 icon: const Icon(Icons.center_focus_strong_rounded),
                 label: const Text('Focus mode'),
               ),
-              OutlinedButton.icon(
+              [OutlinedButton.icon(
                 onPressed: _savedBusy ? null : () {
                   setState(() { _showOverview = true; _showSavedWork = false; _showHistory = false; _showAnalytics = false; _showProfile = false; });
                   _loadOverviewData();
@@ -1766,7 +1782,7 @@ RESPONSE STANDARDS:
                 icon: const Icon(Icons.dashboard_outlined),
                 label: const Text('Overview'),
               ),
-              OutlinedButton.icon(
+               OutlinedButton.icon(
                 onPressed: _savedBusy ? null : () {
                   setState(() { _showSavedWork = true; _showHistory = false; _showOverview = false; _showAnalytics = false; _showProfile = false; });
                   _loadSaved();
@@ -1774,7 +1790,7 @@ RESPONSE STANDARDS:
                 icon: const Icon(Icons.bookmarks_outlined),
                 label: const Text('Saved Work'),
               ),
-              OutlinedButton.icon(
+               OutlinedButton.icon(
                 onPressed: _savedBusy ? null : () {
                   setState(() { _showHistory = true; _showSavedWork = false; _showOverview = false; _showAnalytics = false; _showProfile = false; });
                   _loadHistory();
@@ -1782,7 +1798,7 @@ RESPONSE STANDARDS:
                 icon: const Icon(Icons.history_rounded),
                 label: const Text('Activity History'),
               ),
-              OutlinedButton.icon(
+               OutlinedButton.icon(
                 onPressed: () => setState(() {
                   _showOverview = false;
                   _showSavedWork = false;
@@ -1794,7 +1810,7 @@ RESPONSE STANDARDS:
                 icon: const Icon(Icons.apps_rounded),
                 label: const Text('All Tools'),
               ),
-              OutlinedButton.icon(
+               OutlinedButton.icon(
                 onPressed: _savedBusy ? null : () {
                   setState(() {
                     _showAnalytics = true;
@@ -1807,7 +1823,7 @@ RESPONSE STANDARDS:
                 icon: const Icon(Icons.insights_rounded),
                 label: const Text('Analytics'),
               ),
-              OutlinedButton.icon(
+               OutlinedButton.icon(
                 onPressed: _savedBusy ? null : () {
                   setState(() {
                     _showProfile = true;
@@ -1820,7 +1836,7 @@ RESPONSE STANDARDS:
                 icon: const Icon(Icons.account_circle_outlined),
                 label: const Text('Profile'),
               ),
-            ]),
+              ]),
             const SizedBox(height: 12),
             if (!_showOverview && !_showSavedWork && !_showHistory && !_showAnalytics && !_showProfile)
               DropdownButtonFormField<_NiraTool>(
@@ -1878,6 +1894,22 @@ RESPONSE STANDARDS:
   }
 
   /// Branded header card for the NIRA workspace (presentation only).
+  Widget _navBar(BuildContext context, Widget focusBtn, List<Widget> items) {
+    return LayoutBuilder(builder: (context, c) {
+      final narrow = c.maxWidth < 600;
+      final cols = narrow ? 2 : 3;
+      const gap = 8.0;
+      final w = (c.maxWidth - gap * (cols - 1)) / cols;
+      return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        SizedBox(height: 52, width: narrow ? c.maxWidth : w, child: focusBtn),
+        const SizedBox(height: gap),
+        Wrap(spacing: gap, runSpacing: gap, children: [
+          for (final b in items) SizedBox(width: w, height: 48, child: b),
+        ]),
+      ]);
+    });
+  }
+
   Widget _hero(BuildContext context, ColorScheme cs, Widget child) {
     return Container(
       padding: const EdgeInsets.all(16),
@@ -1885,7 +1917,7 @@ RESPONSE STANDARDS:
         gradient: LinearGradient(
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
-          colors: [cs.primary.withAlpha(40), Theme.of(context).scaffoldBackgroundColor],
+          colors: [cs.primary.withAlpha(24), Theme.of(context).scaffoldBackgroundColor],
         ),
         border: Border.all(color: Theme.of(context).dividerColor),
         borderRadius: BorderRadius.circular(22),
