@@ -303,7 +303,7 @@ class _NirvoScreenState extends State<NirvoScreen> {
         lines.add('• ${item['word']}: ${item['tip']}');
       }
     }
-    return lines.join('\\n');
+    return lines.join('\n');
   }
 
 
