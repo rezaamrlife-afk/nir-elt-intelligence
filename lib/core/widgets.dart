@@ -35,8 +35,13 @@ class LogoMark extends StatelessWidget {
       height: size,
       alignment: Alignment.center,
       decoration: BoxDecoration(
-        color: context.cs.primary,
+        gradient: const LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: [Color(0xFF5B5BF0), Color(0xFF3730A3)],
+        ),
         borderRadius: BorderRadius.circular(size * 0.3),
+        boxShadow: [BoxShadow(color: const Color(0xFF5B5BF0).withAlpha(70), blurRadius: 10, offset: const Offset(0, 3))],
       ),
       child: Text(
         'N',
