@@ -31,6 +31,7 @@ class _NirvoScreenState extends State<NirvoScreen> {
   final _lastName = TextEditingController();
   final _nativeLanguage = TextEditingController();
   final _purpose = TextEditingController();
+  final _workspaceScrollController = ScrollController();
   final List<Map<String, String>> _chat = [];
 
   _NirvoTab _tab = _NirvoTab.chat;
@@ -147,6 +148,7 @@ class _NirvoScreenState extends State<NirvoScreen> {
     _lastName.dispose();
     _nativeLanguage.dispose();
     _purpose.dispose();
+    _workspaceScrollController.dispose();
     unawaited(_voice.dispose());
     _api.dispose();
     super.dispose();
@@ -611,6 +613,7 @@ class _NirvoScreenState extends State<NirvoScreen> {
       thumbVisibility: true,
       interactive: true,
       child: ListView(
+      controller: _workspaceScrollController,
       scrollDirection: Axis.horizontal,
       physics: const BouncingScrollPhysics(),
       padding: const EdgeInsetsDirectional.fromSTEB(16, 7, 16, 7),
@@ -636,6 +639,11 @@ class _NirvoScreenState extends State<NirvoScreen> {
   );
 
   Widget _chatTab() => Column(children: [
+    Expanded(
+      flex: 2,
+      child: SingleChildScrollView(
+        padding: const EdgeInsets.only(bottom: 8),
+        child: Column(children: [
     Padding(
       padding: const EdgeInsetsDirectional.fromSTEB(12, 10, 12, 4),
       child: _card('Conversation Studio',
@@ -671,7 +679,11 @@ class _NirvoScreenState extends State<NirvoScreen> {
           onPressed: () { _message.text = 'Introduce useful new vocabulary for this topic and help me use it naturally.'; _send(); }),
       ]),
     ),
+        ]),
+      ),
+    ),
     Expanded(
+      flex: 3,
       child: _chat.isEmpty
         ? Center(child: Padding(
             padding: const EdgeInsets.all(20),
@@ -769,8 +781,14 @@ class _NirvoScreenState extends State<NirvoScreen> {
         ]),
     ),
     if (_status.isNotEmpty)
-      Padding(padding: const EdgeInsets.all(8),
-        child: Text(_status, style: TextStyle(color: Theme.of(context).colorScheme.error))),
+      ConstrainedBox(
+        constraints: const BoxConstraints(maxHeight: 52),
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+          child: Text(_status,
+            style: TextStyle(color: Theme.of(context).colorScheme.error)),
+        ),
+      ),
     Padding(
       padding: const EdgeInsets.all(12),
       child: Row(children: [
