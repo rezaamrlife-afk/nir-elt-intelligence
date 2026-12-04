@@ -67,9 +67,16 @@ class _CloudAccountCardState extends State<CloudAccountCard> {
       margin: const EdgeInsets.fromLTRB(16, 12, 16, 4),
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
-        color: context.nir.surface,
+        gradient: LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: [cs.primary.withAlpha(30), context.nir.surface],
+        ),
         border: Border.all(color: context.nir.border),
-        borderRadius: BorderRadius.circular(18),
+        borderRadius: BorderRadius.circular(22),
+        boxShadow: [
+          BoxShadow(color: cs.primary.withAlpha(18), blurRadius: 18, offset: const Offset(0, 6)),
+        ],
       ),
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Row(children: [
