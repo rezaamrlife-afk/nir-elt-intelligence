@@ -478,6 +478,7 @@ class _NirvoScreenState extends State<NirvoScreen> {
 
   Widget _drop(String label, String value, List<String> values,
     ValueChanged<String?> change) => DropdownButtonFormField<String>(
+      isExpanded: true,
       value: value,
       decoration: InputDecoration(labelText: label, border: const OutlineInputBorder()),
       items: values.map((v) => DropdownMenuItem(value: v, child: Text(v))).toList(),
@@ -675,66 +676,103 @@ class _NirvoScreenState extends State<NirvoScreen> {
     ),
   );
 
-  Widget _chatSettingsWrap(Widget settings) {
-    final compactScreen = MediaQuery.sizeOf(context).width < 600;
-    if (!_immersive && !compactScreen) return Expanded(flex: 2, child: settings);
-    final toggle = Align(
-      alignment: AlignmentDirectional.centerEnd,
-      child: TextButton.icon(
-        onPressed: () => setState(() => _showImmersiveSettings = !_showImmersiveSettings),
-        icon: Icon(_showImmersiveSettings ? Icons.expand_less_rounded : Icons.tune_rounded, size: 18),
-        label: Text(_showImmersiveSettings ? 'Hide settings' : 'Session settings & quick actions'),
+  Widget _chatSettingsBar() {
+    final cs = Theme.of(context).colorScheme;
+    final summary = [
+      _level,
+      _mode,
+      _topic.text.isEmpty ? 'Daily Life' : _topic.text,
+      _accent,
+      'Reply: $_language',
+    ].join('  ·  ');
+    return Padding(
+      padding: const EdgeInsetsDirectional.fromSTEB(12, 8, 12, 0),
+      child: Card(
+        margin: EdgeInsets.zero,
+        child: InkWell(
+          onTap: () => setState(() => _showImmersiveSettings = !_showImmersiveSettings),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+            child: Row(children: [
+              Icon(Icons.tune_rounded, size: 20, color: cs.primary),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text('Conversation Studio',
+                      style: Theme.of(context).textTheme.titleSmall
+                        ?.copyWith(fontWeight: FontWeight.w800)),
+                    Text(summary,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: Theme.of(context).textTheme.bodySmall),
+                  ],
+                ),
+              ),
+              Icon(_showImmersiveSettings
+                ? Icons.expand_less_rounded : Icons.expand_more_rounded),
+            ]),
+          ),
+        ),
       ),
     );
-    if (!_showImmersiveSettings) return toggle;
-    return Expanded(flex: 2, child: Column(children: [toggle, Expanded(child: settings)]));
   }
 
-  Widget _chatTab() => Column(children: [
-    _chatSettingsWrap(
-      SingleChildScrollView(
-        padding: const EdgeInsets.only(bottom: 8),
-        child: Column(children: [
-    Padding(
-      padding: const EdgeInsetsDirectional.fromSTEB(12, 10, 12, 4),
-      child: _card('Conversation Studio',
+  Widget _chatSettingsPanel() => ConstrainedBox(
+    constraints: BoxConstraints(maxHeight: MediaQuery.sizeOf(context).height * .42),
+    child: SingleChildScrollView(
+      padding: const EdgeInsetsDirectional.fromSTEB(12, 8, 12, 0),
+      child: _card('Session settings',
         'Choose how NIRVO guides your speaking session.',
-        Wrap(spacing: 8, runSpacing: 8, children: [
-        SizedBox(width: 120, child: _drop('CEFR', _level,
-          ['A1','A2','B1','B2','C1','C2'], (v) => setState(() => _level = v!))),
-        SizedBox(width: 175, child: _drop('Mode', _mode, _modes,
-          (v) => setState(() => _mode = v!))),
-        SizedBox(width: 165, child: _drop('Topic', _topics.contains(_topic.text) ? _topic.text : 'Daily Life', _topics,
-          (v) => setState(() => _topic.text = v!))),
-        SizedBox(width: 170, child: _drop('Feedback', _feedback,
-          ['Concise corrections','Detailed feedback','Fluency first','Vocabulary first'],
-          (v) => setState(() => _feedback = v!))),
-        SizedBox(width: 130, child: _drop('Reply', _language, ['en','fa','tr'],
-          (v) => setState(() => _language = v!))),
-        SizedBox(width: 140, child: _drop('Voice', _accent, ['American','British'],
-          (v) => setState(() => _accent = v!))),
-        ]),
+        LayoutBuilder(builder: (context, c) {
+          final cols = c.maxWidth < 420 ? 2 : (c.maxWidth < 760 ? 3 : 6);
+          final w = (c.maxWidth - 8 * (cols - 1)) / cols;
+          return Wrap(spacing: 8, runSpacing: 12, children: [
+            SizedBox(width: w, child: _drop('CEFR', _level,
+              ['A1','A2','B1','B2','C1','C2'], (v) => setState(() => _level = v!))),
+            SizedBox(width: w, child: _drop('Mode', _mode, _modes,
+              (v) => setState(() => _mode = v!))),
+            SizedBox(width: w, child: _drop('Topic', _topics.contains(_topic.text) ? _topic.text : 'Daily Life', _topics,
+              (v) => setState(() => _topic.text = v!))),
+            SizedBox(width: w, child: _drop('Feedback', _feedback,
+              ['Concise corrections','Detailed feedback','Fluency first','Vocabulary first'],
+              (v) => setState(() => _feedback = v!))),
+            SizedBox(width: w, child: _drop('Reply', _language, ['en','fa','tr'],
+              (v) => setState(() => _language = v!))),
+            SizedBox(width: w, child: _drop('Voice', _accent, ['American','British'],
+              (v) => setState(() => _accent = v!))),
+          ]);
+        }),
       ),
     ),
-    Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 12),
-      child: Wrap(spacing: 8, children: [
-        FilterChip(label: const Text('Voice Conversation'),
-          selected: _voiceConversation,
-          onSelected: (v) => setState(() => _voiceConversation = v)),
-        ActionChip(label: const Text('Continue'),
-          onPressed: () { _message.text = 'Please continue our conversation with a follow-up question.'; _send(); }),
-        ActionChip(label: const Text('Challenge Me'),
-          onPressed: () { _message.text = 'Give me a challenging speaking question at my current level.'; _send(); }),
-        ActionChip(label: const Text('Use New Vocabulary'),
-          onPressed: () { _message.text = 'Introduce useful new vocabulary for this topic and help me use it naturally.'; _send(); }),
-      ]),
-    ),
-        ]),
-      ),
-    ),
+  );
+
+  Widget _chatQuickActions() => SingleChildScrollView(
+    scrollDirection: Axis.horizontal,
+    padding: const EdgeInsetsDirectional.fromSTEB(12, 8, 12, 0),
+    child: Row(children: [
+      FilterChip(label: const Text('Voice Conversation'),
+        selected: _voiceConversation,
+        onSelected: (v) => setState(() => _voiceConversation = v)),
+      const SizedBox(width: 8),
+      ActionChip(label: const Text('Continue'),
+        onPressed: () { _message.text = 'Please continue our conversation with a follow-up question.'; _send(); }),
+      const SizedBox(width: 8),
+      ActionChip(label: const Text('Challenge Me'),
+        onPressed: () { _message.text = 'Give me a challenging speaking question at my current level.'; _send(); }),
+      const SizedBox(width: 8),
+      ActionChip(label: const Text('Use New Vocabulary'),
+        onPressed: () { _message.text = 'Introduce useful new vocabulary for this topic and help me use it naturally.'; _send(); }),
+    ]),
+  );
+
+  Widget _chatTab() => Column(children: [
+    _chatSettingsBar(),
+    if (_showImmersiveSettings) _chatSettingsPanel(),
+    _chatQuickActions(),
+    const SizedBox(height: 4),
     Expanded(
-      flex: 3,
       child: _chat.isEmpty
         ? SingleChildScrollView(
             padding: const EdgeInsets.all(12),
