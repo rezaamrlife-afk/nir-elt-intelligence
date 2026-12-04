@@ -79,7 +79,11 @@ class _NirevScreenState extends State<NirevScreen> {
   String _authError(Object error) {
     if(error is AuthException){
       final message=error.message.trim();
-      if(message.toLowerCase().contains('invalid login credentials'))return 'Email or password is incorrect.';
+      final lower=message.toLowerCase();
+      if(lower.contains('redirect')&&lower.contains('not allowed')){
+        return 'Password reset redirect is not allowed yet. Add the NIR Intelligence production URL to Supabase Auth → URL Configuration → Redirect URLs, then request a new reset link.';
+      }
+      if(lower.contains('invalid login credentials'))return 'Email or password is incorrect.';
       if(message.toLowerCase().contains('email not confirmed'))return 'Please confirm your email address before signing in.';
       if(message.toLowerCase().contains('user already registered'))return 'This email is already registered. Please sign in instead.';
       if(message.toLowerCase().contains('password'))return message;
