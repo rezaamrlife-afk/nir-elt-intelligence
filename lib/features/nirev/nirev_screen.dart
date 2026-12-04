@@ -263,13 +263,31 @@ class _NirevScreenState extends State<NirevScreen> {
     ]);
   }
   Widget _scoreTile(Map<String,dynamic> s)=>ListTile(leading:CircleAvatar(backgroundColor:const Color(0x22E87500),child:Text((s['score']??'—').toString())),title:Text('${s['skill']??'Assessment'}'),subtitle:Text('CEFR ${s['cefr_level']??'—'} · ${s['created_at']??''}'));
+  Widget _teacherClassCard(Map<String,dynamic> c) {
+    final rows=c['class_members'] is List?c['class_members'] as List:[];
+    final count=rows.isNotEmpty?(rows.first['count']??0):0;
+    return Card(child:ListTile(
+      title:Text((c['name']??'Class').toString()),
+      subtitle:Text('Code: ${c['code']} · $count learners'),
+      onTap:()=>_openClass(c),
+      trailing:IconButton(icon:const Icon(Icons.delete_outline),onPressed:()=>_deleteClass(c)),
+    ));
+  }
+  Widget _learnerClassCard(Map<String,dynamic> m) {
+    final c=m['classes'] is Map?Map<String,dynamic>.from(m['classes'] as Map):<String,dynamic>{};
+    final p=c['profiles'] is Map?Map<String,dynamic>.from(c['profiles'] as Map):<String,dynamic>{};
+    return Card(child:ListTile(
+      title:Text((c['name']??'Class').toString()),
+      subtitle:Text('Teacher: ${p['full_name']??'—'} · Code: ${c['code']??''}'),
+    ));
+  }
   Widget _classroomBody(){
     if(_role=='teacher')return _content([
       const Text('My Classes',style:TextStyle(fontSize:24,fontWeight:FontWeight.bold)),
       TextField(controller:className,decoration:const InputDecoration(labelText:'New class name',hintText:'e.g. Intermediate B1 — Monday Group')),
       FilledButton(onPressed:busy?null:_createClass,child:const Text('Create class')),
       if(classes.isEmpty)const Text('No classes yet. Create a class to generate a shareable code.'),
-      ...classes.map((c){final count=(c['class_members'] is List&&(c['class_members'] as List).isNotEmpty)?(c['class_members'] as List).first['count']??0:0;return Card(child:ListTile(title:Text(c['name'].toString()),subtitle:Text('Code: ${c['code']} · $count learners'),onTap:()=>_openClass(c),trailing:IconButton(icon:const Icon(Icons.delete_outline),onPressed:()=>_deleteClass(c)));})
+      ...classes.map((c)=>_teacherClassCard(c))
     ]);
     return _content([
       const Text('Join a Class',style:TextStyle(fontSize:24,fontWeight:FontWeight.bold)),
@@ -277,24 +295,50 @@ class _NirevScreenState extends State<NirevScreen> {
       FilledButton(onPressed:busy?null:_joinClass,child:const Text('Join class')),
       const Text('My Classes',style:TextStyle(fontSize:18,fontWeight:FontWeight.bold)),
       if(classes.isEmpty)const Text('You have not joined a class yet.'),
-      ...classes.map((m){final c=m['classes'] is Map?Map<String,dynamic>.from(m['classes']):<String,dynamic>{};final p=c['profiles'] is Map?c['profiles'] as Map:{};return Card(child:ListTile(title:Text((c['name']??'Class').toString()),subtitle:Text('Teacher: ${p['full_name']??'—'} · Code: ${c['code']??''}')));}),
+      ...classes.map((m)=>_learnerClassCard(m)),
       const Text('Assignments',style:TextStyle(fontSize:18,fontWeight:FontWeight.bold)),
       if(assignments.isEmpty)const Text('No assignments yet.'),
-      ...assignments.map((a)=>Card(child:ListTile(title:Text('${a['skill']} · ${a['level']}'),subtitle:Text('${a['message']??'No message'} · ${a['status']}'),trailing:a['status']=='pending'?FilledButton(onPressed:()=>_openAssignment(a),child:const Text('Start')):const Icon(Icons.check_circle_outline))))
+      ...assignments.map((a)=>Card(child:ListTile(
+        title:Text('${a['skill']} · ${a['level']}'),
+        subtitle:Text('${a['message']??'No message'} · ${a['status']}'),
+        trailing:a['status']=='pending'?FilledButton(onPressed:()=>_openAssignment(a),child:const Text('Start')):const Icon(Icons.check_circle_outline),
+      )))
     ]);
   }
   Widget _classDetails()=>_content([
-    Row(children:[IconButton(onPressed:()=>setState(()=>page='Classroom'),icon:const Icon(Icons.arrow_back)),Expanded(child:Text(selectedClass?['name']?.toString()??'Class',style:const TextStyle(fontSize:23,fontWeight:FontWeight.bold))),TextButton(onPressed:()=>showDialog(context:context,builder:(_)=>AlertDialog(title:const Text('Class code'),content:SelectableText(selectedClass?['code']?.toString()??''),actions:[TextButton(onPressed:()=>Navigator.pop(context),child:const Text('Close'))])),child:const Text('Show code'))]),
+    Row(children:[
+      IconButton(onPressed:()=>setState(()=>page='Classroom'),icon:const Icon(Icons.arrow_back)),
+      Expanded(child:Text(selectedClass?['name']?.toString()??'Class',style:const TextStyle(fontSize:23,fontWeight:FontWeight.bold))),
+      TextButton(onPressed:()=>showDialog(context:context,builder:(_)=>AlertDialog(title:const Text('Class code'),content:SelectableText(selectedClass?['code']?.toString()??''),actions:[TextButton(onPressed:()=>Navigator.pop(context),child:const Text('Close'))])),child:const Text('Show code'))
+    ]),
     Text('${members.length} enrolled learners'),
     if(members.isEmpty)const Text('No students have joined this class yet.'),
-    ...members.map((m){final id=m['student_id'];final p=_classProfiles.cast<Map<String,dynamic>?>().firstWhere((x)=>x?['id']==id,orElse:()=>null)??{};final own=_classScores.where((s)=>s['user_id']==id).toList();final avg=own.isEmpty?'—':(own.map((e)=>(e['score'] as num).toDouble()).reduce((a,b)=>a+b)/own.length).toStringAsFixed(1);return Card(child:ListTile(title:Text((p['full_name']??p['email']??'Learner').toString()),subtitle:Text('${own.length} assessments · average $avg · CEFR ${p['level']??(own.isNotEmpty?own.first['cefr_level']:'—')}'),trailing:IconButton(icon:const Icon(Icons.assignment_add),onPressed:()=>_assign(p.isEmpty?{'id':id}:p))));})
+    ...members.map((m)=>_memberCard(m))
   ]);
+  Widget _memberCard(Map<String,dynamic> m) {
+    final id=m['student_id'];
+    final found=_classProfiles.where((x)=>x['id']==id);
+    final p=found.isEmpty?<String,dynamic>{}:found.first;
+    final own=_classScores.where((x)=>x['user_id']==id).toList();
+    final avg=own.isEmpty?'—':(own.map((e)=>(e['score'] as num).toDouble()).reduce((a,b)=>a+b)/own.length).toStringAsFixed(1);
+    final current=p['level']??(own.isNotEmpty?own.first['cefr_level']:'—');
+    return Card(child:ListTile(
+      title:Text((p['full_name']??p['email']??'Learner').toString()),
+      subtitle:Text('${own.length} assessments · average $avg · CEFR $current'),
+      trailing:IconButton(icon:const Icon(Icons.assignment_add),onPressed:()=>_assign(p.isEmpty?{'id':id}:p)),
+    ));
+  }
   Widget _settingsBody()=>_content([
     const Text('Account Settings',style:TextStyle(fontSize:24,fontWeight:FontWeight.bold)),
     Text('Email: ${api.user?.email??''}'),
     Text('Role: $_role (fixed at registration)'),
     TextField(controller:profileName,decoration:const InputDecoration(labelText:'Full name')),
-    if(_role=='learner')DropdownButtonFormField<String>(value:levels.contains(profile?['level'])?profile?['level'] as String:'B1',decoration:const InputDecoration(labelText:'CEFR level'),items:levels.map((e)=>DropdownMenuItem(value:e,child:Text(e))).toList(),onChanged:(v)=>setState(()=>profile?['level']=v??'B1')),
+    if(_role=='learner')DropdownButtonFormField<String>(
+      initialValue:(profile?['level'] as String?)??'B1',
+      decoration:const InputDecoration(labelText:'CEFR level'),
+      items:levels.map((e)=>DropdownMenuItem(value:e,child:Text(e))).toList(),
+      onChanged:(v)=>setState(()=>profile?['level']=v??'B1'),
+    ),
     TextField(controller:goal,decoration:const InputDecoration(labelText:'Learning goal')),
     FilledButton(onPressed:busy?null:_saveProfile,child:const Text('Save settings')),
     OutlinedButton(onPressed:()=>api.client.auth.resetPasswordForEmail(api.user!.email!),child:const Text('Send password reset email'))
