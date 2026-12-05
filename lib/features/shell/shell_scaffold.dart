@@ -241,7 +241,6 @@ class Sidebar extends StatelessWidget {
                 sectionTitle(labels.specializedTools, count: '03'),
                 for (final item in tools)
                   moduleTile(
-                    id: item.$1,
                     icon: item.$2,
                     title: item.$3,
                     subtitle: L.mode(context, item.$1),
@@ -338,7 +337,7 @@ class Sidebar extends StatelessWidget {
                       ),
                       Row(
                         children: [
-                          Icon(Icons.cloud_done_rounded,
+                          Icon(Icons.person_outline_rounded,
                               size: 12, color: nir.secondaryText),
                           const SizedBox(width: 4),
                           Flexible(
@@ -393,7 +392,27 @@ class _SidebarLabels {
           coreModules: 'ماژول‌های اصلی یادگیری',
           specializedTools: 'ابزارهای تخصصی هوش مصنوعی',
           personal: 'حساب کاربری',
-          account: 'اتصال ابری',
+          account: 'فضای شخصی',
+        );
+      case 'ar':
+        return const _SidebarLabels(
+          workspace: 'مساحة العمل',
+          aiConversations: 'محادثات الذكاء الاصطناعي',
+          previousConversations: 'المحادثات السابقة',
+          coreModules: 'وحدات التعلّم الأساسية',
+          specializedTools: 'أدوات الذكاء الاصطناعي المتخصصة',
+          personal: 'الحساب والتفضيلات',
+          account: 'مساحة شخصية',
+        );
+      case 'zh':
+        return const _SidebarLabels(
+          workspace: '工作区',
+          aiConversations: 'AI 对话',
+          previousConversations: '历史对话',
+          coreModules: '核心学习模块',
+          specializedTools: '专业 AI 工具',
+          personal: '账户与偏好设置',
+          account: '个人工作区',
         );
       case 'tr':
         return const _SidebarLabels(
@@ -403,7 +422,7 @@ class _SidebarLabels {
           coreModules: 'TEMEL ÖĞRENME MODÜLLERİ',
           specializedTools: 'UZMANLAŞMIŞ AI ARAÇLARI',
           personal: 'HESAP VE TERCİHLER',
-          account: 'Bulut bağlantısı',
+          account: 'Kişisel alan',
         );
       default:
         return const _SidebarLabels(
@@ -413,7 +432,7 @@ class _SidebarLabels {
           coreModules: 'Core learning modules',
           specializedTools: 'Specialized AI tools',
           personal: 'Account & preferences',
-          account: 'Cloud connected',
+          account: 'Personal workspace',
         );
     }
   }
