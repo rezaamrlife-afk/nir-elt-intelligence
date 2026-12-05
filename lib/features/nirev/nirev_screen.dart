@@ -402,7 +402,7 @@ class _NirevScreenState extends State<NirevScreen> {
     return Column(children:[
       _nirevHeader(),
       Padding(padding:const EdgeInsets.fromLTRB(12,2,12,4),child:_pageChips(pages)),
-      if(status.isNotEmpty)Padding(padding:const EdgeInsets.symmetric(horizontal:14,vertical:5),child:Text(status,style:TextStyle(color:status.toLowerCase().contains('failed')||status.toLowerCase().contains('could not')?Colors.red:const kAccent))),
+      if(status.isNotEmpty)Padding(padding:const EdgeInsets.symmetric(horizontal:14,vertical:5),child:Text(status,style:TextStyle(color:status.toLowerCase().contains('failed')||status.toLowerCase().contains('could not')?Colors.red:kAccent))),
       Expanded(child:_body())
     ]);
   }
@@ -428,7 +428,7 @@ class _NirevScreenState extends State<NirevScreen> {
       final q=questions[index];final opts=q['options'] is List?(q['options'] as List).map((e)=>e.toString()).toList():<String>[];
       return _content([
         Row(mainAxisAlignment:MainAxisAlignment.spaceBetween,children:[Text('Question ${index+1} / ${questions.length}'),Text('${q['difficulty']??3}/5 difficulty')]),
-        LinearProgressIndicator(value:(index+1)/questions.length,color:const kAccent),
+        LinearProgressIndicator(value:(index+1)/questions.length,color:kAccent),
         Text(q['text']?.toString()??q['question']?.toString()??'',style:const TextStyle(fontSize:20,fontWeight:FontWeight.w600)),
         if(opts.isNotEmpty)...opts.map((o)=>RadioListTile<String>(value:o,groupValue:answer.text,title:Text(o),onChanged:(v)=>setState(()=>answer.text=v??''))),
         if(opts.isEmpty)TextField(controller:answer,minLines:q['type']=='essay'?6:3,maxLines:10,decoration:const InputDecoration(labelText:'Your answer',border:OutlineInputBorder())),
@@ -496,16 +496,16 @@ class _NirevScreenState extends State<NirevScreen> {
         Text(days==null?'A reliable date estimate is not available yet; keep completing assessments.':'Estimated time to next level: about $days days at $sessionsPerWeek sessions per week.'),
         Text('Prediction confidence: $confidence · based on ${scores.length} completed assessments.'),
         const Text('CEFR milestones'),
-        ...order.map((l){final reached=avg>=threshold[l]!;return Row(children:[Icon(reached?Icons.check_circle:Icons.radio_button_unchecked,size:18,color:reached?const kAccent:null),const SizedBox(width:8),Expanded(child:Text('$l · ${threshold[l]!.toStringAsFixed(0)} points')),Text(reached?'Reached':'In progress')]);}),
+        ...order.map((l){final reached=avg>=threshold[l]!;return Row(children:[Icon(reached?Icons.check_circle:Icons.radio_button_unchecked,size:18,color:reached?kAccent:null),const SizedBox(width:8),Expanded(child:Text('$l · ${threshold[l]!.toStringAsFixed(0)} points')),Text(reached?'Reached':'In progress')]);}),
         const Text('Recommended focus skills',style:TextStyle(fontWeight:FontWeight.bold)),
         if(gaps.isEmpty)const Text('Complete more assessments to identify skill gaps.'),
         ...gaps.take(2).map((g)=>Text('${g['skill']}: ${(g['average'] as num).toStringAsFixed(1)} average · ${(g['gap'] as num).toStringAsFixed(1)} points to next level')),
       ]else...[
         const Text('Performance by skill',style:TextStyle(fontWeight:FontWeight.bold,fontSize:18)),
-        ...bySkill.entries.map((e){final mean=e.value.reduce((a,b)=>a+b)/e.value.length;return Column(crossAxisAlignment:CrossAxisAlignment.start,children:[Text('${e.key} · ${mean.toStringAsFixed(1)}%'),LinearProgressIndicator(value:mean/100,color:const kAccent),const SizedBox(height:8)]);}),
+        ...bySkill.entries.map((e){final mean=e.value.reduce((a,b)=>a+b)/e.value.length;return Column(crossAxisAlignment:CrossAxisAlignment.start,children:[Text('${e.key} · ${mean.toStringAsFixed(1)}%'),LinearProgressIndicator(value:mean/100,color:kAccent),const SizedBox(height:8)]);}),
         Text('Overall trajectory: ${trend>1?'improving':trend< -1?'declining':'stable'} · consistency $consistency%'),
         const Text('Recent score history',style:TextStyle(fontWeight:FontWeight.bold)),
-        ...vals.take(12).map((e)=>Row(children:[SizedBox(width:100,child:Text((e['skill']??'Assessment').toString())),Expanded(child:LinearProgressIndicator(value:((e['score'] as num?)?.toDouble()??0)/100,color:const kAccent)),const SizedBox(width:8),Text('${e['score']}')]))
+        ...vals.take(12).map((e)=>Row(children:[SizedBox(width:100,child:Text((e['skill']??'Assessment').toString())),Expanded(child:LinearProgressIndicator(value:((e['score'] as num?)?.toDouble()??0)/100,color:kAccent)),const SizedBox(width:8),Text('${e['score']}')]))
       ],
       const Text('Score history',style:TextStyle(fontWeight:FontWeight.bold,fontSize:18)),
       ...scores.map(_scoreTile)
@@ -578,7 +578,7 @@ class _NirevScreenState extends State<NirevScreen> {
     return Card(child:Padding(padding:const EdgeInsets.all(12),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
       Row(children:[Expanded(child:Text((p['full_name']??p['email']??'Learner').toString(),style:const TextStyle(fontWeight:FontWeight.bold))),Text('CEFR $current')]),
       Text('${own.length} assessments · average $avg'),
-      ...bySkill.entries.map((e){final mean=e.value.reduce((a,b)=>a+b)/e.value.length;return Padding(padding:const EdgeInsets.only(top:5),child:Row(children:[SizedBox(width:92,child:Text(e.key)),Expanded(child:LinearProgressIndicator(value:mean/100,color:const kAccent)),const SizedBox(width:8),Text(mean.toStringAsFixed(0))]));}),
+      ...bySkill.entries.map((e){final mean=e.value.reduce((a,b)=>a+b)/e.value.length;return Padding(padding:const EdgeInsets.only(top:5),child:Row(children:[SizedBox(width:92,child:Text(e.key)),Expanded(child:LinearProgressIndicator(value:mean/100,color:kAccent)),const SizedBox(width:8),Text(mean.toStringAsFixed(0))]));}),
       if(history.isNotEmpty)Padding(padding:const EdgeInsets.only(top:8),child:Text('Assignments: ${history.map((a)=>'${a['skill']} ${a['level']} · ${a['status']}').join(' | ')}')),
       Align(alignment:Alignment.centerRight,child:TextButton.icon(onPressed:()=>_assign(p.isEmpty?{'id':id}:p),icon:const Icon(Icons.assignment_add),label:const Text('Assign assessment')))
     ])));
