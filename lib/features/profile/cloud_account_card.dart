@@ -16,6 +16,7 @@ class _CloudAccountCardState extends State<CloudAccountCard> {
   final _password = TextEditingController();
   final _name = TextEditingController();
   bool _create = false;
+  bool _showPassword = false;
   bool _busy = false;
   String? _message;
 
@@ -102,8 +103,12 @@ class _CloudAccountCardState extends State<CloudAccountCard> {
           ),
           TextField(
             controller: _password,
-            obscureText: true,
-            decoration: const InputDecoration(labelText: 'Password'),
+            obscureText: !_showPassword,
+            decoration: InputDecoration(labelText: 'Password', suffixIcon: IconButton(
+              tooltip: _showPassword ? 'Hide password' : 'Show password',
+              onPressed: () => setState(() => _showPassword = !_showPassword),
+              icon: Icon(_showPassword ? Icons.visibility_off_outlined : Icons.visibility_outlined),
+            )),
           ),
           const SizedBox(height: 10),
           Row(children: [
