@@ -54,10 +54,24 @@ class ModesScreen extends StatelessWidget {
                 borderRadius: BorderRadius.circular(20),
                 hoverColor: m.color.withAlpha(16),
                 onTap: () {
-                  if (m.id == 'niron') {
-                    app.setSection(Section.niron);
-                  } else {
-                    app.newChat(mode: m.id);
+                  switch (m.id) {
+                    case 'nira':
+                      app.setSection(Section.nira);
+                      break;
+                    case 'niron':
+                      app.setSection(Section.niron);
+                      break;
+                    case 'nirvo':
+                      app.setSection(Section.nirvo);
+                      break;
+                    case 'nirve':
+                      app.setSection(Section.nirve);
+                      break;
+                    case 'nirev':
+                      app.setSection(Section.nirev);
+                      break;
+                    default:
+                      app.newChat(mode: m.id);
                   }
                 },
                 child: Padding(

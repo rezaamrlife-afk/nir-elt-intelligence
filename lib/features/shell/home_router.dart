@@ -2,6 +2,9 @@ import 'package:flutter/material.dart';
 
 import '../../core/app_state.dart';
 import '../../core/ext.dart';
+import '../../core/module_login_gate.dart';
+import '../../services/nir_cloud_service.dart';
+import 'shell_scaffold.dart';
 import '../chat/chat_screen.dart';
 import '../history/history_screen.dart';
 import '../modes/modes_screen.dart';
@@ -20,6 +23,30 @@ class HomeRouter extends StatelessWidget {
   Widget build(BuildContext context) {
     final app = context.app;
     final s = app.section;
+    final requiresGeneralAccount = s == Section.chat ||
+        s == Section.history || s == Section.profile || s == Section.settings;
+    if (requiresGeneralAccount && NirCloudService.instance.currentUser == null) {
+      return ShellScaffold(
+        title: 'NIR Intelligence',
+        body: ModuleLoginGate(
+          module: 'NIR Intelligence',
+          description: 'Sign in to your NIR Intelligence account to access General AI, chat history, profile and settings.',
+          onSignIn: (email, password) => NirCloudService.instance.signIn(email, password),
+          onSignUp: (email, password, name) async {
+            await NirCloudService.instance.signUp(email, password, displayName: name);
+            if (NirCloudService.instance.currentUser == null) {
+              throw Exception('Check your email to confirm your NIR Intelligence account, then sign in.');
+            }
+          },
+          onResetPassword: (email) async {
+            await NirCloudService.instance.initialize();
+            await NirCloudService.instance.client.auth.resetPasswordForEmail(email);
+          },
+          onAuthenticated: app.notifyListeners,
+        ),
+      );
+    }
+
     final Widget screen = switch (s) {
       Section.chat => const ChatScreen(),
       Section.history => const HistoryScreen(),

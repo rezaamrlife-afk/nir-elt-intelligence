@@ -99,6 +99,7 @@ class _NiraScreenState extends State<NiraScreen> {
   bool _showHistory = false;
   bool _showOverview = true;
   bool _focusMode = false; // distraction-free learning view (UI only)
+  bool _authReady = false;
   bool _showAnalytics = false;
   bool _showProfile = false;
   int _usageCount = 0;
@@ -137,7 +138,7 @@ class _NiraScreenState extends State<NiraScreen> {
     super.initState();
     NiraService.instance.restoreSession().then((_) {
       if (mounted && _signedIn) _loadOverviewData();
-      if (mounted) setState(() {});
+      if (mounted) setState(() => _authReady = true);
     });
   }
 
@@ -1326,7 +1327,9 @@ RESPONSE STANDARDS:
           ),
         const SizedBox(width: 8),
       ],
-      body: _signedIn ? _workspace(cs) : _loginPanel(),
+      body: !_authReady
+          ? const Center(child: CircularProgressIndicator())
+          : _signedIn ? _workspace(cs) : _loginPanel(),
     );
   }
 

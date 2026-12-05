@@ -2,10 +2,10 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 
-import '../../services/nir_cloud_service.dart';
 import '../../services/nirvo_auth_service.dart';
 import '../../services/nirvo_service.dart';
 import '../../services/nirvo_store.dart';
+import '../../core/module_login_gate.dart';
 import '../../services/nirvo_voice_service.dart';
 import '../shell/shell_scaffold.dart';
 
@@ -18,6 +18,7 @@ class NirvoScreen extends StatefulWidget {
 }
 
 class _NirvoScreenState extends State<NirvoScreen> {
+  bool _authReady = false;
   bool _immersive = false;
   bool _showImmersiveSettings = false;
   final _api = NirvoService();
@@ -47,7 +48,7 @@ class _NirvoScreenState extends State<NirvoScreen> {
   String _practiceFeedback = '', _ieltsFeedback = '', _status = '';
   Map<String, dynamic> _practiceResult = {};
   bool _busy = false, _listening = false, _voiceReady = false;
-  bool _voiceConversation = false, _syncing = false;
+  bool _voiceConversation = false;
   int _part = 1, _questionIndex = 0, _ieltsSeconds = 0;
   bool _ieltsPrep = false;
   Timer? _ieltsTimer;
@@ -74,7 +75,6 @@ class _NirvoScreenState extends State<NirvoScreen> {
   };
 
   String get _question => _questions[_part]![_questionIndex % _questions[_part]!.length];
-  bool get _signedIn => NirCloudService.instance.currentUser != null;
   bool get _nirvoSignedIn => NirvoAuthService.instance.currentUser != null;
 
   @override
@@ -86,13 +86,6 @@ class _NirvoScreenState extends State<NirvoScreen> {
 
   Future<void> _restore() async {
     try { await NirvoAuthService.instance.initialize(); } catch (_) {}
-    if (NirCloudService.instance.currentUser != null) {
-      try {
-        await _store.syncCloud();
-      } catch (_) {
-        // Local records remain available if cloud sync is temporarily offline.
-      }
-    }
     final sessions = await _store.sessionsForDashboard();
     final memory = await _store.memory();
     final path = await _store.learningPath();
@@ -122,6 +115,7 @@ class _NirvoScreenState extends State<NirvoScreen> {
       _sessions = sessions;
       _memory = memory;
       _path = path;
+      _authReady = true;
     });
   }
 
@@ -190,9 +184,6 @@ class _NirvoScreenState extends State<NirvoScreen> {
         if (mounted) setState(() =>
           _status = 'Saved on this device. Original NIRVO cloud history is temporarily unavailable.');
       }
-    }
-    if (_signedIn) {
-      try { await _store.syncCloud(); } catch (_) {}
     }
     final sessions = await _store.sessionsForDashboard();
     if (mounted) setState(() => _sessions = sessions);
@@ -300,7 +291,6 @@ class _NirvoScreenState extends State<NirvoScreen> {
         },
         memory: practiceMemory,
       );
-      if (_signedIn) { try { await _store.syncCloud(); } catch (_) {} }
     } catch (error) {
       if (mounted) setState(() => _status = error.toString());
     } finally {
@@ -405,25 +395,7 @@ class _NirvoScreenState extends State<NirvoScreen> {
       'updatedAt': DateTime.now().toIso8601String(),
     };
     await _store.saveLearningPath(_path);
-    if (_signedIn) { try { await _store.syncCloud(); } catch (_) {} }
     if (mounted) setState(() {});
-  }
-
-  Future<void> _syncNow() async {
-    if (!_signedIn) {
-      setState(() => _status = 'Sign in to your NIR Intelligence account to sync NIRVO data.');
-      return;
-    }
-    setState(() { _syncing = true; _status = ''; });
-    try {
-      await _store.syncCloud();
-      await _restore();
-      if (mounted) setState(() => _status = 'NIRVO data synced successfully.');
-    } catch (error) {
-      if (mounted) setState(() => _status = 'Cloud sync unavailable: $error');
-    } finally {
-      if (mounted) setState(() => _syncing = false);
-    }
   }
 
   Future<void> _signIn({required bool create}) async {
@@ -436,7 +408,6 @@ class _NirvoScreenState extends State<NirvoScreen> {
         await auth.signIn(_email.text, _password.text);
       }
       await _restore();
-      if (_signedIn) { try { await _store.syncCloud(); } catch (_) {} }
       if (mounted) setState(() => _status = auth.currentUser == null
         ? 'Check your email to confirm your NIRVO account.'
         : 'Original NIRVO account connected.');
@@ -1158,20 +1129,7 @@ class _NirvoScreenState extends State<NirvoScreen> {
           const SizedBox(height: 12),
           Text(_status, style: TextStyle(color: Theme.of(context).colorScheme.error)),
         ])),
-      _card('NIR Intelligence Cloud Sync',
-        _signedIn
-          ? 'Your NIRVO learning records can also sync to your signed-in NIR Intelligence account in isolated collections.'
-          : 'Sign in to NIR Intelligence from its Profile section to enable a second, isolated cloud backup.',
-        Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Text(_signedIn ? 'NIR Intelligence account connected.' : 'NIR Intelligence account not connected.'),
-          const SizedBox(height: 8),
-          OutlinedButton.icon(
-            onPressed: !_signedIn || _syncing ? null : _syncNow,
-            icon: _syncing
-              ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2))
-              : const Icon(Icons.sync),
-            label: const Text('Sync NIRVO learning data')),
-        ])),
+
     ]);
   }
 
@@ -1185,6 +1143,30 @@ class _NirvoScreenState extends State<NirvoScreen> {
       primary: accent,
       secondary: blush,
     );
+    if (!_authReady) {
+      return const Scaffold(body: Center(child: CircularProgressIndicator()));
+    }
+    if (!_nirvoSignedIn) {
+      return Theme(
+        data: base.copyWith(colorScheme: scheme),
+        child: ShellScaffold(
+          title: 'NIRVO | Speaking Intelligence',
+          body: ModuleLoginGate(
+            module: 'NIRVO',
+            description: 'Sign in with your original NIRVO account to enter the speaking workspace.',
+            onSignIn: (email, password) => NirvoAuthService.instance.signIn(email, password),
+            onSignUp: (email, password, name) async {
+              await NirvoAuthService.instance.signUp(email, password, firstName: name);
+              if (NirvoAuthService.instance.currentUser == null) {
+                throw Exception('Check your email to confirm your NIRVO account, then sign in.');
+              }
+            },
+            onResetPassword: (email) => NirvoAuthService.instance.resetPassword(email),
+            onAuthenticated: () { _restore(); if (mounted) setState(() {}); },
+          ),
+        ),
+      );
+    }
     final tabBody = switch (_tab) {
       _NirvoTab.chat => _chatTab(),
       _NirvoTab.practice => _practiceTab(),

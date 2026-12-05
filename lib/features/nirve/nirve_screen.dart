@@ -9,6 +9,7 @@ import 'package:printing/printing.dart';
 import '../shell/shell_scaffold.dart';
 import 'nirve_service.dart';
 import 'nirve_progress.dart';
+import '../../core/module_login_gate.dart';
 import 'nirve_voice_tools.dart';
 
 class NirveScreen extends StatefulWidget {
@@ -52,7 +53,7 @@ class _NirveScreenState extends State<NirveScreen> {
   bool _hasPreviousReport = false;
   List<String> _previousWeaknesses = [];
   List<Map<String, dynamic>> _weaknessHistory = [];
-  bool _busy = false, _authBusy = false, _followBusy = false;
+  bool _busy = false, _authBusy = false, _followBusy = false, _authReady = false;
   Timer? _examTicker;
   Duration _examRemaining = const Duration(minutes: 40);
   bool _examTimerRunning = false;
@@ -72,7 +73,7 @@ class _NirveScreenState extends State<NirveScreen> {
     final p = await SharedPreferences.getInstance();
     if (!mounted) return;
     _editor.text = p.getString(_draftKey) ?? '';
-    setState(() {});
+    setState(() { _authReady = true; });
   }
   void _onEdit() {
     if (mounted) setState(() {});
@@ -190,9 +191,7 @@ class _NirveScreenState extends State<NirveScreen> {
     setState(() { _busy = true; _error = null; _result = null; _analyzedEssay = null; _analyzedWordCount = null; _analyzedModeLabel = null; _analyzedTask = null; _tab = 1; });
     try {
       final result = await _api.analyze(prompt: prompt, idempotencyKey: _uuid());
-      List<Map<String, dynamic>> previousArchive;
-      try { previousArchive = await _api.syncEssayArchive(); }
-      catch (_) { previousArchive = await _api.loadEssayArchive(); }
+      final previousArchive = await _api.loadEssayArchive();
       final previousWeaknesses = previousArchive.isNotEmpty && previousArchive.first['result'] is Map
           ? _weaknessesFromResult(Map<String, dynamic>.from(previousArchive.first['result'] as Map))
           : <String>[];
@@ -206,13 +205,8 @@ class _NirveScreenState extends State<NirveScreen> {
               .where((item) => (item['count'] as num?)?.toInt() != 0).toList();
         }
       } catch (_) {}
-      // Preserve the complete essay and report locally before attempting cloud sync.
+      // Preserve the complete essay and report in NIRVE's own local archive.
       await _api.saveEssayArchive(essay: essay, context: analysisMode.id, wordCount: wordCount, analysis: result);
-      try {
-        await _api.syncEssayArchive();
-      } catch (_) {
-        if (mounted) setState(() => _error = 'Your full report is safe on this device. Sign in to NIR Intelligence to enable cross-device archive sync.');
-      }
       try {
         await _api.saveSession(result: result.result, wordCount: wordCount, context: analysisMode.id, essay: essay);
       } catch (_) {
@@ -1086,6 +1080,26 @@ class _NirveScreenState extends State<NirveScreen> {
       ),
     );
 
+    if (!_authReady) {
+      return const Scaffold(body: Center(child: CircularProgressIndicator()));
+    }
+    if (!_api.isSignedIn) {
+      return Theme(
+        data: themed,
+        child: ShellScaffold(
+          title: 'NIRVE · Writing Intelligence',
+          body: ModuleLoginGate(
+            module: 'NIRVE',
+            description: 'Sign in with your independent NIRVE account before entering the writing workspace.',
+            onSignIn: (email, password) => _api.signIn(email, password),
+            onSignUp: (email, password, name) => _api.signUp(email, password),
+            onResetPassword: (email) => _api.sendPasswordReset(email),
+            onAuthenticated: () { if (mounted) setState(() {}); },
+          ),
+        ),
+      );
+    }
+
     if (_nirveFocus) {
       return Theme(
         data: themed,
@@ -1249,7 +1263,7 @@ class _NirveScreenState extends State<NirveScreen> {
   );
 
   Future<List<Map<String,dynamic>>> _loadCombinedHistory() async {
-    final local = await _api.syncEssayArchive();
+    final local = await _api.loadEssayArchive();
     final cloud = await _api.loadHistory();
     final items = <Map<String,dynamic>>[];
     for (final row in local) {
