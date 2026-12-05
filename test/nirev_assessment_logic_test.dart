@@ -52,10 +52,10 @@ void main() {
 
     test('Writing score requires all four valid criterion scores', () {
       final criteria = {
-        'task_achievement': {'score': 80, 'band': 7.0},
-        'coherence_cohesion': {'score': 70, 'band': 6.5},
-        'lexical_resource': {'score': 75, 'band': 7.0},
-        'grammatical_range_accuracy': {'score': 65, 'band': 6.0},
+        'task_achievement': {'score': 80, 'band': 7.0, 'feedback': 'Good task response.'},
+        'coherence_cohesion': {'score': 70, 'band': 6.5, 'feedback': 'Ideas are linked.'},
+        'lexical_resource': {'score': 75, 'band': 7.0, 'feedback': 'Good range.'},
+        'grammatical_range_accuracy': {'score': 65, 'band': 6.0, 'feedback': 'Review complex forms.'},
       };
       expect(NirevAssessmentLogic.writingScore(criteria), 72.5);
       expect(NirevAssessmentLogic.writingBandEstimate(criteria), '6.5');
