@@ -62,7 +62,9 @@ class _NirevScreenState extends State<NirevScreen> {
       final p=await api.client.from('profiles').select('*').eq('id',u.id).maybeSingle();
       final a=await api.client.from('assessments').select('*').eq('user_id',u.id).order('created_at',ascending:false).limit(100);
       final s=await api.client.from('scores').select('*').eq('user_id',u.id).order('created_at',ascending:false).limit(100);
-      final asg=await api.client.from('assignments').select('*').eq('student_id',u.id).order('created_at',ascending:false).limit(100);
+      final currentRole=(p?['role']??u.userMetadata?['role']??'learner').toString();
+      final assignmentOwnerColumn=currentRole=='teacher'?'teacher_id':'student_id';
+      final asg=await api.client.from('assignments').select('*').eq(assignmentOwnerColumn,u.id).order('created_at',ascending:false).limit(100);
       if(mounted)setState((){
         profile=p==null?{'full_name':u.userMetadata?['full_name']??'','email':u.email??'','role':u.userMetadata?['role']??'learner','level':'B1','goal':''}:Map<String,dynamic>.from(p);
         assessments=a.map((e)=>Map<String,dynamic>.from(e)).toList();
