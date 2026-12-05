@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:pdf/widgets.dart' as pw;
 import 'package:printing/printing.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import '../../services/nirev_service.dart';
 import '../shell/shell_scaffold.dart';
 
@@ -671,4 +672,35 @@ class _NirevScreenState extends State<NirevScreen> {
   ]);
   Widget _content(List<Widget> c)=>SingleChildScrollView(padding:const EdgeInsets.all(18),child:Center(child:ConstrainedBox(constraints:const BoxConstraints(maxWidth:940),child:Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[for(final w in c)Padding(padding:const EdgeInsets.only(bottom:14),child:w)]))));
   Widget _stat(String label,String value)=>SizedBox(width:145,child:Card(child:Padding(padding:const EdgeInsets.all(14),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[Text(label,style:const TextStyle(fontSize:13)),Text(value,style:const TextStyle(fontSize:23,fontWeight:FontWeight.bold,color:Color(0xFFE87500)))]))));
+}
+class _NirevLineChartPainter extends CustomPainter {
+  final List<double> values;final Color color;_NirevLineChartPainter(this.values,this.color);
+  @override void paint(Canvas canvas,Size size){
+    if(values.isEmpty||size.width<=0||size.height<=0)return;
+    const l=12.0,r=12.0,t=12.0,b=18.0;final w=size.width-l-r,h=size.height-t-b;
+    final grid=Paint()..color=Colors.grey.withOpacity(.22)..strokeWidth=1;
+    for(var i=0;i<=4;i++){final y=t+h*i/4;canvas.drawLine(Offset(l,y),Offset(size.width-r,y),grid);}
+    final lo=max(0.0,values.reduce(min)-8),hi=min(100.0,values.reduce(max)+8),range=max(1.0,hi-lo);
+    final pts=<Offset>[];
+    for(var i=0;i<values.length;i++){final x=values.length==1?l+w/2:l+w*i/(values.length-1),y=t+h-(values[i]-lo)/range*h;pts.add(Offset(x,y));}
+    final path=Path()..moveTo(pts.first.dx,pts.first.dy);for(final q in pts.skip(1))path.lineTo(q.dx,q.dy);
+    canvas.drawPath(path,Paint()..color=color..strokeWidth=2.8..style=PaintingStyle.stroke..strokeCap=StrokeCap.round);
+    final dot=Paint()..color=color;for(final q in pts)canvas.drawCircle(q,3.5,dot);
+  }
+  @override bool shouldRepaint(covariant _NirevLineChartPainter old)=>old.values!=values||old.color!=color;
+}
+class _NirevRadarChartPainter extends CustomPainter {
+  final List<MapEntry<String,double>> entries;final Color color;_NirevRadarChartPainter(this.entries,this.color);
+  @override void paint(Canvas canvas,Size size){
+    if(entries.isEmpty)return;final n=entries.length,cx=size.width/2,cy=size.height/2,r=min(size.width*.31,size.height*.34);
+    Offset p(int i,double f){final a=-pi/2+2*pi*i/n;return Offset(cx+cos(a)*r*f,cy+sin(a)*r*f);}
+    final grid=Paint()..color=Colors.grey.withOpacity(.28)..style=PaintingStyle.stroke;
+    for(final f in [.25,.5,.75,1.0]){final path=Path();for(var i=0;i<n;i++){final q=p(i,f);if(i==0)path.moveTo(q.dx,q.dy);else path.lineTo(q.dx,q.dy);}path.close();canvas.drawPath(path,grid);}
+    for(var i=0;i<n;i++){final q=p(i,1);canvas.drawLine(Offset(cx,cy),q,grid);}
+    final data=Path();for(var i=0;i<n;i++){final q=p(i,entries[i].value.clamp(0,100)/100);if(i==0)data.moveTo(q.dx,q.dy);else data.lineTo(q.dx,q.dy);}data.close();
+    canvas.drawPath(data,Paint()..color=color.withOpacity(.16));canvas.drawPath(data,Paint()..color=color..style=PaintingStyle.stroke..strokeWidth=2);
+    final tp=TextPainter(textDirection:TextDirection.ltr);
+    for(var i=0;i<n;i++){final q=p(i,1.22);tp.text=TextSpan(text:entries[i].key,style:const TextStyle(fontSize:11,color:Colors.grey));tp.layout(maxWidth:84);tp.paint(canvas,Offset(q.dx-tp.width/2,q.dy-tp.height/2));}
+  }
+  @override bool shouldRepaint(covariant _NirevRadarChartPainter old)=>old.entries!=entries||old.color!=color;
 }
