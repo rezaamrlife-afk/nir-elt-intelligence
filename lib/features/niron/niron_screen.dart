@@ -418,6 +418,16 @@ class _NironScreenState extends State<NironScreen> {
       data: themed,
       child: ShellScaffold(
         title: 'NIR Intelligence · NIRON Workspace',
+        actions: [
+          IconButton(
+            tooltip: 'Sign out of NIRON',
+            onPressed: () async {
+              await NironAuthService.instance.signOut();
+              if (mounted) setState(() {});
+            },
+            icon: const Icon(Icons.logout_rounded),
+          ),
+        ],
         body: Center(
           child: ConstrainedBox(
             constraints: const BoxConstraints(maxWidth: 1100),
