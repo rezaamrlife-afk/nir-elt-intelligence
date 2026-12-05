@@ -9,6 +9,7 @@ import 'package:printing/printing.dart';
 import '../shell/shell_scaffold.dart';
 import 'nirve_service.dart';
 import 'nirve_progress.dart';
+import '../../core/module_login_gate.dart';
 import 'nirve_voice_tools.dart';
 
 class NirveScreen extends StatefulWidget {
@@ -1085,6 +1086,23 @@ class _NirveScreenState extends State<NirveScreen> {
         ),
       ),
     );
+
+    if (!_api.isSignedIn) {
+      return Theme(
+        data: themed,
+        child: ShellScaffold(
+          title: 'NIRVE · Writing Intelligence',
+          body: ModuleLoginGate(
+            module: 'NIRVE',
+            description: 'Sign in with your independent NIRVE account before entering the writing workspace.',
+            onSignIn: (email, password) => _api.signIn(email, password),
+            onSignUp: (email, password, name) => _api.signUp(email, password),
+            onResetPassword: (email) => _api.sendPasswordReset(email),
+            onAuthenticated: () { if (mounted) setState(() {}); },
+          ),
+        ),
+      );
+    }
 
     if (_nirveFocus) {
       return Theme(
