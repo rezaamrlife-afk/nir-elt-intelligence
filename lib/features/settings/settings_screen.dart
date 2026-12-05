@@ -263,6 +263,7 @@ class _AccountAccessPreviewState extends State<_AccountAccessPreview> {
   bool _create = false;
   bool _forgot = false;
   bool _showPassword = false;
+  bool _showConfirmPassword = false;
 
   @override
   Widget build(BuildContext context) {
@@ -312,8 +313,12 @@ class _AccountAccessPreviewState extends State<_AccountAccessPreview> {
             if (_create) ...[
               const SizedBox(height: 12),
               TextField(
-                obscureText: true,
-                decoration: InputDecoration(labelText: context.t('authConfirm')),
+                obscureText: !_showConfirmPassword,
+                decoration: InputDecoration(labelText: context.t('authConfirm'), suffixIcon: IconButton(
+                  tooltip: _showConfirmPassword ? 'Hide password' : 'Show password',
+                  onPressed: () => setState(() => _showConfirmPassword = !_showConfirmPassword),
+                  icon: Icon(_showConfirmPassword ? Icons.visibility_off_outlined : Icons.visibility_outlined),
+                )),
               ),
             ],
             if (!_create && !_forgot)
