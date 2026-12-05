@@ -1311,7 +1311,7 @@ RESPONSE STANDARDS:
       );
     }
     return ShellScaffold(
-      title: 'NIRA AI · Teacher Intelligence',
+      title: _signedIn ? 'NIR Intelligence' : 'NIRA AI · Teacher Intelligence',
       actions: [
         if (_signedIn)
           IconButton(
