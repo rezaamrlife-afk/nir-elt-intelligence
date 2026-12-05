@@ -274,7 +274,7 @@ class _NirevScreenState extends State<NirevScreen> {
         if(isReading){
           final evidence=(q['evidence']??'').toString().trim();
           if(evidence.isEmpty)throw Exception('Reading question ${i+1} is missing passage evidence.');
-          final paragraphReference=RegExp(r'^(paragraph|para\\.?|paragraph\\s+)',caseSensitive:false).hasMatch(evidence);
+          final paragraphReference=RegExp(r'^(paragraph|para\.?)',caseSensitive:false).hasMatch(evidence);
           if(!paragraphReference&&!generatedPassage!.toLowerCase().contains(evidence.toLowerCase()))throw Exception('Reading question ${i+1} cites evidence that is not present in the passage. Please regenerate the assessment.');
         }
       }
@@ -650,9 +650,9 @@ Return only JSON: {"score":0,"rationale":"specific feedback explaining the score
     }
     return _content([
       const Text('New assessment',style:TextStyle(fontSize:24,fontWeight:FontWeight.bold)),
-      DropdownButtonFormField<String>(value:type,decoration:const InputDecoration(labelText:'Assessment type'),items:const [DropdownMenuItem(value:'practice',child:Text('Practice · 5 questions')),DropdownMenuItem(value:'placement',child:Text('Placement · 8 questions')),DropdownMenuItem(value:'mock',child:Text('Mock · 10 questions'))],onChanged:(v)=>setState(()=>type=v??'practice')),
-      DropdownButtonFormField<String>(value:skill,decoration:const InputDecoration(labelText:'Skill'),items:const ['grammar','vocabulary','writing','reading'].map((v)=>DropdownMenuItem(value:v,child:Text(v[0].toUpperCase()+v.substring(1)))).toList(),onChanged:(v)=>setState(()=>skill=v??'grammar')),
-      DropdownButtonFormField<String>(value:level,decoration:const InputDecoration(labelText:'Target CEFR level'),items:levels.map((v)=>DropdownMenuItem(value:v,child:Text(v))).toList(),onChanged:(v)=>setState(()=>level=v??'B1')),
+      DropdownButtonFormField<String>(value:type,decoration:const InputDecoration(labelText:'Assessment type'),items:const [DropdownMenuItem(value:'practice',child:Text('Practice · 5 questions')),DropdownMenuItem(value:'placement',child:Text('Placement · 8 questions')),DropdownMenuItem(value:'mock',child:Text('Mock · 10 questions'))],onChanged:assignmentId!=null?null:(v)=>setState(()=>type=v??'practice')),
+      DropdownButtonFormField<String>(value:skill,decoration:const InputDecoration(labelText:'Skill'),items:const ['grammar','vocabulary','writing','reading'].map((v)=>DropdownMenuItem(value:v,child:Text(v[0].toUpperCase()+v.substring(1)))).toList(),onChanged:assignmentId!=null?null:(v)=>setState(()=>skill=v??'grammar')),
+      DropdownButtonFormField<String>(value:level,decoration:const InputDecoration(labelText:'Target CEFR level'),items:levels.map((v)=>DropdownMenuItem(value:v,child:Text(v))).toList(),onChanged:assignmentId!=null?null:(v)=>setState(()=>level=v??'B1')),
       if(assignmentId!=null)const Text('This assessment is linked to a classroom assignment.'),
       FilledButton(onPressed:busy?null:_start,child:Text(busy?'Generating…':'Generate assessment'))
     ]);
