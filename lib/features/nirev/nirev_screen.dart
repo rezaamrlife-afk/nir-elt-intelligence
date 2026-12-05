@@ -21,7 +21,7 @@ class _NirevScreenState extends State<NirevScreen> {
   late final StreamSubscription<AuthState> _authSubscription;
   final answer=TextEditingController(),className=TextEditingController(),classCode=TextEditingController();
   final profileName=TextEditingController(),goal=TextEditingController();
-  bool signup=false,busy=false,statusIsError=true,resettingPassword=false;
+  bool signup=false,busy=false,statusIsError=true,resettingPassword=false,_authReady=false;
   String role='learner',skill='grammar',type='practice',level='B1',status='',page='Dashboard';
   List<Map<String,dynamic>> assessments=[],scores=[],questions=[],classes=[],assignments=[],members=[];
   String? readingPassage,readingPassageTitle;
@@ -62,6 +62,7 @@ class _NirevScreenState extends State<NirevScreen> {
   Future<void> _load() async {
     try {
       await api.initialize();
+      if(mounted) setState(()=>_authReady=true);
       if(mounted&&api.passwordRecoveryPending){
         setState(()=>resettingPassword=true);
       }
@@ -81,7 +82,7 @@ class _NirevScreenState extends State<NirevScreen> {
         profileName.text=(profile?['full_name']??'').toString();goal.text=(profile?['goal']??'').toString();
       });
       await _loadClasses();
-    } catch(e){if(mounted)setState(()=>status='NIREV data could not be loaded: $e');}
+    } catch(e){if(mounted)setState(()=>status='NIREV data could not be loaded: $e'); if(mounted)setState(()=>_authReady=true);}
   }
   bool get _validEmail {
     final value=email.text.trim();
@@ -542,7 +543,7 @@ Return only JSON: {"score":0,"rationale":"specific feedback explaining the score
     return Theme(data:themed,child:ShellScaffold(
       title:'NIREV · Evaluation & Validation',
       actions:[if(signedIn)TextButton(onPressed:_signOut,child:const Text('Sign out')),const SizedBox(width:8)],
-      body:resettingPassword?_passwordRecoveryView():api.user==null?_authView():_workspace(),
+      body:!_authReady?const Center(child:CircularProgressIndicator()):resettingPassword?_passwordRecoveryView():api.user==null?_authView():_workspace(),
     ));
   }
   Widget _passwordRecoveryView()=>Center(
