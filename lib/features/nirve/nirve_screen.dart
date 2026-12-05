@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:math';
 import 'package:flutter/material.dart';
+import '../../core/nir_module_header.dart';
 import 'package:flutter/services.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:pdf/pdf.dart' show PdfPageFormat;
@@ -780,8 +781,6 @@ class _NirveScreenState extends State<NirveScreen> {
   Widget _metric(String title,dynamic value) => Column(crossAxisAlignment: CrossAxisAlignment.start,children:[Text(title,style:Theme.of(context).textTheme.labelSmall),Text(value?.toString()??'—',style:Theme.of(context).textTheme.headlineMedium?.copyWith(fontWeight:FontWeight.w800))]);
 
   Widget _nirveHeader(BuildContext context) {
-    final colors = Theme.of(context).colorScheme;
-    final narrow = MediaQuery.sizeOf(context).width < 600;
     final newBtn = FilledButton.tonalIcon(
       onPressed: _busy ? null : () => setState(() => _tab = 0),
       icon: const Icon(Icons.add_rounded, size: 18),
@@ -792,105 +791,11 @@ class _NirveScreenState extends State<NirveScreen> {
       icon: const Icon(Icons.center_focus_strong_rounded, size: 18),
       label: const Text('Focus mode'),
     );
-    if (narrow) {
-      return Container(
-        width: double.infinity,
-        padding: const EdgeInsets.fromLTRB(12, 10, 10, 10),
-        decoration: BoxDecoration(
-          borderRadius: BorderRadius.circular(20),
-          gradient: LinearGradient(
-            begin: Alignment.topLeft,
-            end: Alignment.bottomRight,
-            colors: [colors.primary.withAlpha(24), Theme.of(context).scaffoldBackgroundColor],
-          ),
-          border: Border.all(color: Theme.of(context).dividerColor),
-        ),
-        child: Row(children: [
-          Container(
-            width: 40,
-            height: 40,
-            decoration: BoxDecoration(
-              borderRadius: BorderRadius.circular(12),
-              color: colors.primary,
-            ),
-            child: Icon(Icons.edit_note_rounded, color: colors.onPrimary, size: 23),
-          ),
-          const SizedBox(width: 10),
-          const Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Text('NIRVE', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800, letterSpacing: 1)),
-                Text('Writing Intelligence', maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 12)),
-              ],
-            ),
-          ),
-          IconButton.filledTonal(
-            tooltip: 'New analysis',
-            onPressed: _busy ? null : () => setState(() => _tab = 0),
-            icon: const Icon(Icons.add_rounded),
-          ),
-          const SizedBox(width: 4),
-          FilledButton.icon(
-            onPressed: () => setState(() => _nirveFocus = true),
-            icon: const Icon(Icons.center_focus_strong_rounded, size: 18),
-            label: const Text('Focus'),
-          ),
-        ]),
-      );
-    }
-    return Container(
-      width: double.infinity,
-      padding: EdgeInsets.all(narrow ? 16 : 20),
-      decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(22),
-        gradient: LinearGradient(
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-          colors: [colors.primary.withAlpha(24), Theme.of(context).scaffoldBackgroundColor],
-        ),
-        border: Border.all(color: Theme.of(context).dividerColor),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Row(children: [
-            Container(
-              width: 48,
-              height: 48,
-              decoration: BoxDecoration(
-                borderRadius: BorderRadius.circular(15),
-                color: colors.primary,
-                boxShadow: [BoxShadow(color: colors.primary.withAlpha(60), blurRadius: 14, offset: const Offset(0, 6))],
-              ),
-              child: Icon(Icons.edit_note_rounded, color: colors.onPrimary, size: 27),
-            ),
-            const SizedBox(width: 14),
-            const Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Text('NIRVE', style: TextStyle(fontSize: 22, fontWeight: FontWeight.w800, letterSpacing: 1)),
-                  SizedBox(height: 2),
-                  Text('Academic Writing Intelligence', maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 13)),
-                ],
-              ),
-            ),
-          ]),
-          const SizedBox(height: 14),
-          if (narrow) ...[
-            SizedBox(height: 52, child: focusBtn),
-            const SizedBox(height: 8),
-            SizedBox(height: 48, child: newBtn),
-          ] else
-            Wrap(spacing: 10, runSpacing: 10, children: [
-              SizedBox(height: 48, child: focusBtn),
-              SizedBox(height: 48, child: newBtn),
-            ]),
-        ],
-      ),
+    return NirModuleHeader(
+      title: 'NIRVE',
+      subtitle: 'Academic Writing Intelligence',
+      icon: Icons.edit_note_rounded,
+      actions: [focusBtn, newBtn],
     );
   }
 
@@ -1101,13 +1006,9 @@ class _NirveScreenState extends State<NirveScreen> {
       return Theme(
         data: themed,
         child: Scaffold(
-          appBar: AppBar(
-            leading: IconButton(
-              tooltip: 'Exit focus mode',
-              icon: const Icon(Icons.close_fullscreen_rounded),
-              onPressed: () => setState(() => _nirveFocus = false),
-            ),
-            title: Text('NIRVE · $_nirveTabLabel', overflow: TextOverflow.ellipsis),
+          appBar: NirModuleFocusAppBar(
+            title: 'NIRVE · $_nirveTabLabel',
+            onExit: () => setState(() => _nirveFocus = false),
             actions: [
               PopupMenuButton<int>(
                 tooltip: 'Switch section',
@@ -1124,14 +1025,6 @@ class _NirveScreenState extends State<NirveScreen> {
                       ]),
                     ),
                 ],
-              ),
-              Padding(
-                padding: const EdgeInsetsDirectional.only(end: 8),
-                child: TextButton.icon(
-                  onPressed: () => setState(() => _nirveFocus = false),
-                  icon: const Icon(Icons.fullscreen_exit_rounded),
-                  label: const Text('Exit focus'),
-                ),
               ),
             ],
           ),
