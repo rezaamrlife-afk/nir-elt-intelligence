@@ -19,7 +19,9 @@ class _NirevScreenState extends State<NirevScreen> {
   late final StreamSubscription<AuthState> _authSubscription;
   final answer=TextEditingController(),className=TextEditingController(),classCode=TextEditingController();
   final profileName=TextEditingController(),goal=TextEditingController();
-  bool signup=false,busy=false,statusIsError=true,resettingPassword=false;
+  bool signup=false,busy=false,statusIsError=true,resettingPassword=false,focusMode=false,busyFeedback=false,darkTheme=false;
+  int accentValue=0xFFE87500;
+  Map<String,dynamic>? aiFeedback;
   String role='learner',skill='grammar',type='practice',level='B1',status='',page='Dashboard';
   List<Map<String,dynamic>> assessments=[],scores=[],questions=[],classes=[],assignments=[],members=[];
   Map<String,dynamic>? profile,selectedClass,latestResult;
@@ -40,6 +42,7 @@ class _NirevScreenState extends State<NirevScreen> {
         });
       }
     });
+    _loadAppearance();
     _load();
   }
   @override void dispose(){
@@ -314,10 +317,76 @@ class _NirevScreenState extends State<NirevScreen> {
     ]));
     await Printing.layoutPdf(onLayout:(_)=>doc.save());
   }
-  @override Widget build(BuildContext context)=>ShellScaffold(
-    title:'NIREV · Evaluation & Validation',
-    body:resettingPassword?_passwordRecoveryView():api.user==null?_authView():_workspace(),
-  );
+  Future<void> _loadAppearance() async {
+    final p=await SharedPreferences.getInstance();if(!mounted)return;
+    setState(() { darkTheme=p.getBool('nirev_module_dark')??false;accentValue=p.getInt('nirev_module_accent')??0xFFE87500; });
+  }
+  Future<void> _saveAppearance({bool? dark,int? accent}) async {
+    final p=await SharedPreferences.getInstance();
+    if(dark!=null)await p.setBool('nirev_module_dark',dark);
+    if(accent!=null)await p.setInt('nirev_module_accent',accent);
+    if(!mounted)return;setState(() { if(dark!=null)darkTheme=dark;if(accent!=null)accentValue=accent; });
+  }
+  int _computeStreak(){
+    final days=scores.map((s)=>DateTime.tryParse((s['created_at']??'').toString())).whereType<DateTime>().map((d)=>DateTime(d.year,d.month,d.day)).toSet();
+    var day=DateTime.now();if(!days.contains(day))day=day.subtract(const Duration(days:1));var n=0;
+    while(days.contains(day)){n++;day=day.subtract(const Duration(days:1));}return n;
+  }
+  Map<String,List<double>> _skillScores(){
+    final out=<String,List<double>>{};
+    for(final row in scores){final v=row['score'];if(v is num)out.putIfAbsent((row['skill']??'general').toString(),()=>[]).add(v.toDouble());}
+    return out;
+  }
+  List<Map<String,dynamic>> _skillGaps(){
+    const t={'A1':40.0,'A2':55.0,'B1':70.0,'B2':80.0,'C1':90.0,'C2':100.0};const lv=['A1','A2','B1','B2','C1','C2'];
+    return _skillScores().entries.map((e){
+      final mean=e.value.reduce((a,b)=>a+b)/e.value.length,idx=lv.indexOf(_cefr(mean))+1;
+      final target=idx<lv.length?t[lv[idx]]!:100.0;
+      return {'skill':e.key,'average':mean,'gap':max(0.0,target-mean),'priority':target-mean>20?'high':target-mean>10?'medium':'low'};
+    }).toList()..sort((a,b)=>(b['gap'] as num).compareTo(a['gap'] as num));
+  }
+  double _linearSlope(List<double> v){
+    if(v.length<2)return 0;final n=v.length.toDouble(),mx=(n-1)/2,my=v.reduce((a,b)=>a+b)/n;var a=0.0,b=0.0;
+    for(var i=0;i<v.length;i++){a+=(i-mx)*(v[i]-my);b+=(i-mx)*(i-mx);}return b==0?0:a/b;
+  }
+  double _regressionR2(List<double> v){
+    if(v.length<2)return 0;final m=_linearSlope(v),n=v.length.toDouble(),mx=(n-1)/2,my=v.reduce((a,b)=>a+b)/n,inter=my-m*mx,total=v.fold<double>(0,(a,b)=>a+pow(b-my,2));
+    if(total==0)return 0;final residual=v.asMap().entries.fold<double>(0,(a,e)=>a+pow(e.value-(inter+m*e.key),2));return (1-residual/total).clamp(0.0,1.0);
+  }
+  Future<void> _exportAllPdf() async {
+    if(scores.isEmpty)return;final doc=pw.Document();
+    doc.addPage(pw.MultiPage(build:(_)=>[
+      pw.Header(level:0,child:pw.Text('NIREV AI — Complete Assessment History')),
+      pw.Text('Learner: '+(profile?['full_name']??api.user?.email??'Learner').toString()),
+      pw.Text('Completed assessments: '+scores.length.toString()),
+      ...scores.map((s){
+        final d=Map<String,dynamic>.from(s['details'] is Map?s['details']:{}),per=d['perQuestion'] is List?d['perQuestion'] as List:[];
+        return pw.Container(margin:const pw.EdgeInsets.only(bottom:14),child:pw.Column(crossAxisAlignment:pw.CrossAxisAlignment.start,children:[
+          pw.Text((s['skill']??'Assessment').toString()+' · '+(s['score']??'—').toString()+'/100',style:pw.TextStyle(fontWeight:pw.FontWeight.bold)),
+          pw.Text('CEFR '+(s['cefr_level']??'—').toString()+' · IELTS '+(s['band']??d['ieltsBand']??'—').toString()+' · '+(s['created_at']??'').toString()),
+          ...per.map((e){final q=Map<String,dynamic>.from(e as Map);return pw.Text('Q: '+(q['question']??'').toString()+' | '+(q['normalised']??'—').toString()+'/100 | '+(q['rationale']??'').toString());})
+        ]));
+      }),
+    ]));await Printing.layoutPdf(onLayout:(_)=>doc.save());
+  }
+  Future<void> _generateAiFeedback() async {
+    if(scores.isEmpty)return;setState(()=>busyFeedback=true);
+    try{
+      final score=scores.first,d=Map<String,dynamic>.from(score['details'] is Map?score['details']:{}),per=d['perQuestion'] is List?d['perQuestion'] as List:[];
+      final evidence=per.asMap().entries.map((e){final q=Map<String,dynamic>.from(e.value as Map);return 'Q'+(e.key+1).toString()+': '+(q['normalised']??0).toString()+'/100 — '+(q['rationale']??'').toString();}).join('\n');
+      final prompt='Give personalised English-teacher feedback. Skill: '+(score['skill']??'').toString()+'; score: '+(score['score']??0).toString()+'/100; CEFR: '+(score['cefr_level']??'—').toString()+'. Evidence:\n'+evidence+'\nReturn ONLY JSON with strengths, weaknesses, tips, summary, cefrComment and nextSteps. Use arrays for strengths, weaknesses, tips and nextSteps. Be specific and actionable.';
+      final raw=await api.ask('You are an expert English language teacher. Return valid JSON only.',prompt);
+      final parsed=jsonDecode(raw.trim());
+      if(parsed is! Map)throw const FormatException('Invalid feedback response');
+      if(mounted)setState(()=>aiFeedback=Map<String,dynamic>.from(parsed));
+    }catch(e){if(mounted)setState(()=>status='AI feedback could not be generated: '+e.toString());}
+    finally{if(mounted)setState(()=>busyFeedback=false);}
+  }
+  @override Widget build(BuildContext context){
+    final base=Theme.of(context),brightness=darkTheme?Brightness.dark:Brightness.light;
+    final scheme=ColorScheme.fromSeed(seedColor:Color(accentValue),brightness:brightness);
+    return Theme(data:base.copyWith(colorScheme:scheme,brightness:brightness,scaffoldBackgroundColor:darkTheme?const Color(0xFF111111):null),child:ShellScaffold(title:'NIREV · Evaluation & Validation',body:resettingPassword?_passwordRecoveryView():api.user==null?_authView():_workspace()));
+  }
   Widget _passwordRecoveryView()=>Center(
     child:ConstrainedBox(
       constraints:const BoxConstraints(maxWidth:460),
@@ -359,10 +428,19 @@ class _NirevScreenState extends State<NirevScreen> {
     const Text('NIREV uses its own account and data. It is independent of NIR Intelligence and other modules.')
   ]))))));
   Widget _workspace(){
-    final pages=_role=='teacher'?['Dashboard','Assessment','Analytics','Progress','Reports','Classroom','Settings']:['Dashboard','Assessment','Analytics','Progress','Reports','Classroom','Settings'];
+    const pages=['Dashboard','Assessment','Analytics','Progress','Reports','Classroom','Settings'];
+    final completed=_role=='teacher'?assignments.where((a)=>a['status']=='completed').length:0;
+    if(focusMode)return Column(children:[
+      Padding(padding:const EdgeInsets.symmetric(horizontal:12,vertical:6),child:Row(children:[const Icon(Icons.center_focus_strong,color:Color(0xFFE87500)),const SizedBox(width:8),const Expanded(child:Text('Assessment Focus Mode',style:TextStyle(fontWeight:FontWeight.w600))),TextButton.icon(onPressed:()=>setState(()=>focusMode=false),icon:const Icon(Icons.close),label:const Text('Exit focus'))])),
+      Expanded(child:_body())
+    ]);
     return Column(children:[
-      SizedBox(height:52,child:ListView(scrollDirection:Axis.horizontal,padding:const EdgeInsets.symmetric(horizontal:8),children:[for(final p in pages)Padding(padding:const EdgeInsets.all(4),child:ChoiceChip(label:Text(p),selected:page==p||page=='Class Details'&&p=='Classroom',onSelected:(_)=>setState(() { page=p; status=''; }))),TextButton(onPressed:()async{await api.signOut();if(mounted)setState(() { profile=null; status=''; page='Dashboard'; });},child:const Text('Sign out'))])),
-      if(status.isNotEmpty)Padding(padding:const EdgeInsets.symmetric(horizontal:14,vertical:5),child:Text(status,style:TextStyle(color:status.toLowerCase().contains('failed')||status.toLowerCase().contains('could not')?Colors.red:const Color(0xFFE87500)))),
+      SizedBox(height:52,child:ListView(scrollDirection:Axis.horizontal,padding:const EdgeInsets.symmetric(horizontal:8),children:[
+        for(final p in pages)Padding(padding:const EdgeInsets.all(4),child:ChoiceChip(label:Text(p=='Classroom'&&completed>0?'Classroom · '+completed.toString():p),selected:page==p||page=='Class Details'&&p=='Classroom',onSelected:(_)=>setState(()=>{page=p,status='',focusMode=false}))),
+        if(page=='Assessment')TextButton.icon(onPressed:()=>setState(()=>focusMode=true),icon:const Icon(Icons.center_focus_strong),label:const Text('Focus mode')),
+        TextButton.icon(onPressed:()async{await api.signOut();if(mounted)setState(()=>{profile=null,status='',page='Dashboard',focusMode=false});},icon:const Icon(Icons.logout),label:const Text('Sign out'))
+      ])),
+      if(status.isNotEmpty)Padding(padding:const EdgeInsets.symmetric(horizontal:14,vertical:5),child:Text(status,style:TextStyle(color:statusIsError?Colors.red:const Color(0xFFE87500)))),
       Expanded(child:_body())
     ]);
   }
@@ -372,15 +450,28 @@ class _NirevScreenState extends State<NirevScreen> {
     if(page=='Class Details')return _classDetails();
     if(page=='Settings')return _settingsBody();
     if(page=='Analytics'||page=='Progress'||page=='Reports')return _recordsBody();
-    final avg=scores.isEmpty?0.0:scores.map((e)=>(e['score'] as num?)?.toDouble()??0).reduce((a,b)=>a+b)/scores.length;
-    final recent=scores.take(5).toList();
+    final vals=scores.map((e)=>(e['score'] as num?)?.toDouble()??0).toList();
+    final avg=vals.isEmpty?0.0:vals.reduce((a,b)=>a+b)/vals.length,best=vals.isEmpty?0.0:vals.reduce(max);
+    final pending=assignments.where((a)=>a['status']=='pending').toList(),completed=assignments.where((a)=>a['status']=='completed').length;
+    final ordered=scores.reversed.map((e)=>(e['score'] as num?)?.toDouble()??0).toList(),trend=ordered.length<2?0.0:ordered.last-ordered.first,gaps=_skillGaps();
     return _content([
-      const Text('NIREV Dashboard',style:TextStyle(fontSize:25,fontWeight:FontWeight.bold)),
-      Wrap(spacing:10,runSpacing:10,children:[_stat('Assessments',assessments.length.toString()),_stat('Completed scores',scores.length.toString()),_stat('Average score',avg.toStringAsFixed(1)),_stat('Current CEFR',scores.isEmpty?'—':scores.first['cefr_level'].toString())]),
-      const Text('CEFR-aligned assessment across Grammar, Vocabulary, Writing and Reading, with AI-assisted scoring, IELTS band estimates and progress analytics.'),
-      FilledButton(onPressed:()=>setState(()=>page='Assessment'),child:const Text('Start new assessment')),
-      const Text('Recent results',style:TextStyle(fontSize:19,fontWeight:FontWeight.bold)),
-      if(recent.isEmpty)const Text('No completed assessments yet.') else ...recent.map(_scoreTile)
+      Text('Welcome, '+(profile?['full_name']??api.user?.email?.split('@').first??'Learner').toString(),style:const TextStyle(fontSize:25,fontWeight:FontWeight.bold)),
+      const Text('NIREV AI · Language assessment, evaluation and validation'),
+      Wrap(spacing:10,runSpacing:10,children:[_stat('Assessments',assessments.length.toString()),_stat('Completed',scores.length.toString()),_stat('Average',avg.toStringAsFixed(1)),_stat('Best',best.toStringAsFixed(1)),_stat('Learning streak',_computeStreak().toString()+' days'),_stat('Current CEFR',scores.isEmpty?'—':_cefr(avg))]),
+      Wrap(spacing:8,runSpacing:8,children:[
+        FilledButton.icon(onPressed:()=>setState(()=>page='Assessment'),icon:const Icon(Icons.add_task),label:const Text('Start assessment')),
+        OutlinedButton.icon(onPressed:()=>setState(()=>page='Analytics'),icon:const Icon(Icons.analytics_outlined),label:const Text('Analytics')),
+        OutlinedButton.icon(onPressed:()=>setState(()=>page='Progress'),icon:const Icon(Icons.trending_up),label:const Text('Progress')),
+        OutlinedButton.icon(onPressed:()=>setState(()=>page='Reports'),icon:const Icon(Icons.picture_as_pdf_outlined),label:const Text('Reports')),
+        OutlinedButton.icon(onPressed:()=>setState(()=>page='Classroom'),icon:const Icon(Icons.groups_outlined),label:const Text('Classroom')),
+      ]),
+      if(pending.isNotEmpty)...[Text('Pending assignments ('+pending.length.toString()+')',style:const TextStyle(fontSize:19,fontWeight:FontWeight.bold)),...pending.take(4).map((a)=>Card(child:ListTile(leading:const Icon(Icons.assignment_outlined),title:Text((a['skill']??'Assessment').toString()+' · '+(a['level']??'B1').toString()),subtitle:Text((a['message']??'Assigned by your teacher').toString()),trailing:TextButton(onPressed:()=>_openAssignment(a),child:const Text('Start')))))],
+      if(_role=='teacher'&&completed>0)Card(child:ListTile(leading:const Icon(Icons.notifications_active_outlined),title:Text(completed.toString()+' completed assignment(s) need review'),subtitle:const Text('Learner submissions are available in Classroom.'),onTap:()=>setState(()=>page='Classroom'))),
+      const Text('Intelligence insights',style:TextStyle(fontSize:19,fontWeight:FontWeight.bold)),
+      if(scores.isEmpty)const Text('Complete your first assessment to unlock performance insights and CEFR predictions.'),
+      if(scores.isNotEmpty)Card(child:Padding(padding:const EdgeInsets.all(14),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[Text('Performance trajectory: '+(trend>5?'Improving':trend< -5?'Declining':'Stable'),style:const TextStyle(fontWeight:FontWeight.bold)),Text(trend>5?'Your recent scores show positive progress.':trend< -5?'Review recent feedback and increase practice consistency.':'Your performance is stable. Regular practice can help move to the next level.'),if(gaps.isNotEmpty)Text('Priority skill: '+gaps.first['skill'].toString()+' · average '+(gaps.first['average'] as num).toStringAsFixed(1)+' · gap '+(gaps.first['gap'] as num).toStringAsFixed(1)+' points')]))),
+      const Text('Recent activity',style:TextStyle(fontSize:19,fontWeight:FontWeight.bold)),
+      if(scores.isEmpty)const Text('No completed assessments yet.') else ...scores.take(5).map(_scoreTile),
     ]);
   }
   Widget _assessmentBody(){
