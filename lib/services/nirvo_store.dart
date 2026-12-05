@@ -4,8 +4,8 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import 'nirvo_auth_service.dart';
 
-/// Isolated NIRVO archive. Cloud rows use separate collection names in the
-/// existing NIR Intelligence records table; no schema or SQL change is needed.
+/// Isolated NIRVO archive. Learning records remain in local storage and the
+/// original NIRVO account's own Supabase history.
 class NirvoStore {
   static const _sessionsKey = 'nirvo_native_sessions_v1';
   static const _memoryKey = 'nirvo_native_memory_v1';
