@@ -30,6 +30,7 @@ class _NirvoScreenState extends State<NirvoScreen> {
   final _topic = TextEditingController(text: 'Daily Life');
   final _email = TextEditingController();
   final _password = TextEditingController();
+  bool _showPassword = false;
   final _displayName = TextEditingController();
   final _lastName = TextEditingController();
   final _nativeLanguage = TextEditingController();
@@ -1117,8 +1118,12 @@ class _NirvoScreenState extends State<NirvoScreen> {
             TextField(controller: _email, keyboardType: TextInputType.emailAddress,
               decoration: const InputDecoration(labelText: 'Email', border: OutlineInputBorder())),
             const SizedBox(height: 10),
-            TextField(controller: _password, obscureText: true,
-              decoration: const InputDecoration(labelText: 'Password', border: OutlineInputBorder())),
+            TextField(controller: _password, obscureText: !_showPassword,
+              decoration: InputDecoration(labelText: 'Password', border: const OutlineInputBorder(), suffixIcon: IconButton(
+                tooltip: _showPassword ? 'Hide password' : 'Show password',
+                onPressed: () => setState(() => _showPassword = !_showPassword),
+                icon: Icon(_showPassword ? Icons.visibility_off_outlined : Icons.visibility_outlined),
+              ))),
             const SizedBox(height: 10),
             Wrap(spacing: 8, runSpacing: 8, children: [
               FilledButton(onPressed: () => _signIn(create: false), child: const Text('Sign in')),
