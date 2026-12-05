@@ -59,6 +59,8 @@ void main() {
       };
       expect(NirevAssessmentLogic.writingScore(criteria), 72.5);
       expect(NirevAssessmentLogic.writingBandEstimate(criteria), '6.5');
+      expect(NirevAssessmentLogic.writingFeedbackComplete(criteria), isTrue);
+      expect(NirevAssessmentLogic.writingFeedbackComplete({'task_achievement': {'feedback': 'Only one'}}), isFalse);
       expect(
         NirevAssessmentLogic.writingScore({
           'task_achievement': {'score': 80},
