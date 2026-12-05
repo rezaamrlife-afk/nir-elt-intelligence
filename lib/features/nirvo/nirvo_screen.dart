@@ -1076,7 +1076,7 @@ class _NirvoScreenState extends State<NirvoScreen> {
       return Theme(
         data: base.copyWith(colorScheme: scheme),
         child: ShellScaffold(
-          title: 'NIRVO | Speaking Intelligence',
+          title: 'NIR Intelligence',
           body: ModuleLoginGate(
             module: 'NIRVO',
             description: 'Sign in with your original NIRVO account to enter the speaking workspace.',
