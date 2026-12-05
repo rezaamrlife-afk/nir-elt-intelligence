@@ -21,7 +21,10 @@ grep -Fq "nirvo-nir-academy-ai.vercel.app/api/groq" api/nirvo/groq.js
 grep -Fq "nirvo-nir-academy-ai.vercel.app/api/tts" api/nirvo/tts.js
 grep -Fq "liixgxwpcxusocpixadt.supabase.co" lib/services/nirvo_auth_service.dart
 grep -Fq "from('sessions')" lib/services/nirvo_store.dart
-grep -Fq "nirvo_sessions" lib/services/nirvo_store.dart
+grep -Fq "from('sessions')" lib/services/nirvo_store.dart
+! grep -Fq "NirCloudService" lib/features/nirvo/nirvo_screen.dart
+! grep -Fq "NirCloudService" lib/services/nirvo_store.dart
+! grep -Fq "nir_intelligence_records" lib/services/nirvo_store.dart
 grep -Fq "playAudio" lib/services/nirvo_voice_service.dart
 node --check api/nirvo/groq.js
 node --check api/nirvo/tts.js
