@@ -10,6 +10,8 @@ import 'niron_journey_panel.dart';
 import '../../core/ext.dart';
 import '../shell/shell_scaffold.dart';
 import '../../services/niron_api_service.dart';
+import '../../services/niron_auth_service.dart';
+import '../../core/module_login_gate.dart';
 import '../../services/niron_local_store.dart';
 import '../../services/niron_learning_engine.dart';
 
@@ -24,6 +26,7 @@ class NironScreen extends StatefulWidget {
 
 class _NironScreenState extends State<NironScreen> {
   final _api = NironApiService();
+  bool _authReady = false;
   final FlutterTts _tts = FlutterTts();
   final _localStore = NironLocalStore();
   final _topic = TextEditingController();
@@ -108,6 +111,11 @@ class _NironScreenState extends State<NironScreen> {
   @override
   void initState() {
     super.initState();
+    NironAuthService.instance.initialize().then((_) {
+      if (mounted) setState(() => _authReady = true);
+    }).catchError((_) {
+      if (mounted) setState(() => _authReady = true);
+    });
     _refreshLearningLabHistory();
   }
 
@@ -336,6 +344,25 @@ class _NironScreenState extends State<NironScreen> {
       ),
     );
     final pad = EdgeInsets.all(narrow ? 12 : 20);
+
+    if (!_authReady || NironAuthService.instance.currentUser == null) {
+      return Theme(
+        data: themed,
+        child: ShellScaffold(
+          title: 'NIRON · Language Intelligence',
+          body: !_authReady
+              ? const Center(child: CircularProgressIndicator())
+              : ModuleLoginGate(
+                  module: 'NIRON',
+                  description: 'Sign in with your original NIRON account to access Vocabulary & Grammar Intelligence.',
+                  onSignIn: (email, password) => NironAuthService.instance.signIn(email, password),
+                  onSignUp: (email, password, name) => NironAuthService.instance.signUp(email, password, name),
+                  onResetPassword: (email) => NironAuthService.instance.resetPassword(email),
+                  onAuthenticated: () { if (mounted) setState(() {}); },
+                ),
+        ),
+      );
+    }
 
     if (_focusMode) {
       return Theme(
