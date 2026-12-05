@@ -205,7 +205,7 @@ class _NirevScreenState extends State<NirevScreen> {
       final recent=scores.where((s)=>s['skill']==skill).take(5).expand((s)=>(s['details']?['questions'] as List? ?? const [])).map((e)=>e.toString()).toList();
       final isReading=skill=='reading';
       final prompt=isReading
-        ? 'You are an expert IELTS and CEFR academic reading assessment designer. Create one complete, original, self-contained academic reading assessment for CEFR $level ($type). Return ONLY one JSON object with "passageTitle" (short title), "passage" (a coherent 450–650 word academic article with a clear title, informative paragraphs and enough explicit detail to answer every question), and "questions" (exactly $count question objects). Every question object must contain "question", "type" (prefer multiple-choice or short-answer), "options" (four plausible A-D options for multiple-choice, otherwise null), "difficulty" (1-5), "rubric", "correctAnswer" (the exact answer or accepted answer), and "evidence" (a short exact supporting phrase or clear paragraph reference from the passage). Every question MUST be answerable only from the supplied passage; never refer to an external article, a missing chart, or outside knowledge. Do not reveal answers in the question text. Avoid repeating: ${recent.join(' | ')}. Make difficulty progress gradually.'
+        ? 'You are an expert IELTS and CEFR academic reading assessment designer. Create one complete, original, self-contained academic reading assessment for CEFR $level ($type). Return ONLY one JSON object with "passageTitle" (short title), "passage" (a coherent 450–650 word academic article with a clear title, informative paragraphs and enough explicit detail to answer every question), and "questions" (exactly $count question objects). Every question object must contain "question", "type" (prefer multiple-choice or short-answer), "options" (four plausible A-D options for multiple-choice, otherwise null), "difficulty" (1-5), "rubric", "correctAnswer" (for multiple-choice, the exact full text of the correct option, not its letter; for short-answer, the accepted answer), and "evidence" (a short exact supporting phrase or clear paragraph reference from the passage). Every question MUST be answerable only from the supplied passage; never refer to an external article, a missing chart, or outside knowledge. Do not reveal answers in the question text. Avoid repeating: ${recent.join(' | ')}. Make difficulty progress gradually.'
         : 'You are an expert CEFR English assessment designer. Generate exactly $count questions for $skill at CEFR $level, assessment type $type. Return ONLY a JSON array. Each object must have "question", "type" ("multiple-choice","short-answer","essay"), "options" (four A-D options for multiple choice, otherwise null), "difficulty" (1-5), "rubric". Avoid repeating: ${recent.join(' | ')}. Make a balanced progression of difficulty. No answers or explanations.';
       final raw=await api.ask('Return valid JSON only. Follow the requested JSON structure exactly.',prompt);
       final clean=raw.replaceAll('```json','').replaceAll('```','').trim();
@@ -230,6 +230,20 @@ class _NirevScreenState extends State<NirevScreen> {
         q['text']??=q['question'];q['type']??='short-answer';q['options']??=null;q['rubric']??='Assess accuracy, range, appropriacy and completeness.';
         if(isReading&&(q['correctAnswer']==null||q['correctAnswer'].toString().trim().isEmpty||q['evidence']==null||q['evidence'].toString().trim().isEmpty)){
           throw Exception('Reading question ${i+1} is missing its answer key or passage evidence. Please generate the assessment again.');
+        }
+        if(isReading&&q['type']=='multiple-choice'){
+          final options=q['options'];
+          if(options is! List||options.length<2)throw Exception('Reading question ${i+1} is missing its multiple-choice options. Please generate the assessment again.');
+          final key=q['correctAnswer'].toString().trim();
+          final letter=RegExp(r'^([A-D])(?:[).:-]|$)',caseSensitive:false).firstMatch(key)?.group(1)?.toUpperCase();
+          if(letter!=null){
+            final optionIndex=letter.codeUnitAt(0)-65;
+            if(optionIndex<options.length)q['correctAnswer']=options[optionIndex].toString();
+          }
+          final normalizedKey=q['correctAnswer'].toString().trim().toLowerCase();
+          if(!options.any((option)=>option.toString().trim().toLowerCase()==normalizedKey)){
+            throw Exception('Reading question ${i+1} has an answer key that does not match any option. Please generate the assessment again.');
+          }
         }
       }
       final row=await api.client.from('assessments').insert({'user_id':u.id,'type':type,'skill':skill,'status':'active','started_at':DateTime.now().toUtc().toIso8601String()}).select().single();
@@ -457,6 +471,7 @@ class _NirevScreenState extends State<NirevScreen> {
     if(questions.isNotEmpty){
       final q=questions[index];final opts=q['options'] is List?(q['options'] as List).map((e)=>e.toString()).toList():<String>[];
       return _content([
+        if(skill=='reading'&&readingPassage==null)const Text('The reading passage is unavailable. Please abandon this assessment and generate it again.'),
         if(skill=='reading'&&readingPassage!=null)...[
           Card(child:Padding(padding:const EdgeInsets.all(16),child:Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
             Row(children:[const Icon(Icons.menu_book_rounded,color:kAccent),const SizedBox(width:8),Expanded(child:Text(readingPassageTitle?.isNotEmpty==true?readingPassageTitle!:'Reading Passage',style:const TextStyle(fontSize:18,fontWeight:FontWeight.bold)))]),
@@ -469,7 +484,7 @@ class _NirevScreenState extends State<NirevScreen> {
         Text(q['text']?.toString()??q['question']?.toString()??'',style:const TextStyle(fontSize:20,fontWeight:FontWeight.w600)),
         if(opts.isNotEmpty)...opts.map((o)=>RadioListTile<String>(value:o,groupValue:answer.text,title:Text(o),onChanged:(v)=>setState(()=>answer.text=v??''))),
         if(opts.isEmpty)TextField(controller:answer,minLines:q['type']=='essay'?6:3,maxLines:10,decoration:const InputDecoration(labelText:'Your answer',border:OutlineInputBorder())),
-        Row(children:[TextButton(onPressed:_abandon,child:const Text('Abandon')),const Spacer(),FilledButton(onPressed:busy?null:_next,child:Text(index==questions.length-1?'Submit & score':'Next question'))])
+        Row(children:[TextButton(onPressed:_abandon,child:const Text('Abandon')),const Spacer(),FilledButton(onPressed:busy||(skill=='reading'&&readingPassage==null)?null:_next,child:Text(index==questions.length-1?'Submit & score':'Next question'))])
       ]);
     }
     return _content([
