@@ -484,7 +484,7 @@ Return only JSON: {"score":0,"rationale":"specific feedback explaining the score
     doc.addPage(pw.MultiPage(build:(_)=>[
       pw.Header(level:0,child:pw.Text('NIREV AI — Assessment Report')),
       pw.Text('Skill: ${score['skill']??'—'}    Score: ${score['score']??'—'}/100'),
-      pw.Text('CEFR: ${score['cefr_level']??'—'}    IELTS Writing estimate: ${score['band']??d['ieltsWritingBandEstimate']??'—'}'),
+      pw.Text('CEFR: ${score['cefr_level']??'—'}    IELTS Writing estimate: ${score['skill']=='writing'?(score['band']??d['ieltsWritingBandEstimate']??'—'):'—'}'),
       pw.Text('Date: ${score['created_at']??'—'}'),
       if((d['readingPassage']??'').toString().trim().isNotEmpty)...[
         pw.SizedBox(height:14),
@@ -635,15 +635,44 @@ Return only JSON: {"score":0,"rationale":"specific feedback explaining the score
       FilledButton(onPressed:busy?null:_start,child:Text(busy?'Generating…':'Generate assessment'))
     ]);
   }
+  Widget _reportQuestionTile(dynamic rawQuestion) {
+    final q=Map<String,dynamic>.from(rawQuestion as Map);
+    final criteria=q['criteria'] is Map
+        ? Map<String,dynamic>.from(q['criteria'] as Map)
+        : <String,dynamic>{};
+    return ListTile(
+      title:Text(q['question']?.toString()??'Question'),
+      subtitle:Column(
+        crossAxisAlignment:CrossAxisAlignment.start,
+        children:[
+          Text(q['rationale']?.toString()??''),
+          if(q['answer']!=null)Text('Your answer: ${q['answer']}'),
+          if(q['correctAnswer']!=null)Text('Reference answer: ${q['correctAnswer']}'),
+          if(q['evidence']!=null)Text('Passage evidence: ${q['evidence']}'),
+          ...criteria.entries.map((entry){
+            final value=entry.value is Map
+                ? Map<String,dynamic>.from(entry.value as Map)
+                : <String,dynamic>{};
+            return Padding(
+              padding:const EdgeInsets.only(top:4),
+              child:Text('${entry.key.replaceAll('_',' ')} · ${value['score']??'—'}/100 · IELTS-style ${value['band']??'—'} — ${value['feedback']??''}'),
+            );
+          }),
+        ],
+      ),
+      trailing:Text('${q['normalised']??'—'}/100'),
+    );
+  }
+
   Widget _recordsBody(){
     if(page=='Reports')return _content([
       const Text('Assessment Reports',style:TextStyle(fontSize:24,fontWeight:FontWeight.bold)),
       if(scores.isEmpty)const Text('No reports yet.'),
       ...scores.map((s)=>Card(child:ExpansionTile(
         title:Text('${s['skill']} · ${s['score']}/100'),
-        subtitle:Text('CEFR ${s['cefr_level']} · IELTS Writing estimate ${s['band']??s['details']?['ieltsWritingBandEstimate']??'—'} · ${s['created_at']??''}'),
+        subtitle:Text('CEFR ${s['cefr_level']} · IELTS Writing estimate ${s['skill']=='writing'?(s['band']??s['details']?['ieltsWritingBandEstimate']??'—'):'—'} · ${s['created_at']??''}'),
         children:[
-          ...(s['details']?['perQuestion'] as List? ?? const []).map((e){final q=Map<String,dynamic>.from(e as Map);return ListTile(title:Text(q['question']?.toString()??'Question'),subtitle:Text(q['rationale']?.toString()??''),trailing:Text('${q['normalised']??'—'}/100'));}),
+          ...(s['details']?['perQuestion'] as List? ?? const []).map(_reportQuestionTile),
           Align(alignment:Alignment.centerRight,child:TextButton.icon(onPressed:()=>_exportPdf(s),icon:const Icon(Icons.picture_as_pdf),label:const Text('Export PDF')))
         ]
       )))
