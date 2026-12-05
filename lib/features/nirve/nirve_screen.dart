@@ -230,11 +230,16 @@ class _NirveScreenState extends State<NirveScreen> {
     final pass = TextEditingController();
     bool signup = false;
     bool reset = false;
+    bool showPassword = false;
     await showDialog<void>(context: context, builder: (ctx) => StatefulBuilder(builder: (ctx, refresh) => AlertDialog(
       title: Text(reset ? 'Reset NIRVE password' : signup ? 'Create NIRVE account' : 'Sign in to NIRVE'),
       content: Column(mainAxisSize: MainAxisSize.min, children: [
         TextField(controller: email, keyboardType: TextInputType.emailAddress, decoration: const InputDecoration(labelText: 'Email')),
-        if (!reset) TextField(controller: pass, obscureText: true, decoration: const InputDecoration(labelText: 'Password')),
+        if (!reset) TextField(controller: pass, obscureText: !showPassword, decoration: InputDecoration(labelText: 'Password', suffixIcon: IconButton(
+          tooltip: showPassword ? 'Hide password' : 'Show password',
+          onPressed: () => refresh(() => showPassword = !showPassword),
+          icon: Icon(showPassword ? Icons.visibility_off_outlined : Icons.visibility_outlined),
+        ))),
         TextButton(onPressed: () => refresh(() { reset = false; signup = !signup; }), child: Text(signup ? 'I already have an account' : 'Create an account')),
         TextButton(onPressed: () => refresh(() { reset = true; signup = false; }), child: const Text('Forgot password?')),
       ]),
