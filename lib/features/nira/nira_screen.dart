@@ -92,6 +92,7 @@ class _NiraScreenState extends State<NiraScreen> {
   bool _signingIn = false;
   bool _createAccount = false;
   bool _resetPassword = false;
+  bool _showPassword = false;
   String? _error;
   String _result = '';
   bool _savedBusy = false;
@@ -1249,8 +1250,12 @@ RESPONSE STANDARDS:
                 if (!_resetPassword)
                   TextField(
                     controller: _password,
-                    obscureText: true,
-                    decoration: const InputDecoration(labelText: 'Password', border: OutlineInputBorder()),
+                    obscureText: !_showPassword,
+                    decoration: InputDecoration(labelText: 'Password', border: const OutlineInputBorder(), suffixIcon: IconButton(
+                      tooltip: _showPassword ? 'Hide password' : 'Show password',
+                      onPressed: () => setState(() => _showPassword = !_showPassword),
+                      icon: Icon(_showPassword ? Icons.visibility_off_outlined : Icons.visibility_outlined),
+                    )),
                   ),
                 if (_error != null) ...[
                   const SizedBox(height: 12),
