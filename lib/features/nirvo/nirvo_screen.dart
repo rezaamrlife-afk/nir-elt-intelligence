@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import '../../core/nir_module_header.dart';
 
 import '../../services/nirvo_auth_service.dart';
 import '../../services/nirvo_service.dart';
@@ -502,118 +503,38 @@ class _NirvoScreenState extends State<NirvoScreen> {
   };
 
   Widget _workspaceHeader() {
-    final dark = Theme.of(context).brightness == Brightness.dark;
     final accent = Theme.of(context).colorScheme.primary;
-    final blush = Theme.of(context).colorScheme.secondary;
-    return Container(
-      width: double.infinity,
-      padding: const EdgeInsetsDirectional.fromSTEB(18, 17, 18, 17),
-      decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(22),
-        border: Border.all(color: accent.withOpacity(.30)),
-        gradient: LinearGradient(
-          begin: AlignmentDirectional.topStart,
-          end: AlignmentDirectional.bottomEnd,
-          colors: [
-            accent.withOpacity(dark ? .13 : .075),
-            Theme.of(context).colorScheme.surface,
-            blush.withOpacity(dark ? .07 : .035),
-          ],
-        ),
+    return NirModuleHeader(
+      title: 'NIRVO',
+      subtitle: 'S P E A K I N G   I N T E L L I G E N C E\nAI speaking coach · NIR Academy',
+      titleStyle: TextStyle(
+        color: accent, fontSize: 23, fontWeight: FontWeight.w700,
+        letterSpacing: 4.2, fontFamily: 'serif',
       ),
-      child: LayoutBuilder(builder: (context, constraints) {
-        final compact = constraints.maxWidth < 520;
-        final brand = Row(children: [
-          Container(
-            width: 48, height: 48,
-            decoration: BoxDecoration(
-              shape: BoxShape.circle,
-              color: accent.withOpacity(.12),
-              border: Border.all(color: accent.withOpacity(.55)),
-              boxShadow: [BoxShadow(color: accent.withOpacity(.12), blurRadius: 18)],
-            ),
-            alignment: Alignment.center,
-            child: Text('N', style: TextStyle(
-              color: accent, fontSize: 25, fontWeight: FontWeight.w800,
-              fontFamily: 'serif', letterSpacing: 1.5,
-            )),
-          ),
-          const SizedBox(width: 13),
-          Expanded(child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text('NIRVO', style: TextStyle(
-                color: accent, fontSize: 23, fontWeight: FontWeight.w700,
-                letterSpacing: 4.2, fontFamily: 'serif',
-              )),
-              Text('S P E A K I N G   I N T E L L I G E N C E',
-                maxLines: 1, overflow: TextOverflow.ellipsis,
-                style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                  letterSpacing: compact ? .65 : 1.05,
-                  fontWeight: FontWeight.w700,
-                )),
-              const SizedBox(height: 4),
-              Text('AI speaking coach · NIR Academy',
-                maxLines: 2, overflow: TextOverflow.ellipsis,
-                style: Theme.of(context).textTheme.bodySmall),
-            ],
-          )),
-        ]);
-        final focusBtn = FilledButton.icon(
+      leading: Container(
+        width: 48, height: 48,
+        decoration: BoxDecoration(
+          shape: BoxShape.circle,
+          color: accent.withOpacity(.12),
+          border: Border.all(color: accent.withOpacity(.55)),
+          boxShadow: [BoxShadow(color: accent.withOpacity(.12), blurRadius: 18)],
+        ),
+        alignment: Alignment.center,
+        child: Text('N', style: TextStyle(
+          color: accent, fontSize: 25, fontWeight: FontWeight.w800,
+          fontFamily: 'serif', letterSpacing: 1.5,
+        )),
+      ),
+      statusLabel: 'WORKSPACE',
+      statusDetail: '${_sessions.length} saved sessions',
+      actions: [
+        FilledButton.icon(
           onPressed: () => setState(() => _immersive = true),
           icon: const Icon(Icons.center_focus_strong_rounded, size: 18),
           label: const Text('Focus mode'),
           style: FilledButton.styleFrom(visualDensity: VisualDensity.compact),
-        );
-        final workspaceStatus = Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Container(
-              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-              decoration: BoxDecoration(
-                color: accent.withOpacity(.12),
-                borderRadius: BorderRadius.circular(30),
-                border: Border.all(color: accent.withOpacity(.35)),
-              ),
-              child: Row(mainAxisSize: MainAxisSize.min, children: [
-                Icon(Icons.circle, size: 7, color: accent),
-                const SizedBox(width: 6),
-                Text('WORKSPACE', style: TextStyle(
-                  color: accent, fontSize: 9, letterSpacing: 1.1,
-                  fontWeight: FontWeight.w800,
-                )),
-              ]),
-            ),
-            const SizedBox(height: 6),
-            Text('${_sessions.length} saved sessions',
-              style: Theme.of(context).textTheme.labelSmall),
-          ],
-        );
-        if (compact) {
-          return Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              brand,
-              const SizedBox(height: 12),
-              Row(children: [
-                Expanded(child: Align(
-                  alignment: AlignmentDirectional.centerStart,
-                  child: workspaceStatus)),
-                const SizedBox(width: 10),
-                focusBtn,
-              ]),
-            ],
-          );
-        }
-        return Row(children: [
-          Expanded(child: brand),
-          const SizedBox(width: 12),
-          workspaceStatus,
-          const SizedBox(width: 12),
-          focusBtn,
-        ]);
-      }),
+        ),
+      ],
     );
   }
 
@@ -1155,7 +1076,7 @@ class _NirvoScreenState extends State<NirvoScreen> {
       return Theme(
         data: base.copyWith(colorScheme: scheme),
         child: ShellScaffold(
-          title: 'NIRVO | Speaking Intelligence',
+          title: 'NIR Intelligence',
           body: ModuleLoginGate(
             module: 'NIRVO',
             description: 'Sign in with your original NIRVO account to enter the speaking workspace.',
@@ -1210,13 +1131,9 @@ class _NirvoScreenState extends State<NirvoScreen> {
       ),
       child: _immersive
         ? Scaffold(
-            appBar: AppBar(
-              leading: IconButton(
-                tooltip: 'Exit focus mode',
-                icon: const Icon(Icons.close_fullscreen_rounded),
-                onPressed: () => setState(() => _immersive = false),
-              ),
-              title: Text('NIRVO · ${_tabLabel(_tab)}', overflow: TextOverflow.ellipsis),
+            appBar: NirModuleFocusAppBar(
+              title: 'NIRVO · ${_tabLabel(_tab)}',
+              onExit: () => setState(() => _immersive = false),
               actions: [
                 PopupMenuButton<_NirvoTab>(
                   tooltip: 'Switch section',
@@ -1233,14 +1150,6 @@ class _NirvoScreenState extends State<NirvoScreen> {
                         ]),
                       ),
                   ],
-                ),
-                Padding(
-                  padding: const EdgeInsetsDirectional.only(end: 8),
-                  child: TextButton.icon(
-                    onPressed: () => setState(() => _immersive = false),
-                    icon: const Icon(Icons.fullscreen_exit_rounded),
-                    label: const Text('Exit focus'),
-                  ),
                 ),
               ],
             ),

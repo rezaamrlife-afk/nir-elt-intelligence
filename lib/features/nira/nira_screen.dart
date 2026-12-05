@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../core/nir_module_header.dart';
 import 'package:flutter/services.dart';
 
 import '../../services/nira_service.dart';
@@ -1302,27 +1303,15 @@ RESPONSE STANDARDS:
     final cs = Theme.of(context).colorScheme;
     if (_focusMode && _signedIn) {
       return Scaffold(
-        appBar: AppBar(
-          leading: IconButton(
-            tooltip: 'Exit focus mode',
-            onPressed: () => setState(() => _focusMode = false),
-            icon: const Icon(Icons.close_fullscreen_rounded),
-          ),
-          title: Text(_tool.label, maxLines: 1, overflow: TextOverflow.ellipsis),
-          actions: [
-            TextButton.icon(
-              onPressed: () => setState(() => _focusMode = false),
-              icon: const Icon(Icons.fullscreen_exit_rounded, size: 18),
-              label: const Text('Exit focus'),
-            ),
-            const SizedBox(width: 8),
-          ],
+        appBar: NirModuleFocusAppBar(
+          title: 'NIRA · ${_tool.label}',
+          onExit: () => setState(() => _focusMode = false),
         ),
         body: SafeArea(child: _workspace(cs)),
       );
     }
     return ShellScaffold(
-      title: 'NIRA AI · Teacher Intelligence',
+      title: _signedIn ? 'NIR Intelligence' : 'NIRA AI · Teacher Intelligence',
       actions: [
         if (_signedIn)
           IconButton(
@@ -1751,22 +1740,14 @@ RESPONSE STANDARDS:
             child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            if (!_focusMode) _hero(context, cs, Wrap(
-              alignment: WrapAlignment.spaceBetween,
-              crossAxisAlignment: WrapCrossAlignment.center,
-              spacing: 12,
-              runSpacing: 8,
-              children: [
-                Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  Text('NIRA AI', style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w800)),
-                  Text('Connected as ${NiraService.instance.email ?? 'NIRA user'}', style: Theme.of(context).textTheme.bodySmall),
-                ]),
-                Chip(
-                  avatar: Icon(Icons.verified_user_outlined, size: 16, color: cs.primary),
-                  label: const Text('Original NIRA services'),
-                ),
-              ],
-            )),
+            if (!_focusMode)
+              NirModuleHeader(
+                title: 'NIRA AI',
+                subtitle: 'Teacher Intelligence',
+                icon: Icons.psychology_alt_rounded,
+                statusLabel: 'Original NIRA services',
+                statusDetail: 'Connected as ${NiraService.instance.email ?? 'NIRA user'}',
+              ),
             if (!_focusMode) const SizedBox(height: 14),
             if (!_focusMode) _navBar(context,
               FilledButton.icon(
@@ -1901,7 +1882,7 @@ RESPONSE STANDARDS:
     });
   }
 
-  /// Branded header card for the NIRA workspace (presentation only).
+  /// Responsive NIRA workspace action navigation.
   Widget _navBar(BuildContext context, Widget focusBtn, List<Widget> items) {
     return LayoutBuilder(builder: (context, c) {
       final narrow = c.maxWidth < 600;
@@ -1918,19 +1899,5 @@ RESPONSE STANDARDS:
     });
   }
 
-  Widget _hero(BuildContext context, ColorScheme cs, Widget child) {
-    return Container(
-      padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        gradient: LinearGradient(
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-          colors: [cs.primary.withAlpha(24), Theme.of(context).scaffoldBackgroundColor],
-        ),
-        border: Border.all(color: Theme.of(context).dividerColor),
-        borderRadius: BorderRadius.circular(22),
-      ),
-      child: child,
-    );
-  }
+
 }

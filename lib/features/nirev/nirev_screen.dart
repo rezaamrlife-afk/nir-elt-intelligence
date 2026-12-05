@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:math';
 import 'package:flutter/material.dart';
+import '../../core/nir_module_header.dart';
 import 'package:pdf/widgets.dart' as pw;
 import 'package:printing/printing.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
@@ -527,12 +528,16 @@ Return only JSON: {"score":0,"rationale":"specific feedback explaining the score
     final signedIn=!resettingPassword&&api.user!=null;
     if(_nirevFocus&&signedIn){
       return Theme(data:themed,child:Scaffold(
-        appBar:AppBar(
-          leading:IconButton(tooltip:'Exit focus mode',icon:const Icon(Icons.close_fullscreen_rounded),onPressed:()=>setState(()=>_nirevFocus=false)),
-          title:Text('NIREV · ${page=='Class Details'?'Classroom':page}',overflow:TextOverflow.ellipsis),
+        appBar:NirModuleFocusAppBar(
+          title:'NIREV · ${page=='Class Details'?'Classroom':page}',
+          onExit:()=>setState(()=>_nirevFocus=false),
           actions:[
-            PopupMenuButton<String>(tooltip:'Switch section',icon:const Icon(Icons.swap_horiz_rounded),onSelected:_selectPage,itemBuilder:(_)=>[for(final p in _pageList)PopupMenuItem(value:p,child:Text(p))]),
-            Padding(padding:const EdgeInsetsDirectional.only(end:8),child:TextButton.icon(onPressed:()=>setState(()=>_nirevFocus=false),icon:const Icon(Icons.fullscreen_exit_rounded),label:const Text('Exit focus'))),
+            PopupMenuButton<String>(
+              tooltip:'Switch section',
+              icon:const Icon(Icons.swap_horiz_rounded),
+              onSelected:_selectPage,
+              itemBuilder:(_)=>[for(final p in _pageList)PopupMenuItem(value:p,child:Text(p))],
+            ),
           ],
         ),
         body:SafeArea(child:Align(alignment:Alignment.topCenter,child:ConstrainedBox(constraints:const BoxConstraints(maxWidth:880),child:Column(children:[
@@ -542,7 +547,7 @@ Return only JSON: {"score":0,"rationale":"specific feedback explaining the score
       ));
     }
     return Theme(data:themed,child:ShellScaffold(
-      title:'NIREV · Evaluation & Validation',
+      title:signedIn?'NIR Intelligence':'NIREV · Evaluation & Validation',
       actions:[if(signedIn)TextButton(onPressed:_signOut,child:const Text('Sign out')),const SizedBox(width:8)],
       body:!_authReady?const Center(child:CircularProgressIndicator()):resettingPassword?_passwordRecoveryView():api.user==null?_authView():_workspace(),
     ));
@@ -686,17 +691,18 @@ Return only JSON: {"score":0,"rationale":"specific feedback explaining the score
   Future<void> _signOut() async { await api.signOut(); if(mounted)setState(() { profile=null; status=''; page='Dashboard'; _nirevFocus=false; }); }
   Widget _pageChips(List<String> pages)=>Wrap(spacing:6,runSpacing:4,children:[for(final p in pages)ChoiceChip(label:Text(p),visualDensity:VisualDensity.compact,materialTapTargetSize:MaterialTapTargetSize.shrinkWrap,selected:page==p||page=='Class Details'&&p=='Classroom',onSelected:(_)=>_selectPage(p))]);
   Widget _nirevHeader(){
-    final c=Theme.of(context).colorScheme;
-    return Padding(padding:const EdgeInsets.fromLTRB(12,8,12,4),child:Container(
-      padding:const EdgeInsets.fromLTRB(14,10,10,10),
-      decoration:BoxDecoration(borderRadius:BorderRadius.circular(20),gradient:LinearGradient(begin:Alignment.topLeft,end:Alignment.bottomRight,colors:[c.primary.withAlpha(24),Theme.of(context).scaffoldBackgroundColor]),border:Border.all(color:Theme.of(context).dividerColor)),
-      child:Row(children:[
-        Container(width:40,height:40,decoration:BoxDecoration(borderRadius:BorderRadius.circular(12),color:c.primary),child:Icon(Icons.assessment_outlined,color:c.onPrimary,size:22)),
-        const SizedBox(width:10),
-        const Expanded(child:Column(crossAxisAlignment:CrossAxisAlignment.start,mainAxisSize:MainAxisSize.min,children:[Text('NIREV',style:TextStyle(fontSize:18,fontWeight:FontWeight.w800,letterSpacing:1)),Text('Evaluation & Validation',maxLines:1,overflow:TextOverflow.ellipsis,style:TextStyle(fontSize:12))])),
-        FilledButton.icon(onPressed:()=>setState(()=>_nirevFocus=true),icon:const Icon(Icons.center_focus_strong_rounded,size:18),label:const Text('Focus')),
-      ]),
-    ));
+    return NirModuleHeader(
+      title: 'NIREV',
+      subtitle: 'Evaluation & Validation',
+      icon: Icons.assessment_outlined,
+      actions: [
+        FilledButton.icon(
+          onPressed: () => setState(() => _nirevFocus = true),
+          icon: const Icon(Icons.center_focus_strong_rounded, size: 18),
+          label: const Text('Focus'),
+        ),
+      ],
+    );
   }
   Widget _workspace(){
     final pages=_role=='teacher'?['Dashboard','Assessment','Analytics','Progress','Reports','Classroom','Settings']:['Dashboard','Assessment','Analytics','Progress','Reports','Classroom','Settings'];
