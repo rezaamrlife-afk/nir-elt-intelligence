@@ -2,10 +2,11 @@ import 'package:flutter/material.dart';
 
 import '../../core/app_state.dart';
 import '../../core/ext.dart';
+import '../../core/l10n.dart';
 import '../../core/widgets.dart';
 import '../../data/modes.dart';
 
-/// Responsive application shell. Integrated modules remain untouched.
+/// Responsive application shell. Integrated modules and their data stay independent.
 class ShellScaffold extends StatelessWidget {
   const ShellScaffold({
     super.key,
@@ -26,7 +27,7 @@ class ShellScaffold extends StatelessWidget {
     return LayoutBuilder(builder: (context, constraints) {
       final wide = constraints.maxWidth >= 900;
       final drawerWidth =
-          (constraints.maxWidth * 0.84).clamp(260.0, 320.0).toDouble();
+          (constraints.maxWidth * 0.88).clamp(280.0, 340.0).toDouble();
       final bar = AppBar(
         title: titleWidget ??
             Text(title,
@@ -37,7 +38,7 @@ class ShellScaffold extends StatelessWidget {
       );
 
       if (wide) {
-        final sidebarWidth = constraints.maxWidth >= 1200 ? 288.0 : 264.0;
+        final sidebarWidth = constraints.maxWidth >= 1200 ? 304.0 : 280.0;
         return Scaffold(
           body: Row(
             children: [
@@ -77,38 +78,108 @@ class Sidebar extends StatelessWidget {
   Widget build(BuildContext context) {
     final app = context.app;
     final nir = context.nir;
+    final labels = _SidebarLabels.forLocale(
+      Localizations.localeOf(context).languageCode,
+    );
 
-    final items = <(Section, IconData, String)>[
-      (Section.chat, Icons.chat_bubble_outline_rounded, 'nav_chat'),
-      (Section.history, Icons.history_rounded, 'nav_history'),
-      (Section.modes, Icons.apps_rounded, 'nav_modes'),
-      (Section.nirvo, Icons.record_voice_over_rounded, 'nav_nirvo'),
-      (Section.niron, Icons.spellcheck_rounded, 'NIRON'),
-      (Section.nira, Icons.school_outlined, 'NIRA AI'),
-      (Section.nirve, Icons.edit_note_rounded, 'NIRVE'),
-      (Section.nirev, Icons.assessment_outlined, 'NIREV'),
-      (Section.profile, Icons.person_outline_rounded, 'nav_profile'),
-      (Section.settings, Icons.settings_outlined, 'nav_settings'),
+    Widget sectionTitle(String title, {String? count}) => Padding(
+          padding: const EdgeInsetsDirectional.fromSTEB(16, 18, 12, 8),
+          child: Row(
+            children: [
+              Expanded(
+                child: Text(
+                  title.toUpperCase(),
+                  style: TextStyle(
+                    color: nir.secondaryText,
+                    fontSize: 10.5,
+                    fontWeight: FontWeight.w800,
+                    letterSpacing: 1.05,
+                  ),
+                ),
+              ),
+              if (count != null)
+                Text(
+                  count,
+                  style: TextStyle(
+                    color: nir.secondaryText,
+                    fontSize: 10.5,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+            ],
+          ),
+        );
+
+    Widget moduleTile({
+      required String id,
+      required IconData icon,
+      required String title,
+      required String subtitle,
+      required VoidCallback onTap,
+      required bool selected,
+      bool tool = false,
+    }) =>
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 2),
+          child: _SideTile(
+            icon: icon,
+            label: title,
+            subtitle: subtitle,
+            selected: selected,
+            onTap: () => _go(context, onTap),
+            compact: tool,
+          ),
+        );
+
+    final coreModules = <(String, IconData, String)>[
+      ('nira', Icons.psychology_alt_rounded, 'NIRA AI'),
+      ('niron', Icons.auto_stories_rounded, 'NIRON'),
+      ('nirvo', Icons.mic_rounded, 'NIRVO'),
+      ('nirve', Icons.edit_note_rounded, 'NIRVE'),
+      ('nirev', Icons.fact_check_rounded, 'NIREV'),
+    ];
+    final tools = <(String, IconData, String)>[
+      ('niras', Icons.quiz_rounded, 'NIRAS'),
+      ('sim', Icons.forum_rounded, 'NIR SIM'),
+      ('cefr', Icons.school_rounded, 'NIR CEFR Checker'),
     ];
 
     return SafeArea(
       child: Column(
         children: [
           Padding(
-            padding: const EdgeInsetsDirectional.fromSTEB(16, 14, 16, 12),
+            padding: const EdgeInsetsDirectional.fromSTEB(16, 16, 14, 14),
             child: Row(
               children: [
                 const _BrandLogo(),
-                const SizedBox(width: 10),
+                const SizedBox(width: 11),
                 Expanded(
-                  child: Text(
-                    'NIR Intelligence',
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: Theme.of(context)
-                        .textTheme
-                        .titleMedium
-                        ?.copyWith(fontWeight: FontWeight.w700),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Text(
+                        'NIR Intelligence',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: Theme.of(context)
+                            .textTheme
+                            .titleMedium
+                            ?.copyWith(fontWeight: FontWeight.w800),
+                      ),
+                      const SizedBox(height: 2),
+                      Text(
+                        'AI-POWERED ELT PLATFORM',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          color: nir.secondaryText,
+                          fontSize: 9,
+                          fontWeight: FontWeight.w700,
+                          letterSpacing: 0.85,
+                        ),
+                      ),
+                    ],
                   ),
                 ),
               ],
@@ -121,73 +192,169 @@ class Sidebar extends StatelessWidget {
               onTap: () => _go(context, () => app.newChat()),
             ),
           ),
-          const SizedBox(height: 8),
           Expanded(
             child: ListView(
-              padding: const EdgeInsets.only(bottom: 8),
+              padding: const EdgeInsets.only(top: 4, bottom: 8),
               children: [
-                for (final item in items)
-                  Padding(
-                    padding:
-                        const EdgeInsets.symmetric(horizontal: 12, vertical: 1),
-                    child: _SideTile(
-                      icon: item.$2,
-                      label: context.t(item.$3),
-                      selected: app.section == item.$1,
-                      onTap: () => _go(context, () => app.setSection(item.$1)),
-                    ),
-                  ),
-                Divider(height: 24, color: nir.border),
+                sectionTitle(labels.workspace),
                 Padding(
-                  padding: const EdgeInsetsDirectional.fromSTEB(16, 0, 16, 8),
-                  child: Align(
-                    alignment: AlignmentDirectional.centerStart,
-                    child: SectionLabel(context.t('recent')),
+                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 2),
+                  child: _SideTile(
+                    icon: Icons.chat_bubble_outline_rounded,
+                    label: context.t('nav_chat'),
+                    subtitle: labels.aiConversations,
+                    selected: app.section == Section.chat,
+                    onTap: () => _go(context, () => app.setSection(Section.chat)),
                   ),
                 ),
-                for (final chat in app.chats.take(15))
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 2),
+                  child: _SideTile(
+                    icon: Icons.history_rounded,
+                    label: context.t('nav_history'),
+                    subtitle: labels.previousConversations,
+                    selected: app.section == Section.history,
+                    onTap: () =>
+                        _go(context, () => app.setSection(Section.history)),
+                  ),
+                ),
+                sectionTitle(labels.coreModules, count: '05'),
+                for (final item in coreModules)
+                  moduleTile(
+                    id: item.$1,
+                    icon: item.$2,
+                    title: item.$3,
+                    subtitle: L.mode(context, item.$1),
+                    selected: app.section == switch (item.$1) {
+                      'nira' => Section.nira,
+                      'niron' => Section.niron,
+                      'nirvo' => Section.nirvo,
+                      'nirve' => Section.nirve,
+                      _ => Section.nirev,
+                    },
+                    onTap: () => app.setSection(switch (item.$1) {
+                      'nira' => Section.nira,
+                      'niron' => Section.niron,
+                      'nirvo' => Section.nirvo,
+                      'nirve' => Section.nirve,
+                      _ => Section.nirev,
+                    }),
+                  ),
+                sectionTitle(labels.specializedTools, count: '03'),
+                for (final item in tools)
+                  moduleTile(
+                    id: item.$1,
+                    icon: item.$2,
+                    title: item.$3,
+                    subtitle: L.mode(context, item.$1),
+                    selected: app.section == Section.chat &&
+                        app.current.modeId == item.$1,
+                    tool: true,
+                    onTap: () => app.newChat(mode: item.$1),
+                  ),
+                sectionTitle(labels.personal),
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 2),
+                  child: _SideTile(
+                    icon: Icons.person_outline_rounded,
+                    label: context.t('nav_profile'),
+                    selected: app.section == Section.profile,
+                    onTap: () =>
+                        _go(context, () => app.setSection(Section.profile)),
+                    compact: true,
+                  ),
+                ),
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 2),
+                  child: _SideTile(
+                    icon: Icons.settings_outlined,
+                    label: context.t('nav_settings'),
+                    selected: app.section == Section.settings,
+                    onTap: () =>
+                        _go(context, () => app.setSection(Section.settings)),
+                    compact: true,
+                  ),
+                ),
+                if (app.chats.isNotEmpty) ...[
+                  Divider(height: 26, color: nir.border),
                   Padding(
                     padding:
-                        const EdgeInsets.symmetric(horizontal: 12, vertical: 1),
-                    child: _SideTile(
-                      icon: modeById(chat.modeId).icon,
-                      iconColor: modeById(chat.modeId).color,
-                      label: chat.title.isEmpty
-                          ? context.t('newChat')
-                          : chat.title,
-                      selected: app.section == Section.chat &&
-                          app.activeId == chat.id,
-                      onTap: () => _go(context, () => app.openChat(chat.id)),
+                        const EdgeInsetsDirectional.fromSTEB(16, 0, 16, 8),
+                    child: Align(
+                      alignment: AlignmentDirectional.centerStart,
+                      child: SectionLabel(context.t('recent')),
                     ),
                   ),
+                  for (final chat in app.chats.take(10))
+                    Padding(
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 10, vertical: 1),
+                      child: _SideTile(
+                        icon: modeById(chat.modeId).icon,
+                        iconColor: modeById(chat.modeId).color,
+                        label: chat.title.isEmpty
+                            ? context.t('newChat')
+                            : chat.title,
+                        selected: app.section == Section.chat &&
+                            app.activeId == chat.id,
+                        onTap: () =>
+                            _go(context, () => app.openChat(chat.id)),
+                        compact: true,
+                      ),
+                    ),
+                ],
               ],
             ),
           ),
           Divider(height: 1, color: nir.border),
           Padding(
-            padding: const EdgeInsets.all(12),
+            padding: const EdgeInsetsDirectional.fromSTEB(14, 12, 14, 12),
             child: Row(
               children: [
                 CircleAvatar(
-                  radius: 16,
-                  backgroundColor: context.cs.primary.withAlpha(46),
+                  radius: 18,
+                  backgroundColor: context.cs.primary.withAlpha(34),
                   child: Text(
                     (app.profileName.isEmpty ? 'N' : app.profileName[0])
                         .toUpperCase(),
                     style: TextStyle(
                       color: context.cs.primary,
-                      fontWeight: FontWeight.w700,
+                      fontWeight: FontWeight.w800,
                     ),
                   ),
                 ),
                 const SizedBox(width: 10),
                 Expanded(
-                  child: Text(
-                    app.profileName.isEmpty
-                        ? context.t('nav_profile')
-                        : app.profileName,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Text(
+                        app.profileName.isEmpty
+                            ? context.t('nav_profile')
+                            : app.profileName,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(
+                            fontSize: 13.5, fontWeight: FontWeight.w700),
+                      ),
+                      Row(
+                        children: [
+                          Icon(Icons.cloud_done_rounded,
+                              size: 12, color: nir.secondaryText),
+                          const SizedBox(width: 4),
+                          Flexible(
+                            child: Text(
+                              labels.account,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(
+                                  fontSize: 11, color: nir.secondaryText),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ],
                   ),
                 ),
               ],
@@ -196,6 +363,61 @@ class Sidebar extends StatelessWidget {
         ],
       ),
     );
+  }
+}
+
+class _SidebarLabels {
+  const _SidebarLabels({
+    required this.workspace,
+    required this.aiConversations,
+    required this.previousConversations,
+    required this.coreModules,
+    required this.specializedTools,
+    required this.personal,
+    required this.account,
+  });
+
+  final String workspace;
+  final String aiConversations;
+  final String previousConversations;
+  final String coreModules;
+  final String specializedTools;
+  final String personal;
+  final String account;
+
+  static _SidebarLabels forLocale(String code) {
+    switch (code) {
+      case 'fa':
+        return const _SidebarLabels(
+          workspace: 'فضای کاری',
+          aiConversations: 'گفتگو با هوش مصنوعی',
+          previousConversations: 'گفتگوهای قبلی',
+          coreModules: 'ماژول‌های اصلی یادگیری',
+          specializedTools: 'ابزارهای تخصصی هوش مصنوعی',
+          personal: 'حساب کاربری',
+          account: 'اتصال ابری',
+        );
+      case 'tr':
+        return const _SidebarLabels(
+          workspace: 'ÇALIŞMA ALANI',
+          aiConversations: 'Yapay zekâ sohbetleri',
+          previousConversations: 'Önceki sohbetler',
+          coreModules: 'TEMEL ÖĞRENME MODÜLLERİ',
+          specializedTools: 'UZMANLAŞMIŞ AI ARAÇLARI',
+          personal: 'HESAP VE TERCİHLER',
+          account: 'Bulut bağlantısı',
+        );
+      default:
+        return const _SidebarLabels(
+          workspace: 'Workspace',
+          aiConversations: 'AI conversations',
+          previousConversations: 'Previous conversations',
+          coreModules: 'Core learning modules',
+          specializedTools: 'Specialized AI tools',
+          personal: 'Account & preferences',
+          account: 'Cloud connected',
+        );
+    }
   }
 }
 
@@ -232,15 +454,17 @@ class _SideTile extends StatelessWidget {
     required this.label,
     required this.selected,
     required this.onTap,
-    this.outlined = false,
     this.iconColor,
+    this.subtitle,
+    this.compact = false,
   });
 
   final IconData icon;
   final String label;
   final bool selected;
-  final bool outlined;
   final Color? iconColor;
+  final String? subtitle;
+  final bool compact;
   final VoidCallback onTap;
 
   @override
@@ -249,47 +473,92 @@ class _SideTile extends StatelessWidget {
     final accent = context.cs.primary;
 
     return Material(
-      color: selected ? accent.withAlpha(30) : Colors.transparent,
+      color: selected ? accent.withAlpha(22) : Colors.transparent,
       shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(14),
-        side: outlined
-            ? BorderSide(color: nir.border)
-            : (selected ? BorderSide(color: accent.withAlpha(60)) : BorderSide.none),
+        borderRadius: BorderRadius.circular(13),
+        side: BorderSide(
+          color: selected ? accent.withAlpha(65) : Colors.transparent,
+          width: 1,
+        ),
       ),
       child: InkWell(
-        borderRadius: BorderRadius.circular(14),
+        borderRadius: BorderRadius.circular(13),
         splashFactory: NoSplash.splashFactory,
-        splashColor: Colors.transparent,
-        highlightColor: Colors.transparent,
-        hoverColor: accent.withAlpha(14),
-        focusColor: accent.withAlpha(20),
+        hoverColor: accent.withAlpha(12),
+        focusColor: accent.withAlpha(18),
         onTap: onTap,
         child: ConstrainedBox(
-          constraints: const BoxConstraints(minHeight: 44),
+          constraints: BoxConstraints(minHeight: compact ? 42 : 60),
           child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
+            padding: EdgeInsets.symmetric(
+              horizontal: compact ? 11 : 10,
+              vertical: compact ? 7 : 8,
+            ),
             child: Row(
               children: [
-                Icon(
-                  icon,
-                  size: 20,
-                  color: iconColor ??
-                      (selected ? accent : nir.secondaryText),
-                ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: Text(
-                    label,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(
-                      color: selected ? accent : null,
-                      fontSize: 14.5,
-                      fontWeight:
-                          selected ? FontWeight.w700 : FontWeight.w500,
-                    ),
+                Container(
+                  width: compact ? 32 : 38,
+                  height: compact ? 32 : 38,
+                  decoration: BoxDecoration(
+                    color: selected
+                        ? accent.withAlpha(20)
+                        : nir.surface.withAlpha(150),
+                    borderRadius: BorderRadius.circular(10),
+                  ),
+                  alignment: Alignment.center,
+                  child: Icon(
+                    icon,
+                    size: compact ? 18 : 20,
+                    color: iconColor ?? (selected ? accent : nir.secondaryText),
                   ),
                 ),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Text(
+                        label,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          color: selected ? accent : null,
+                          fontSize: compact ? 13.5 : 14,
+                          fontWeight:
+                              selected ? FontWeight.w800 : FontWeight.w650,
+                        ),
+                      ),
+                      if (!compact && subtitle != null) ...[
+                        const SizedBox(height: 2),
+                        Text(
+                          subtitle!,
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            color: nir.secondaryText,
+                            fontSize: 11,
+                            height: 1.2,
+                            fontWeight: FontWeight.w400,
+                          ),
+                        ),
+                      ],
+                    ],
+                  ),
+                ),
+                if (selected)
+                  Container(
+                    width: 3,
+                    height: compact ? 18 : 26,
+                    decoration: BoxDecoration(
+                      color: accent,
+                      borderRadius: BorderRadius.circular(3),
+                    ),
+                  )
+                else if (!compact)
+                  Icon(Icons.chevron_right_rounded,
+                      size: 17, color: nir.secondaryText.withAlpha(150)),
               ],
             ),
           ),
@@ -299,7 +568,6 @@ class _SideTile extends StatelessWidget {
   }
 }
 
-/// Primary call-to-action in the sidebar: brand-gradient pill.
 class _NewChatButton extends StatelessWidget {
   const _NewChatButton({required this.label, required this.onTap});
   final String label;
@@ -307,52 +575,28 @@ class _NewChatButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Material(
-      color: Colors.transparent,
-      child: Ink(
-        decoration: BoxDecoration(
-          gradient: const LinearGradient(
-            begin: Alignment.topLeft,
-            end: Alignment.bottomRight,
-            colors: [Color(0xFF5B5BF0), Color(0xFF3F3AC4)],
-          ),
-          borderRadius: BorderRadius.circular(14),
-          boxShadow: [
-            BoxShadow(
-              color: const Color(0xFF5B5BF0).withAlpha(64),
-              blurRadius: 14,
-              offset: const Offset(0, 5),
-            ),
-          ],
+    final accent = context.cs.primary;
+    return SizedBox(
+      width: double.infinity,
+      child: FilledButton.icon(
+        onPressed: onTap,
+        icon: const Icon(Icons.add_rounded, size: 19),
+        label: Text(
+          label,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: const TextStyle(fontSize: 14.5, fontWeight: FontWeight.w700),
         ),
-        child: InkWell(
-          borderRadius: BorderRadius.circular(14),
-          onTap: onTap,
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(minHeight: 46),
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 14),
-              child: Row(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  const Icon(Icons.add_rounded, size: 20, color: Colors.white),
-                  const SizedBox(width: 8),
-                  Flexible(
-                    child: Text(
-                      label,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(
-                        color: Colors.white,
-                        fontWeight: FontWeight.w700,
-                        fontSize: 14.5,
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ),
+        style: FilledButton.styleFrom(
+          backgroundColor: accent,
+          foregroundColor: ThemeData.estimateBrightnessForColor(accent) ==
+                  Brightness.dark
+              ? Colors.white
+              : Colors.black,
+          minimumSize: const Size.fromHeight(46),
+          shape:
+              RoundedRectangleBorder(borderRadius: BorderRadius.circular(13)),
+          elevation: 0,
         ),
       ),
     );
