@@ -23,6 +23,7 @@ class _NirevScreenState extends State<NirevScreen> {
   bool signup=false,busy=false,statusIsError=true,resettingPassword=false;
   String role='learner',skill='grammar',type='practice',level='B1',status='',page='Dashboard';
   List<Map<String,dynamic>> assessments=[],scores=[],questions=[],classes=[],assignments=[],members=[];
+  String? readingPassage,readingPassageTitle;
   Map<String,dynamic>? profile,selectedClass,latestResult;
   int index=0; String? assessmentId,assignmentId;
   final Map<int,String> answers={};
@@ -198,19 +199,41 @@ class _NirevScreenState extends State<NirevScreen> {
   }
   Future<void> _start() async {
     final u=api.user;if(u==null)return;
-    setState(() { busy=true; status=''; questions=[]; answers.clear(); index=0; });
+    setState(() { busy=true; status=''; questions=[]; readingPassage=null; readingPassageTitle=null; answers.clear(); index=0; });
     try{
       final count=type=='practice'?5:type=='placement'?8:10;
       final recent=scores.where((s)=>s['skill']==skill).take(5).expand((s)=>(s['details']?['questions'] as List? ?? const [])).map((e)=>e.toString()).toList();
-      final prompt='You are an expert CEFR English assessment designer. Generate exactly $count questions for $skill at CEFR $level, assessment type $type. Return ONLY a JSON array. Each object must have "question", "type" ("multiple-choice","short-answer","essay"), "options" (four A-D options for multiple choice, otherwise null), "difficulty" (1-5), "rubric". Avoid repeating: ${recent.join(' | ')}. Make a balanced progression of difficulty. No answers or explanations.';
-      final raw=await api.ask('Return valid JSON only.',prompt);
+      final isReading=skill=='reading';
+      final prompt=isReading
+        ? 'You are an expert IELTS and CEFR academic reading assessment designer. Create one complete, original, self-contained academic reading assessment for CEFR $level ($type). Return ONLY one JSON object with "passageTitle" (short title), "passage" (a coherent 450–650 word academic article with a clear title, informative paragraphs and enough explicit detail to answer every question), and "questions" (exactly $count question objects). Every question object must contain "question", "type" (prefer multiple-choice or short-answer), "options" (four plausible A-D options for multiple-choice, otherwise null), "difficulty" (1-5), "rubric", "correctAnswer" (the exact answer or accepted answer), and "evidence" (a short exact supporting phrase or clear paragraph reference from the passage). Every question MUST be answerable only from the supplied passage; never refer to an external article, a missing chart, or outside knowledge. Do not reveal answers in the question text. Avoid repeating: ${recent.join(' | ')}. Make difficulty progress gradually.'
+        : 'You are an expert CEFR English assessment designer. Generate exactly $count questions for $skill at CEFR $level, assessment type $type. Return ONLY a JSON array. Each object must have "question", "type" ("multiple-choice","short-answer","essay"), "options" (four A-D options for multiple choice, otherwise null), "difficulty" (1-5), "rubric". Avoid repeating: ${recent.join(' | ')}. Make a balanced progression of difficulty. No answers or explanations.';
+      final raw=await api.ask('Return valid JSON only. Follow the requested JSON structure exactly.',prompt);
       final clean=raw.replaceAll('```json','').replaceAll('```','').trim();
       final parsed=jsonDecode(clean);
-      if(parsed is! List||parsed.length<count)throw Exception('NIREV did not return the complete question set.');
-      final qs=parsed.take(count).map((e)=>Map<String,dynamic>.from(e as Map)).toList();
-      for(final q in qs){q['text']??=q['question'];q['type']??='short-answer';q['options']??=null;q['rubric']??='Assess accuracy, range, appropriacy and completeness.';}
+      String? generatedPassage,generatedPassageTitle;
+      List<dynamic> questionData;
+      if(isReading){
+        if(parsed is! Map)throw Exception('NIREV Reading could not create the required passage. Please generate the assessment again.');
+        generatedPassage=(parsed['passage']??'').toString().trim();
+        generatedPassageTitle=(parsed['passageTitle']??'Reading Passage').toString().trim();
+        final generatedQuestions=parsed['questions'];
+        if(generatedPassage.length<250)throw Exception('The Reading passage was missing or incomplete. No questions were started. Please try again.');
+        if(generatedQuestions is! List||generatedQuestions.length<count)throw Exception('NIREV Reading did not return all $count questions. Please try again.');
+        questionData=generatedQuestions;
+      }else{
+        if(parsed is! List||parsed.length<count)throw Exception('NIREV did not return the complete question set.');
+        questionData=parsed;
+      }
+      final qs=questionData.take(count).map((e)=>Map<String,dynamic>.from(e as Map)).toList();
+      for(var i=0;i<qs.length;i++){
+        final q=qs[i];
+        q['text']??=q['question'];q['type']??='short-answer';q['options']??=null;q['rubric']??='Assess accuracy, range, appropriacy and completeness.';
+        if(isReading&&(q['correctAnswer']==null||q['correctAnswer'].toString().trim().isEmpty||q['evidence']==null||q['evidence'].toString().trim().isEmpty)){
+          throw Exception('Reading question ${i+1} is missing its answer key or passage evidence. Please generate the assessment again.');
+        }
+      }
       final row=await api.client.from('assessments').insert({'user_id':u.id,'type':type,'skill':skill,'status':'active','started_at':DateTime.now().toUtc().toIso8601String()}).select().single();
-      if(mounted)setState(() { questions=qs; assessmentId=row['id'].toString(); page='Assessment'; answer.clear(); });
+      if(mounted)setState(() { questions=qs; readingPassage=generatedPassage; readingPassageTitle=generatedPassageTitle; assessmentId=row['id'].toString(); page='Assessment'; answer.clear(); });
       questionClock..reset()..start();
     }catch(e){if(mounted)setState(()=>status='Assessment could not start: $e');}
     finally{if(mounted)setState(()=>busy=false);}
@@ -225,16 +248,18 @@ class _NirevScreenState extends State<NirevScreen> {
       final graded=<Map<String,dynamic>>[];
       for(var i=0;i<questions.length;i++){
         final item=questions[i],response=answers[i]??'';
-        final scoringPrompt='Assess this English response strictly. Skill: $skill. Level: $level. Question type: ${item['type']}. Question: ${item['text']}. Options: ${item['options']}. Learner answer: $response. Rubric: ${item['rubric']}. For multiple choice score 100 if correct and 0 if wrong. Return only JSON {"score":0,"rationale":"one or two specific sentences","tags":["strength or issue"]}. Score 0-100.';
+        final passageContext=skill=='reading'?'Reading passage title: ${readingPassageTitle??'Reading Passage'}. Full passage: ${readingPassage??''}. ':'';
+        final answerKey=skill=='reading'?'Correct answer: ${item['correctAnswer']}. Supporting passage evidence: ${item['evidence']}. ':'';
+        final scoringPrompt='Assess this English response strictly. Skill: $skill. Level: $level. $passageContext Question type: ${item['type']}. Question: ${item['text']}. Options: ${item['options']}. $answerKey Learner answer: $response. Rubric: ${item['rubric']}. For multiple choice score 100 only when the learner answer matches the correct answer, otherwise 0. For reading short answers, accept equivalent wording only when supported by the passage. Return only JSON {"score":0,"rationale":"one or two specific sentences","tags":["strength or issue"]}. Score 0-100.';
         var parsed=await _score(scoringPrompt);
         if(parsed==null)parsed=await _score(scoringPrompt);
         if(parsed==null)throw Exception('AI scoring failed for question ${i+1}; no incomplete score has been saved.');
-        graded.add({'questionId':'q${i+1}','normalised':_clamp(parsed['score']), 'rationale':parsed['rationale']??'', 'tags':(parsed['tags'] is List?parsed['tags']:[]), 'answer':response,'question':item['text']});
+        graded.add({'questionId':'q${i+1}','normalised':_clamp(parsed['score']), 'rationale':parsed['rationale']??'', 'tags':(parsed['tags'] is List?parsed['tags']:[]), 'answer':response,'question':item['text'],'correctAnswer':skill=='reading'?item['correctAnswer']:null,'evidence':skill=='reading'?item['evidence']:null});
         if(mounted)setState(()=>status='Scoring response ${i+1} of ${questions.length}…');
       }
       final total=graded.map((e)=>(e['normalised'] as num).toDouble()).reduce((a,b)=>a+b)/graded.length;
       final cefr=_cefr(total),band=_ielts(total);
-      final detail={'perQuestion':graded,'bySubSkill':<String,dynamic>{},'questions':questions.map((q)=>q['text']??q['question']).toList(),'ieltsBand':band,'assessmentType':type,'levelTarget':level};
+      final detail={'perQuestion':graded,'bySubSkill':<String,dynamic>{},'questions':questions.map((q)=>q['text']??q['question']).toList(),'readingPassage':readingPassage,'readingPassageTitle':readingPassageTitle,'ieltsBand':band,'assessmentType':type,'levelTarget':level};
       await api.client.from('assessments').update({'status':'completed','completed_at':DateTime.now().toUtc().toIso8601String()}).eq('id',assessmentId!);
       final saved=await api.client.from('scores').insert({'user_id':api.user!.id,'assessment_id':assessmentId,'skill':skill,'score':double.parse(total.toStringAsFixed(2)),'band':band,'cefr_level':cefr,'details':detail}).select().single();
       latestResult=Map<String,dynamic>.from(saved);
@@ -253,7 +278,7 @@ class _NirevScreenState extends State<NirevScreen> {
   String _ielts(double s)=>s>=95?'9.0':s>=87?'8.5':s>=80?'8.0':s>=73?'7.5':s>=66?'7.0':s>=60?'6.5':s>=53?'6.0':s>=46?'5.5':s>=40?'5.0':s>=33?'4.5':s>=26?'4.0':'3.5';
   Future<void> _abandon() async {
     if(assessmentId!=null){try{await api.client.from('assessments').update({'status':'abandoned','completed_at':DateTime.now().toUtc().toIso8601String()}).eq('id',assessmentId!);}catch(_){}}
-    setState(() { questions=[]; assignmentId=null; page='Assessment'; status='Assessment abandoned.'; });
+    setState(() { questions=[]; readingPassage=null; readingPassageTitle=null; assignmentId=null; page='Assessment'; status='Assessment abandoned.'; });
   }
   Future<void> _saveProfile() async {
     try{setState(()=>busy=true);final u=api.user!;final updates={'full_name':profileName.text.trim(),'level':(profile?['level']??'B1').toString(),'goal':goal.text.trim(),'updated_at':DateTime.now().toUtc().toIso8601String()};await api.client.from('profiles').update(updates).eq('id',u.id);await _load();if(mounted)setState(()=>status='Profile updated.');}
@@ -299,7 +324,7 @@ class _NirevScreenState extends State<NirevScreen> {
     catch(e){if(mounted)setState(()=>status='Assignment failed: $e');}
   }
   Future<void> _openAssignment(Map<String,dynamic> a) async {
-    setState(() { skill=(a['skill']??'grammar').toString(); level=(a['level']??'B1').toString(); assignmentId=a['id'].toString(); type='practice'; page='Assessment'; status='Assigned assessment: ${a['message']??'Complete the assigned skill.'}'; });
+    setState(() { skill=(a['skill']??'grammar').toString(); level=(a['level']??'B1').toString(); assignmentId=a['id'].toString(); type='practice'; questions=[]; readingPassage=null; readingPassageTitle=null; answers.clear(); index=0; page='Assessment'; status='Assigned assessment: ${a['message']??'Complete the assigned skill.'}'; });
   }
   Future<void> _exportPdf(Map<String,dynamic> score) async {
     final d=Map<String,dynamic>.from(score['details'] is Map?score['details']:{});final per=d['perQuestion'] is List?d['perQuestion'] as List:[];
@@ -309,6 +334,12 @@ class _NirevScreenState extends State<NirevScreen> {
       pw.Text('Skill: ${score['skill']??'—'}    Score: ${score['score']??'—'}/100'),
       pw.Text('CEFR: ${score['cefr_level']??'—'}    IELTS estimate: ${score['band']??d['ieltsBand']??'—'}'),
       pw.Text('Date: ${score['created_at']??'—'}'),
+      if((d['readingPassage']??'').toString().trim().isNotEmpty)...[
+        pw.SizedBox(height:14),
+        pw.Header(level:1,child:pw.Text((d['readingPassageTitle']??'Reading Passage').toString())),
+        pw.Text(d['readingPassage'].toString()),
+        pw.SizedBox(height:12),
+      ],
       pw.SizedBox(height:12),
       ...per.map((e){final q=Map<String,dynamic>.from(e as Map);return pw.Container(margin:const pw.EdgeInsets.only(bottom:10),child:pw.Column(crossAxisAlignment:pw.CrossAxisAlignment.start,children:[pw.Text(q['question']?.toString()??'Question'),pw.Text('Answer: ${q['answer']??'—'}'),pw.Text('Score: ${q['normalised']??'—'}/100'),pw.Text(q['rationale']?.toString()??'')]));})
     ]));
@@ -426,6 +457,13 @@ class _NirevScreenState extends State<NirevScreen> {
     if(questions.isNotEmpty){
       final q=questions[index];final opts=q['options'] is List?(q['options'] as List).map((e)=>e.toString()).toList():<String>[];
       return _content([
+        if(skill=='reading'&&readingPassage!=null)...[
+          Card(child:Padding(padding:const EdgeInsets.all(16),child:Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
+            Row(children:[const Icon(Icons.menu_book_rounded,color:kAccent),const SizedBox(width:8),Expanded(child:Text(readingPassageTitle?.isNotEmpty==true?readingPassageTitle!:'Reading Passage',style:const TextStyle(fontSize:18,fontWeight:FontWeight.bold)))]),
+            const SizedBox(height:12),
+            SelectableText(readingPassage!,style:const TextStyle(fontSize:16,height:1.65)),
+          ]))),
+        ],
         Row(mainAxisAlignment:MainAxisAlignment.spaceBetween,children:[Text('Question ${index+1} / ${questions.length}'),Text('${q['difficulty']??3}/5 difficulty')]),
         LinearProgressIndicator(value:(index+1)/questions.length,color:kAccent),
         Text(q['text']?.toString()??q['question']?.toString()??'',style:const TextStyle(fontSize:20,fontWeight:FontWeight.w600)),
