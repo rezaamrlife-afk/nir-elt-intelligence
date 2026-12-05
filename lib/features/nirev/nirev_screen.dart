@@ -29,7 +29,7 @@ class _NirevScreenState extends State<NirevScreen> {
   static const levels=['A1','A2','B1','B2','C1','C2'];
   @override void initState(){
     super.initState();
-    email.text=NirevService.primaryEmail;
+    // Keep the email blank so either registered NIREV account can sign in.
     _authSubscription=api.client.auth.onAuthStateChange.listen((state){
       if(state.event==AuthChangeEvent.passwordRecovery&&mounted){
         setState((){
@@ -60,7 +60,8 @@ class _NirevScreenState extends State<NirevScreen> {
       final p=await api.client.from('profiles').select('*').eq('id',u.id).maybeSingle();
       final a=await api.client.from('assessments').select('*').eq('user_id',u.id).order('created_at',ascending:false).limit(100);
       final s=await api.client.from('scores').select('*').eq('user_id',u.id).order('created_at',ascending:false).limit(100);
-      final asg=await api.client.from('assignments').select('*').eq('student_id',u.id).order('created_at',ascending:false).limit(100);
+      final currentRole=(p?['role']??u.userMetadata?['role']??'learner').toString();
+      final asg=await api.client.from('assignments').select('*').eq(currentRole=='teacher'?'teacher_id':'student_id',u.id).order('created_at',ascending:false).limit(100);
       if(mounted)setState((){
         profile=p==null?{'full_name':u.userMetadata?['full_name']??'','email':u.email??'','role':u.userMetadata?['role']??'learner','level':'B1','goal':''}:Map<String,dynamic>.from(p);
         assessments=a.map((e)=>Map<String,dynamic>.from(e)).toList();
@@ -331,7 +332,7 @@ class _NirevScreenState extends State<NirevScreen> {
                 const Icon(Icons.lock_reset_outlined,size:46,color:Color(0xFFE87500)),
                 const Text('Set a new NIREV password',textAlign:TextAlign.center,style:TextStyle(fontSize:23,fontWeight:FontWeight.bold)),
                 const SizedBox(height:12),
-                Text('Account: ${api.client.auth.currentUser?.email??NirevService.primaryEmail}',textAlign:TextAlign.center),
+                Text('Account: ${api.client.auth.currentUser?.email??email.text.trim()}',textAlign:TextAlign.center),
                 const SizedBox(height:18),
                 TextField(controller:newPassword,obscureText:true,autocorrect:false,enableSuggestions:false,decoration:const InputDecoration(labelText:'New password')),
                 TextField(controller:confirmPassword,obscureText:true,autocorrect:false,enableSuggestions:false,decoration:const InputDecoration(labelText:'Confirm new password')),
@@ -406,6 +407,7 @@ class _NirevScreenState extends State<NirevScreen> {
   Widget _recordsBody(){
     if(page=='Reports')return _content([
       const Text('Assessment Reports',style:TextStyle(fontSize:24,fontWeight:FontWeight.bold)),
+      if(scores.isNotEmpty)Align(alignment:Alignment.centerRight,child:OutlinedButton.icon(onPressed:_exportAllPdf,icon:const Icon(Icons.picture_as_pdf),label:const Text('Export all reports'))),
       if(scores.isEmpty)const Text('No reports yet.'),
       ...scores.map((s)=>Card(child:ExpansionTile(
         title:Text('${s['skill']} · ${s['score']}/100'),
