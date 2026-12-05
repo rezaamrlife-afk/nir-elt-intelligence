@@ -407,7 +407,6 @@ class _NirevScreenState extends State<NirevScreen> {
   Widget _recordsBody(){
     if(page=='Reports')return _content([
       const Text('Assessment Reports',style:TextStyle(fontSize:24,fontWeight:FontWeight.bold)),
-      if(scores.isNotEmpty)Align(alignment:Alignment.centerRight,child:OutlinedButton.icon(onPressed:_exportAllPdf,icon:const Icon(Icons.picture_as_pdf),label:const Text('Export all reports'))),
       if(scores.isEmpty)const Text('No reports yet.'),
       ...scores.map((s)=>Card(child:ExpansionTile(
         title:Text('${s['skill']} · ${s['score']}/100'),
