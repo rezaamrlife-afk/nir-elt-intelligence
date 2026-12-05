@@ -218,6 +218,10 @@ class _NirevScreenState extends State<NirevScreen> {
 
   Future<void> _start() async {
     final u=api.user;if(u==null)return;
+    if(!['grammar','vocabulary','writing','reading'].contains(skill)){
+      setState(()=>status='This NIREV assessment skill is not supported in the integrated workspace. Ask your teacher to assign Grammar, Vocabulary, Writing or Reading.');
+      return;
+    }
     final count=skill=='writing'?1:type=='practice'?5:type=='placement'?8:10;
     final previousId=assessmentId;
     if(previousId!=null){try{await api.client.from('assessments').update({'status':'abandoned','completed_at':DateTime.now().toUtc().toIso8601String()}).eq('id',previousId);}catch(_){}}
@@ -264,7 +268,7 @@ class _NirevScreenState extends State<NirevScreen> {
           if(key==null)throw Exception('Question ${i+1} is missing a valid answer key. No assessment was started.');
           q['correctAnswer']=key;
           if(q['type']=='multiple-choice'){
-            if(q['options'] is! List||(q['options'] as List).length<2)throw Exception('Question ${i+1} has invalid multiple-choice options.');
+            if(q['options'] is! List||(q['options'] as List).length!=4||(q['options'] as List).map((v)=>v.toString().trim().toLowerCase()).toSet().length!=4)throw Exception('Question ${i+1} must contain exactly four distinct multiple-choice options.');
           }else if(q['type']!='short-answer')throw Exception('Question ${i+1} has an unsupported question type.');
         }
         if(isReading){
@@ -476,7 +480,25 @@ Return only JSON: {"score":0,"rationale":"specific feedback explaining the score
     catch(e){if(mounted)setState(()=>status='Assignment failed: $e');}
   }
   Future<void> _openAssignment(Map<String,dynamic> a) async {
-    setState(() { skill=(a['skill']??'grammar').toString(); level=(a['level']??'B1').toString(); assignmentId=a['id'].toString(); type='practice'; questions=[]; readingPassage=null; readingPassageTitle=null; answers.clear(); index=0; page='Assessment'; status='Assigned assessment: ${a['message']??'Complete the assigned skill.'}'; });
+    final assignedSkill=(a['skill']??'grammar').toString();
+    if(!['grammar','vocabulary','writing','reading'].contains(assignedSkill)){
+      setState(()=>status='This older assignment uses an unsupported skill. Please ask your teacher to reassign it as Grammar, Vocabulary, Writing or Reading.');
+      return;
+    }
+    final assignedLevel=(a['level']??'B1').toString();
+    setState(() {
+      skill=assignedSkill;
+      level=levels.contains(assignedLevel)?assignedLevel:'B1';
+      assignmentId=a['id'].toString();
+      type='practice';
+      questions=[];
+      readingPassage=null;
+      readingPassageTitle=null;
+      answers.clear();
+      index=0;
+      page='Assessment';
+      status='Assigned assessment: ${a['message']??'Complete the assigned skill.'}';
+    });
   }
   Future<void> _exportPdf(Map<String,dynamic> score) async {
     final d=Map<String,dynamic>.from(score['details'] is Map?score['details']:{});final per=d['perQuestion'] is List?d['perQuestion'] as List:[];
