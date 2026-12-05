@@ -214,7 +214,7 @@ class _NirevScreenState extends State<NirevScreen> {
     if (level == 'B2') return '180–220';
     return '250–300';
   }
-  int _wordCount(String value) => value.trim().isEmpty ? 0 : value.trim().split(RegExp(r'\\s+')).length;
+  int _wordCount(String value) => value.trim().isEmpty ? 0 : value.trim().split(RegExp(r'\s+')).length;
 
   Future<void> _start() async {
     final u=api.user;if(u==null)return;
@@ -267,11 +267,23 @@ class _NirevScreenState extends State<NirevScreen> {
             if(q['options'] is! List||(q['options'] as List).length<2)throw Exception('Question ${i+1} has invalid multiple-choice options.');
           }else if(q['type']!='short-answer')throw Exception('Question ${i+1} has an unsupported question type.');
         }
-        if(isReading&&(q['evidence']==null||q['evidence'].toString().trim().isEmpty))throw Exception('Reading question ${i+1} is missing passage evidence.');
+        if(isReading){
+          final evidence=(q['evidence']??'').toString().trim();
+          if(evidence.isEmpty)throw Exception('Reading question ${i+1} is missing passage evidence.');
+          final paragraphReference=RegExp(r'^(paragraph|para\\.?|paragraph\\s+)',caseSensitive:false).hasMatch(evidence);
+          if(!paragraphReference&&!generatedPassage!.toLowerCase().contains(evidence.toLowerCase()))throw Exception('Reading question ${i+1} cites evidence that is not present in the passage. Please regenerate the assessment.');
+        }
       }
       final row=await api.client.from('assessments').insert({'user_id':u.id,'type':type,'skill':skill,'status':'active','started_at':DateTime.now().toUtc().toIso8601String()}).select().single();
       if(!mounted)return;
-      setState(()=>{questions=qs,readingPassage=generatedPassage,readingPassageTitle=generatedPassageTitle,assessmentId=row['id'].toString(),page='Assessment',answer.clear()});
+      setState(() {
+        questions=qs;
+        readingPassage=generatedPassage;
+        readingPassageTitle=generatedPassageTitle;
+        assessmentId=row['id'].toString();
+        page='Assessment';
+        answer.clear();
+      });
       questionClock..reset()..start();
     }catch(e){if(mounted)setState(()=>status='Assessment could not start: $e');}
     finally{if(mounted)setState(()=>busy=false);}
@@ -281,9 +293,9 @@ class _NirevScreenState extends State<NirevScreen> {
     final value=answer.text.trim();
     if(value.isEmpty){setState(()=>status='Please answer the question before continuing.');return;}
     answers[index]=value;
-    if(index<questions.length-1){setState(()=>{index++,answer.text=answers[index]??'',status=''});questionClock..reset()..start();return;}
+    if(index<questions.length-1){setState(() { index++; answer.text=answers[index]??''; status=''; });questionClock..reset()..start();return;}
     questionClock.stop();
-    setState(()=>{busy=true,status='Scoring each response…'});
+    setState(() { busy=true; status='Scoring each response…'; });
     try{
       final graded=<Map<String,dynamic>>[];
       final subSkillScores=<String,List<double>>{};
@@ -309,8 +321,8 @@ Return ONLY JSON:
 Each criterion score must be 0–100; each indicative IELTS-style band 0–9 in 0.5 increments. Assess task fulfilment, organisation/cohesion, vocabulary range/precision, and grammatical range/accuracy separately. Penalise irrelevant, memorised, under-length or incomplete responses appropriately. Do not invent errors. Overall score must equal the mean of the four criterion scores. This is an educational estimate, never an official IELTS result.
 ''';
           var parsed=await _score(prompt);
-          if(parsed==null||NirevAssessmentLogic.writingScore(parsed['criteria'])==null||NirevAssessmentLogic.writingBandEstimate(parsed['criteria'])==null)parsed=await _score(prompt);
-          if(parsed==null||NirevAssessmentLogic.writingScore(parsed['criteria'])==null||NirevAssessmentLogic.writingBandEstimate(parsed['criteria'])==null)throw Exception('Writing assessment could not produce all four valid criterion scores. Your result was not saved; please retry.');
+          if(parsed==null||NirevAssessmentLogic.writingScore(parsed['criteria'])==null||NirevAssessmentLogic.writingBandEstimate(parsed['criteria'])==null||!NirevAssessmentLogic.writingFeedbackComplete(parsed['criteria']))parsed=await _score(prompt);
+          if(parsed==null||NirevAssessmentLogic.writingScore(parsed['criteria'])==null||NirevAssessmentLogic.writingBandEstimate(parsed['criteria'])==null||!NirevAssessmentLogic.writingFeedbackComplete(parsed['criteria']))throw Exception('Writing assessment could not produce all four valid criterion scores and feedback. Your result was not saved; please retry.');
           score=NirevAssessmentLogic.writingScore(parsed['criteria'])!;
           writingBand=NirevAssessmentLogic.writingBandEstimate(parsed['criteria']);
           criteria=Map<String,dynamic>.from(parsed['criteria'] as Map);
@@ -364,7 +376,17 @@ Return only JSON: {"score":0,"rationale":"specific feedback explaining the score
       if(assignmentId!=null)await api.client.from('assignments').update({'status':'completed'}).eq('id',assignmentId!).eq('student_id',api.user!.id);
       latestResult=saved;
       await _load();
-      if(mounted)setState(()=>{questions=[],readingPassage=null,readingPassageTitle=null,assessmentId=null,assignmentId=null,answers.clear(),index=0,page='Reports',status='Assessment saved successfully.'});
+      if(mounted)setState(() {
+        questions=[];
+        readingPassage=null;
+        readingPassageTitle=null;
+        assessmentId=null;
+        assignmentId=null;
+        answers.clear();
+        index=0;
+        page='Reports';
+        status='Assessment saved successfully.';
+      });
       if(mounted){
         final bandMessage=writingBand==null?'IELTS band estimate is not reported for this skill.':'Indicative IELTS Writing band: $writingBand (not an official result).';
         await showDialog(context:context,builder:(_)=>AlertDialog(title:const Text('NIREV assessment result'),content:Text('Score: ${total.toStringAsFixed(1)}/100\nCEFR: $cefr\n$bandMessage\n\n${graded.map((e)=>e['rationale']).join('\n\n')}'),actions:[TextButton(onPressed:()=>Navigator.pop(context),child:const Text('Close'))]));
@@ -396,7 +418,18 @@ Return only JSON: {"score":0,"rationale":"specific feedback explaining the score
     final currentId=assessmentId;
     if(currentId!=null){try{await api.client.from('assessments').update({'status':'abandoned','completed_at':DateTime.now().toUtc().toIso8601String()}).eq('id',currentId);}catch(_){}}
     if(!mounted)return;
-    setState(()=>{questions=[],readingPassage=null,readingPassageTitle=null,assessmentId=null,assignmentId=null,answers.clear(),answer.clear(),index=0,page='Assessment',status='Assessment abandoned.'});
+    setState(() {
+      questions=[];
+      readingPassage=null;
+      readingPassageTitle=null;
+      assessmentId=null;
+      assignmentId=null;
+      answers.clear();
+      answer.clear();
+      index=0;
+      page='Assessment';
+      status='Assessment abandoned.';
+    });
   }
 
   Future<void> _saveProfile() async {
