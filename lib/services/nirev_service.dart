@@ -16,7 +16,7 @@ class NirevService {
   }
 
   static final instance = NirevService._();
-  static const primaryEmail = 'rez.amrlife@gmail.com';
+  static const primaryEmail = 'reza.amrlife@gmail.com';
   static const url = 'https://odzuzbazeysyxlwczjax.supabase.co';
   static const key = 'sb_publishable_CKMZ3EEdqPjgDMKO6gQuUQ_jIQtD2qO';
   static const tokenKey = 'nirev_original_refresh_token_v1';
