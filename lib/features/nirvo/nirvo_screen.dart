@@ -408,7 +408,6 @@ class _NirvoScreenState extends State<NirvoScreen> {
         await auth.signIn(_email.text, _password.text);
       }
       await _restore();
-      if (_signedIn) { try { await _store.syncCloud(); } catch (_) {} }
       if (mounted) setState(() => _status = auth.currentUser == null
         ? 'Check your email to confirm your NIRVO account.'
         : 'Original NIRVO account connected.');
