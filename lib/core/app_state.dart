@@ -173,7 +173,8 @@ class AppState extends ChangeNotifier {
   }
 
   void newChat({String? mode}) {
-    final m = mode ?? current.modeId;
+    // A fresh chat always starts in General; module modes are opt-in.
+    final m = mode ?? 'general';
     draft = Chat(id: _id(), modeId: m);
     activeId = null;
     selections.clear();
