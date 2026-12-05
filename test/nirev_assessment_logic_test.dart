@@ -60,6 +60,12 @@ void main() {
       expect(NirevAssessmentLogic.writingScore(criteria), 72.5);
       expect(NirevAssessmentLogic.writingBandEstimate(criteria), '6.5');
       expect(NirevAssessmentLogic.writingFeedbackComplete(criteria), isTrue);
+      expect(NirevAssessmentLogic.writingBandEstimate({
+        'task_achievement': {'band': 6.2},
+        'coherence_cohesion': {'band': 6.5},
+        'lexical_resource': {'band': 7.0},
+        'grammatical_range_accuracy': {'band': 6.0},
+      }), isNull);
       expect(NirevAssessmentLogic.writingFeedbackComplete({'task_achievement': {'feedback': 'Only one'}}), isFalse);
       expect(
         NirevAssessmentLogic.writingScore({
