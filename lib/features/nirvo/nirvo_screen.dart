@@ -6,6 +6,7 @@ import '../../services/nir_cloud_service.dart';
 import '../../services/nirvo_auth_service.dart';
 import '../../services/nirvo_service.dart';
 import '../../services/nirvo_store.dart';
+import '../../core/module_login_gate.dart';
 import '../../services/nirvo_voice_service.dart';
 import '../shell/shell_scaffold.dart';
 
@@ -1185,6 +1186,27 @@ class _NirvoScreenState extends State<NirvoScreen> {
       primary: accent,
       secondary: blush,
     );
+    if (!_nirvoSignedIn) {
+      return Theme(
+        data: base.copyWith(colorScheme: scheme),
+        child: ShellScaffold(
+          title: 'NIRVO | Speaking Intelligence',
+          body: ModuleLoginGate(
+            module: 'NIRVO',
+            description: 'Sign in with your original NIRVO account to enter the speaking workspace.',
+            onSignIn: (email, password) => NirvoAuthService.instance.signIn(email, password),
+            onSignUp: (email, password, name) async {
+              await NirvoAuthService.instance.signUp(email, password, firstName: name);
+              if (NirvoAuthService.instance.currentUser == null) {
+                throw Exception('Check your email to confirm your NIRVO account, then sign in.');
+              }
+            },
+            onResetPassword: (email) => NirvoAuthService.instance.resetPassword(email),
+            onAuthenticated: () { _restore(); if (mounted) setState(() {}); },
+          ),
+        ),
+      );
+    }
     final tabBody = switch (_tab) {
       _NirvoTab.chat => _chatTab(),
       _NirvoTab.practice => _practiceTab(),
