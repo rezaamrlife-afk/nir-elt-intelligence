@@ -1882,7 +1882,7 @@ RESPONSE STANDARDS:
     });
   }
 
-  /// Branded header card for the NIRA workspace (presentation only).
+  /// Responsive NIRA workspace action navigation.
   Widget _navBar(BuildContext context, Widget focusBtn, List<Widget> items) {
     return LayoutBuilder(builder: (context, c) {
       final narrow = c.maxWidth < 600;
@@ -1899,19 +1899,5 @@ RESPONSE STANDARDS:
     });
   }
 
-  Widget _hero(BuildContext context, ColorScheme cs, Widget child) {
-    return Container(
-      padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        gradient: LinearGradient(
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-          colors: [cs.primary.withAlpha(24), Theme.of(context).scaffoldBackgroundColor],
-        ),
-        border: Border.all(color: Theme.of(context).dividerColor),
-        borderRadius: BorderRadius.circular(22),
-      ),
-      child: child,
-    );
-  }
+
 }
