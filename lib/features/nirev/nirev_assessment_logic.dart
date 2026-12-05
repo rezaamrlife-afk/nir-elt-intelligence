@@ -61,7 +61,7 @@ class NirevAssessmentLogic {
     if (normalizeQuestionType(question['type']) == 'multiple-choice') {
       final options = question['options'];
       if (options is! List || options.length < 2) return null;
-      final letter = RegExp(r'^([A-D])(?:[\\s).:-]|$)', caseSensitive: false)
+      final letter = RegExp(r'^([A-D])(?:[\s).:-]|$)', caseSensitive: false)
           .firstMatch(raw)
           ?.group(1)
           ?.toUpperCase();
@@ -96,6 +96,17 @@ class NirevAssessmentLogic {
       scores[name] = score;
     }
     return scores;
+  }
+
+  static bool writingFeedbackComplete(dynamic rawCriteria) {
+    if (rawCriteria is! Map) return false;
+    for (final name in writingCriteria) {
+      final raw = rawCriteria[name];
+      if (raw is! Map || (raw['feedback'] ?? '').toString().trim().isEmpty) {
+        return false;
+      }
+    }
+    return true;
   }
 
   static double? writingScore(dynamic rawCriteria) {
