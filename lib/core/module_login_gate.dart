@@ -26,7 +26,7 @@ class _ModuleLoginGateState extends State<ModuleLoginGate> {
   final _email = TextEditingController();
   final _password = TextEditingController();
   final _name = TextEditingController();
-  bool _create = false, _reset = false, _busy = false;
+  bool _create = false, _reset = false, _busy = false, _showPassword = false;
   String? _error, _message;
 
   @override
@@ -88,9 +88,13 @@ class _ModuleLoginGateState extends State<ModuleLoginGate> {
                     decoration: const InputDecoration(labelText: 'Email')),
                   if (!_reset) ...[
                     const SizedBox(height: 12),
-                    TextField(controller: _password, obscureText: true,
+                    TextField(controller: _password, obscureText: !_showPassword,
                       textInputAction: TextInputAction.done, onSubmitted: (_) => _submit(),
-                      decoration: const InputDecoration(labelText: 'Password')),
+                      decoration: InputDecoration(labelText: 'Password', suffixIcon: IconButton(
+                        tooltip: _showPassword ? 'Hide password' : 'Show password',
+                        onPressed: () => setState(() => _showPassword = !_showPassword),
+                        icon: Icon(_showPassword ? Icons.visibility_off_outlined : Icons.visibility_outlined),
+                      ))),
                   ],
                   const SizedBox(height: 16),
                   FilledButton(
