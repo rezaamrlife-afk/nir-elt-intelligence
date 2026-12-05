@@ -6,6 +6,8 @@ import '../../core/app_state.dart';
 import '../../core/ext.dart';
 import '../../core/l10n.dart';
 import '../../core/widgets.dart';
+import '../../core/module_login_gate.dart';
+import '../../services/nir_cloud_service.dart';
 import '../../data/models.dart';
 import '../../data/modes.dart';
 import '../modes/mode_picker.dart';
@@ -91,6 +93,25 @@ class _ChatScreenState extends State<ChatScreen> {
     final app = context.app;
     final chat = app.current;
     final mode = modeById(chat.modeId);
+
+    if (NirCloudService.instance.currentUser == null) {
+      return ShellScaffold(
+        title: 'General AI · NIR Intelligence',
+        body: ModuleLoginGate(
+          module: 'NIR Intelligence',
+          description: 'Sign in to your NIR Intelligence account before opening General AI and its conversation tools.',
+          onSignIn: (email, password) => NirCloudService.instance.signIn(email, password),
+          onSignUp: (email, password, name) async {
+            await NirCloudService.instance.signUp(email, password, displayName: name);
+            if (NirCloudService.instance.currentUser == null) {
+              throw Exception('Check your email to confirm your NIR Intelligence account, then sign in.');
+            }
+          },
+          onResetPassword: (email) => NirCloudService.instance.client.auth.resetPasswordForEmail(email),
+          onAuthenticated: () { if (mounted) setState(() {}); },
+        ),
+      );
+    }
 
     final count = chat.messages.length + (app.busy ? 1 : 0);
     if (count != _lastCount) {
