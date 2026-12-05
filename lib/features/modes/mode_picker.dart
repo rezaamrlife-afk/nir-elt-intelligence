@@ -6,6 +6,10 @@ import '../../core/l10n.dart';
 import '../../core/widgets.dart';
 import '../../data/modes.dart';
 
+/// The chat selector contains chat-specific modes only. Full learning modules
+/// are opened directly from the sidebar; legacy chat records keep their mode IDs.
+const Set<String> _chatModeIds = {'general', 'niras', 'sim', 'cefr'};
+
 /// Bottom-sheet mode selector used from the chat title.
 void showModePicker(BuildContext context) {
   final app = context.app;
@@ -31,7 +35,7 @@ void showModePicker(BuildContext context) {
               child: ListView(
                 shrinkWrap: true,
                 children: [
-                  for (final m in kModes)
+                  for (final m in kModes.where((mode) => _chatModeIds.contains(mode.id)))
                     ListTile(
                       selected: app.current.modeId == m.id,
                       contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 2),
@@ -46,15 +50,6 @@ void showModePicker(BuildContext context) {
                           ? Icon(Icons.check_rounded, color: ctx.cs.primary)
                           : null,
                       onTap: () {
-                        if (m.id == 'niron') {
-                          // Close the modal first, then switch the root screen.
-                          // This avoids the selector route overlaying navigation.
-                          Navigator.of(ctx).pop();
-                          WidgetsBinding.instance.addPostFrameCallback((_) {
-                            if (context.mounted) app.setSection(Section.niron);
-                          });
-                          return;
-                        }
                         app.setMode(m.id);
                         Navigator.pop(ctx);
                       },
