@@ -547,7 +547,7 @@ Return only JSON: {"score":0,"rationale":"specific feedback explaining the score
       ));
     }
     return Theme(data:themed,child:ShellScaffold(
-      title:'NIREV · Evaluation & Validation',
+      title:signedIn?'NIR Intelligence':'NIREV · Evaluation & Validation',
       actions:[if(signedIn)TextButton(onPressed:_signOut,child:const Text('Sign out')),const SizedBox(width:8)],
       body:!_authReady?const Center(child:CircularProgressIndicator()):resettingPassword?_passwordRecoveryView():api.user==null?_authView():_workspace(),
     ));
