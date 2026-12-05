@@ -202,7 +202,8 @@ class Sidebar extends StatelessWidget {
                     icon: Icons.chat_bubble_outline_rounded,
                     label: context.t('nav_chat'),
                     subtitle: labels.aiConversations,
-                    selected: app.section == Section.chat,
+                    selected: app.section == Section.chat &&
+                        !const {'niras', 'sim', 'cefr'}.contains(app.current.modeId),
                     onTap: () => _go(context, () => app.setSection(Section.chat)),
                   ),
                 ),
