@@ -22,6 +22,7 @@ class _NirevScreenState extends State<NirevScreen> {
   final answer=TextEditingController(),className=TextEditingController(),classCode=TextEditingController();
   final profileName=TextEditingController(),goal=TextEditingController();
   bool signup=false,busy=false,statusIsError=true,resettingPassword=false,_authReady=false;
+  bool _showPassword=false,_showNewPassword=false,_showConfirmPassword=false;
   String role='learner',skill='grammar',type='practice',level='B1',status='',page='Dashboard';
   List<Map<String,dynamic>> assessments=[],scores=[],questions=[],classes=[],assignments=[],members=[];
   String? readingPassage,readingPassageTitle;
@@ -562,8 +563,8 @@ Return only JSON: {"score":0,"rationale":"specific feedback explaining the score
                 const SizedBox(height:12),
                 Text('Account: ${api.client.auth.currentUser?.email??'—'}',textAlign:TextAlign.center),
                 const SizedBox(height:18),
-                TextField(controller:newPassword,obscureText:true,autocorrect:false,enableSuggestions:false,decoration:const InputDecoration(labelText:'New password')),
-                TextField(controller:confirmPassword,obscureText:true,autocorrect:false,enableSuggestions:false,decoration:const InputDecoration(labelText:'Confirm new password')),
+                TextField(controller:newPassword,obscureText:!_showNewPassword,autocorrect:false,enableSuggestions:false,decoration:InputDecoration(labelText:'New password',suffixIcon:IconButton(tooltip:_showNewPassword?'Hide password':'Show password',onPressed:()=>setState(()=>_showNewPassword=!_showNewPassword),icon:Icon(_showNewPassword?Icons.visibility_off_outlined:Icons.visibility_outlined)))),
+                TextField(controller:confirmPassword,obscureText:!_showConfirmPassword,autocorrect:false,enableSuggestions:false,decoration:InputDecoration(labelText:'Confirm new password',suffixIcon:IconButton(tooltip:_showConfirmPassword?'Hide password':'Show password',onPressed:()=>setState(()=>_showConfirmPassword=!_showConfirmPassword),icon:Icon(_showConfirmPassword?Icons.visibility_off_outlined:Icons.visibility_outlined)))),
                 const SizedBox(height:12),
                 FilledButton(onPressed:busy?null:_saveNewPassword,child:Text(busy?'Please wait…':'Save new password')),
                 if(status.isNotEmpty)Padding(padding:const EdgeInsets.only(top:12),child:Text(status,style:TextStyle(color:statusIsError?Colors.red:Colors.green))),
@@ -575,17 +576,26 @@ Return only JSON: {"score":0,"rationale":"specific feedback explaining the score
       ),
     ),
   );
-  Widget _authView()=>Center(child:ConstrainedBox(constraints:const BoxConstraints(maxWidth:460),child:SingleChildScrollView(padding:const EdgeInsets.all(20),child:Card(child:Padding(padding:const EdgeInsets.all(22),child:Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
-    const Icon(Icons.assessment_outlined,size:46,color:kAccent),const Text('NIREV AI',textAlign:TextAlign.center,style:TextStyle(fontSize:26,fontWeight:FontWeight.bold)),
-    if(signup)TextField(controller:name,decoration:const InputDecoration(labelText:'Full name')),
-    TextField(controller:email,keyboardType:TextInputType.emailAddress,decoration:const InputDecoration(labelText:'Email')),TextField(controller:password,obscureText:true,decoration:const InputDecoration(labelText:'Password')),
-    if(signup)DropdownButtonFormField<String>(value:role,items:const [DropdownMenuItem(value:'learner',child:Text('Learner')),DropdownMenuItem(value:'teacher',child:Text('Teacher'))],onChanged:(v)=>setState(()=>role=v??'learner')),
+  Widget _authView()=>Center(child:SingleChildScrollView(padding:const EdgeInsets.all(20),child:ConstrainedBox(constraints:const BoxConstraints(maxWidth:460),child:Card(child:Padding(padding:const EdgeInsets.all(24),child:Column(crossAxisAlignment:CrossAxisAlignment.stretch,mainAxisSize:MainAxisSize.min,children:[
+    const Icon(Icons.lock_outline_rounded,size:42,color:kAccent),
+    const SizedBox(height:12),
+    Text('NIREV · Evaluation & Validation',textAlign:TextAlign.center,style:Theme.of(context).textTheme.headlineSmall?.copyWith(fontWeight:FontWeight.w800)),
+    const SizedBox(height:8),
+    const Text('Sign in with your independent NIREV account before entering the assessment workspace.',textAlign:TextAlign.center),
+    const SizedBox(height:22),
+    if(signup)TextField(controller:name,textInputAction:TextInputAction.next,decoration:const InputDecoration(labelText:'Full name')),
+    TextField(controller:email,keyboardType:TextInputType.emailAddress,textInputAction:TextInputAction.next,decoration:const InputDecoration(labelText:'Email')),
+    const SizedBox(height:12),
+    TextField(controller:password,obscureText:!_showPassword,textInputAction:TextInputAction.done,onSubmitted:(_)=>_auth(),decoration:InputDecoration(labelText:'Password',suffixIcon:IconButton(tooltip:_showPassword?'Hide password':'Show password',onPressed:()=>setState(()=>_showPassword=!_showPassword),icon:Icon(_showPassword?Icons.visibility_off_outlined:Icons.visibility_outlined)))),
+    if(signup) ...[const SizedBox(height:12),DropdownButtonFormField<String>(value:role,decoration:const InputDecoration(labelText:'Account type'),items:const [DropdownMenuItem(value:'learner',child:Text('Learner')),DropdownMenuItem(value:'teacher',child:Text('Teacher'))],onChanged:(v)=>setState(()=>role=v??'learner'))],
+    const SizedBox(height:16),
     FilledButton(onPressed:busy?null:_auth,child:Text(busy?'Please wait…':signup?'Create account':'Sign in')),
-    if(!signup)Align(alignment:Alignment.centerRight,child:TextButton(onPressed:busy?null:_forgotPassword,child:const Text('Forgot password?'))),
-    TextButton(onPressed:busy?null:()=>setState(() { signup=!signup; status=''; }),child:Text(signup?'Sign in':'Create account')),
-    if(status.isNotEmpty)Text(status,style:TextStyle(color:statusIsError?Colors.red:Colors.green)),
-    const Text('NIREV uses its own account and data. It is independent of NIR Intelligence and other modules.')
-  ]))))));
+    if(!signup)TextButton(onPressed:busy?null:_forgotPassword,child:const Text('Forgot password?')),
+    TextButton(onPressed:busy?null:()=>setState(() { signup=!signup; status=''; _showPassword=false; }),child:Text(signup?'I already have an account':'Create account')),
+    if(status.isNotEmpty)Padding(padding:const EdgeInsets.only(top:8),child:Text(status,textAlign:TextAlign.center,style:TextStyle(color:statusIsError?Colors.red:Colors.green))),
+    const SizedBox(height:8),
+    Text('This account and session are independent of NIR Intelligence and all other modules.',textAlign:TextAlign.center,style:Theme.of(context).textTheme.bodySmall),
+  ])))));
   List<String> get _pageList=>['Dashboard','Assessment','Analytics','Progress','Reports','Classroom','Settings'];
   Future<void> _signOut() async { await api.signOut(); if(mounted)setState(() { profile=null; status=''; page='Dashboard'; _nirevFocus=false; }); }
   Widget _pageChips(List<String> pages)=>Wrap(spacing:6,runSpacing:4,children:[for(final p in pages)ChoiceChip(label:Text(p),visualDensity:VisualDensity.compact,materialTapTargetSize:MaterialTapTargetSize.shrinkWrap,selected:page==p||page=='Class Details'&&p=='Classroom',onSelected:(_)=>_selectPage(p))]);
