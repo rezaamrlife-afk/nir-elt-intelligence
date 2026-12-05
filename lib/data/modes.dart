@@ -57,7 +57,7 @@ const List<LearningMode> kModes = [
     name: 'NIRON',
     tagline: 'Grammar & Vocabulary',
     icon: Icons.spellcheck,
-    color: NirModulePalettes.niron.lightAccent,
+    color: NirModulePalettes.nironLightAccent,
     groups: [
       OptGroup('Focus', ['Grammar', 'Vocabulary', 'Both']),
       OptGroup('Level', kLevels),
@@ -73,7 +73,7 @@ const List<LearningMode> kModes = [
     name: 'NIRVO',
     tagline: 'Speaking',
     icon: Icons.record_voice_over,
-    color: NirModulePalettes.nirvo.lightAccent,
+    color: NirModulePalettes.nirvoLightAccent,
     layout: ModeLayout.voice,
     groups: [
       OptGroup('Task', ['Free talk', 'Pronunciation', 'Interview', 'IELTS Part 2']),
@@ -90,7 +90,7 @@ const List<LearningMode> kModes = [
     name: 'NIRVE',
     tagline: 'Writing',
     icon: Icons.edit_note,
-    color: NirModulePalettes.nirve.lightAccent,
+    color: NirModulePalettes.nirveLightAccent,
     groups: [
       OptGroup('Text type', ['Essay', 'Email', 'Paragraph', 'Story', 'Report']),
       OptGroup('Level', kLevels),
@@ -106,7 +106,7 @@ const List<LearningMode> kModes = [
     name: 'NIREV',
     tagline: 'Assessment',
     icon: Icons.fact_check_outlined,
-    color: NirModulePalettes.nirev.lightAccent,
+    color: NirModulePalettes.nirevLightAccent,
     groups: [
       OptGroup('Skill', ['Speaking', 'Writing', 'Reading', 'Listening', 'Grammar']),
       OptGroup('Rubric', ['CEFR', 'IELTS', 'TOEFL', 'Custom']),
@@ -122,7 +122,7 @@ const List<LearningMode> kModes = [
     name: 'NIRAS',
     tagline: 'Exam Authoring',
     icon: Icons.quiz_outlined,
-    color: NirModulePalettes.niras.lightAccent,
+    color: NirModulePalettes.nirasLightAccent,
     groups: [
       OptGroup('Skill', ['Reading', 'Listening', 'Grammar', 'Vocabulary', 'Writing']),
       OptGroup('Item type', ['MCQ', 'Cloze', 'True/False', 'Matching', 'Short answer']),
@@ -140,7 +140,7 @@ const List<LearningMode> kModes = [
     name: 'NIRA AI',
     tagline: 'Teacher Assistant',
     icon: Icons.school_outlined,
-    color: NirModulePalettes.nira.lightAccent,
+    color: NirModulePalettes.niraLightAccent,
     groups: [
       OptGroup('Task', ['Lesson plan', 'Worksheet', 'Rubric', 'Parent message', 'Feedback comments']),
       OptGroup('Level', kLevels),
@@ -156,7 +156,7 @@ const List<LearningMode> kModes = [
     name: 'NIR SIM',
     tagline: 'AI Simulation',
     icon: Icons.theater_comedy_outlined,
-    color: NirModulePalettes.simulation.lightAccent,
+    color: NirModulePalettes.simulationLightAccent,
     groups: [
       OptGroup('Scenario', ['Job interview', 'Airport', 'Hotel check-in', 'Doctor visit', 'Classroom']),
       OptGroup('Level', kLevels),
@@ -172,7 +172,7 @@ const List<LearningMode> kModes = [
     name: 'NIR CEFR Checker',
     tagline: 'Level analysis',
     icon: Icons.stacked_bar_chart,
-    color: NirModulePalettes.cefr.lightAccent,
+    color: NirModulePalettes.cefrLightAccent,
     layout: ModeLayout.longText,
     groups: [
       OptGroup('Input', ['Text', 'Vocabulary list']),
