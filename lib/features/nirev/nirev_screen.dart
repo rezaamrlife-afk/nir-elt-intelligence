@@ -705,7 +705,7 @@ class _NirevScreenState extends State<NirevScreen> {
       TextField(controller:profileName,decoration:const InputDecoration(labelText:'Full name')),
       if(_role=='learner')DropdownButtonFormField<String>(value:(profile?['level'] as String?)??'B1',decoration:const InputDecoration(labelText:'CEFR level'),items:levels.map((e)=>DropdownMenuItem(value:e,child:Text(e))).toList(),onChanged:(v)=>setState(()=>profile?['level']=v??'B1')),
       TextField(controller:goal,decoration:const InputDecoration(labelText:'Learning goal')),
-      Wrap(spacing:8,runSpacing:6,children:[for(final g in const ['IELTS Preparation','Academic English','Business English','General Improvement','Teacher Development'])ActionChip(label:Text(g),onPressed:()=>setState(()=>goal.text=g))]),
+      Wrap(spacing:8,runSpacing:6,children:[for(final g in const {'ielts':'IELTS Preparation','academic':'Academic English','business':'Business English','general':'General Improvement','teaching':'Teacher Development'}.entries)ActionChip(label:Text(g.value),onPressed:()=>setState(()=>goal.text=g.key))]),
       FilledButton(onPressed:busy?null:_saveProfile,child:const Text('Save profile')),
       OutlinedButton(onPressed:busy?null:_sendResetForCurrentUser,child:const Text('Send password reset email')),
     ]))),
