@@ -202,22 +202,63 @@ class _NirevScreenState extends State<NirevScreen> {
   }
   Future<void> _start() async {
     final u=api.user;if(u==null)return;
-    setState(() { busy=true; status=''; questions=[]; answers.clear(); index=0; });
+    setState(() { busy=true;status='';questions=[];answers.clear();index=0;aiFeedback=null; });
     try{
       final count=type=='practice'?5:type=='placement'?8:10;
       final recent=scores.where((s)=>s['skill']==skill).take(5).expand((s)=>(s['details']?['questions'] as List? ?? const [])).map((e)=>e.toString()).toList();
-      final prompt='You are an expert CEFR English assessment designer. Generate exactly $count questions for $skill at CEFR $level, assessment type $type. Return ONLY a JSON array. Each object must have "question", "type" ("multiple-choice","short-answer","essay"), "options" (four A-D options for multiple choice, otherwise null), "difficulty" (1-5), "rubric". Avoid repeating: ${recent.join(' | ')}. Make a balanced progression of difficulty. No answers or explanations.';
-      final raw=await api.ask('Return valid JSON only.',prompt);
-      final clean=raw.replaceAll('```json','').replaceAll('```','').trim();
-      final parsed=jsonDecode(clean);
-      if(parsed is! List||parsed.length<count)throw Exception('NIREV did not return the complete question set.');
-      final qs=parsed.take(count).map((e)=>Map<String,dynamic>.from(e as Map)).toList();
-      for(final q in qs){q['text']??=q['question'];q['type']??='short-answer';q['options']??=null;q['rubric']??='Assess accuracy, range, appropriacy and completeness.';}
+      final prompt='You are an expert CEFR English assessment designer. Generate exactly '+count.toString()+' questions for '+skill+' at CEFR '+level+', assessment type '+type+'. Return ONLY a JSON array. Each object must have question, type, options, answer, difficulty and rubric. For multiple-choice provide four options and the exact correct option text in answer. For short-answer provide a concise expected answer. For essay answer must be null. Avoid repeating: '+recent.join(' | ')+'. Make a balanced progression of difficulty.';
+      List<Map<String,dynamic>> qs;
+      try{
+        final raw=await api.ask('Return valid JSON only.',prompt),parsed=jsonDecode(raw.trim());
+        if(parsed is! List||parsed.length<count)throw const FormatException('Incomplete NIREV question set');
+        qs=parsed.take(count).map((e)=>Map<String,dynamic>.from(e as Map)).toList();
+        for(final q in qs){
+          q['text']??=q['question'];q['type']??='short-answer';q['rubric']??='Assess accuracy, range, appropriacy and completeness.';
+          if(q['type']=='multiple-choice'&&(q['options'] is! List||q['answer']==null))throw const FormatException('Question answer key missing');
+        }
+      }catch(_){
+        qs=_fallbackQuestions(skill,count);
+        if(mounted)setState(()=>status='AI question generation unavailable. NIREV built-in assessment questions are being used.');
+      }
       final row=await api.client.from('assessments').insert({'user_id':u.id,'type':type,'skill':skill,'status':'active','started_at':DateTime.now().toUtc().toIso8601String()}).select().single();
-      if(mounted)setState(() { questions=qs; assessmentId=row['id'].toString(); page='Assessment'; answer.clear(); });
+      if(mounted)setState(() { questions=qs;assessmentId=row['id'].toString();page='Assessment';answer.clear(); });
       questionClock..reset()..start();
     }catch(e){if(mounted)setState(()=>status='Assessment could not start: $e');}
     finally{if(mounted)setState(()=>busy=false);}
+  }
+  List<Map<String,dynamic>> _fallbackQuestions(String selectedSkill,int count){
+    final banks=<String,List<Map<String,dynamic>>>{
+      'grammar':[
+        {'text':'Complete: If I ___ the answer, I would tell you.','type':'short-answer','difficulty':3,'answer':'knew','rubric':'Correct second conditional form.'},
+        {'text':'Choose the correct sentence.','type':'multiple-choice','difficulty':2,'options':["A) She don't like coffee","B) She doesn't like coffee","C) She not like coffee","D) She isn't likes coffee"],'answer':"B) She doesn't like coffee",'rubric':'Correct third-person singular negative.'},
+        {'text':'Correct the error: Yesterday I have seen a great movie.','type':'short-answer','difficulty':3,'answer':'Yesterday I saw a great movie.','rubric':'Correct past simple form.'},
+        {'text':'Write a sentence using the present perfect about a recent experience.','type':'essay','difficulty':3,'answer':null,'rubric':'Present perfect form, accuracy and relevance.'},
+        {'text':'Choose the correct passive sentence.','type':'multiple-choice','difficulty':4,'options':['A) The book was read by her.','B) She was read the book.','C) The book read by her.','D) The book has read by her.'],'answer':'A) The book was read by her.','rubric':'Correct passive construction.'}
+      ],
+      'vocabulary':[
+        {'text':'Explain the meaning of eloquent and use it in a sentence.','type':'short-answer','difficulty':3,'answer':'Fluent or persuasive in speaking or writing.','rubric':'Meaning and appropriate use.'},
+        {'text':'Choose the best synonym for ambitious.','type':'multiple-choice','difficulty':2,'options':['A) Lazy','B) Driven','C) Careless','D) Timid'],'answer':'B) Driven','rubric':'Accurate synonym selection.'},
+        {'text':'Complete: The scientist made a _____ discovery that changed the field.','type':'short-answer','difficulty':3,'answer':'groundbreaking','rubric':'Appropriate advanced adjective.'},
+        {'text':'Explain the difference between affect and effect with examples.','type':'short-answer','difficulty':4,'answer':'Affect is usually a verb; effect is usually a noun.','rubric':'Distinction and examples.'},
+        {'text':'Use however, therefore and moreover in three separate sentences.','type':'essay','difficulty':4,'answer':null,'rubric':'Accurate discourse marker use.'}
+      ],
+      'writing':[
+        {'text':'Write a paragraph about the advantages of learning a second language.','type':'essay','difficulty':3,'answer':null,'rubric':'Task response, coherence, vocabulary and grammar.'},
+        {'text':'Describe your ideal study environment in 3–4 sentences.','type':'essay','difficulty':2,'answer':null,'rubric':'Clarity, detail and accurate language.'},
+        {'text':'Technology has made our lives better. Give your opinion and two reasons.','type':'essay','difficulty':4,'answer':null,'rubric':'Position, support, cohesion and range.'},
+        {'text':'Write a short email to your teacher explaining an absence.','type':'essay','difficulty':3,'answer':null,'rubric':'Register, purpose, organisation and accuracy.'},
+        {'text':'Summarise an important benefit of education in your own words.','type':'essay','difficulty':3,'answer':null,'rubric':'Paraphrasing, clarity and grammar.'}
+      ],
+      'reading':[
+        {'text':'In Despite the heavy rain, the match continued, what does despite indicate?','type':'multiple-choice','difficulty':2,'options':['A) Cause','B) Contrast','C) Addition','D) Result'],'answer':'B) Contrast','rubric':'Correct interpretation of a contrast marker.'},
+        {'text':'State the main idea: Renewable energy is becoming more important as fossil fuels deplete.','type':'short-answer','difficulty':3,'answer':'Renewable energy is increasingly important as fossil fuels become scarce.','rubric':'Accurate identification of the main idea.'},
+        {'text':'True or false: The passive voice is used when the subject performs the action. Explain.','type':'short-answer','difficulty':3,'answer':'False. In passive voice, the subject receives the action.','rubric':'Correct inference and explanation.'},
+        {'text':'What can you infer about someone arriving at an interview in a tailored suit with a briefcase?','type':'short-answer','difficulty':4,'answer':'They are prepared and presenting themselves professionally.','rubric':'Reasonable inference supported by details.'},
+        {'text':'Identify the tone: The so-called expert clearly had no idea what he was talking about.','type':'short-answer','difficulty':4,'answer':'Sarcastic or critical.','rubric':'Tone identification with justification.'}
+      ]
+    };
+    final bank=banks[selectedSkill]??banks['grammar']!;
+    return List.generate(count,(i){final q=Map<String,dynamic>.from(bank[i%bank.length]);q['id']='fallback-'+i.toString();q['skill']=selectedSkill;return q;});
   }
   Future<void> _next() async {
     final value=answer.text.trim();
@@ -229,10 +270,16 @@ class _NirevScreenState extends State<NirevScreen> {
       final graded=<Map<String,dynamic>>[];
       for(var i=0;i<questions.length;i++){
         final item=questions[i],response=answers[i]??'';
-        final scoringPrompt='Assess this English response strictly. Skill: $skill. Level: $level. Question type: ${item['type']}. Question: ${item['text']}. Options: ${item['options']}. Learner answer: $response. Rubric: ${item['rubric']}. For multiple choice score 100 if correct and 0 if wrong. Return only JSON {"score":0,"rationale":"one or two specific sentences","tags":["strength or issue"]}. Score 0-100.';
-        var parsed=await _score(scoringPrompt);
-        if(parsed==null)parsed=await _score(scoringPrompt);
-        if(parsed==null)throw Exception('AI scoring failed for question ${i+1}; no incomplete score has been saved.');
+        final expected=item['answer']?.toString().trim();
+        Map<String,dynamic>? parsed;
+        if(item['type']=='multiple-choice'&&expected!=null&&expected.isNotEmpty){
+          final correct=response.trim().toLowerCase()==expected.toLowerCase();
+          parsed={'score':correct?100:0,'rationale':correct?'Correct answer.':'Expected answer: '+expected,'tags':[correct?'accurate response':'review this concept']};
+        }else{
+          final scoringPrompt='Assess this English response strictly. Skill: '+skill+'. Level: '+level+'. Question type: '+item['type'].toString()+'. Question: '+item['text'].toString()+'. Expected answer/key: '+(expected??'not applicable')+'. Learner answer: '+response+'. Rubric: '+item['rubric'].toString()+'. Return only JSON with numeric score 0-100, rationale and tags.';
+          parsed=await _score(scoringPrompt);if(parsed==null)parsed=await _score(scoringPrompt);
+        }
+        if(parsed==null)throw Exception('AI scoring failed for question '+(i+1).toString()+'; no incomplete score has been saved.');
         graded.add({'questionId':'q${i+1}','normalised':_clamp(parsed['score']), 'rationale':parsed['rationale']??'', 'tags':(parsed['tags'] is List?parsed['tags']:[]), 'answer':response,'question':item['text']});
         if(mounted)setState(()=>status='Scoring response ${i+1} of ${questions.length}…');
       }
