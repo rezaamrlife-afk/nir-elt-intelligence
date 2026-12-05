@@ -53,7 +53,7 @@ class _NirveScreenState extends State<NirveScreen> {
   bool _hasPreviousReport = false;
   List<String> _previousWeaknesses = [];
   List<Map<String, dynamic>> _weaknessHistory = [];
-  bool _busy = false, _authBusy = false, _followBusy = false;
+  bool _busy = false, _authBusy = false, _followBusy = false, _authReady = false;
   Timer? _examTicker;
   Duration _examRemaining = const Duration(minutes: 40);
   bool _examTimerRunning = false;
@@ -73,7 +73,7 @@ class _NirveScreenState extends State<NirveScreen> {
     final p = await SharedPreferences.getInstance();
     if (!mounted) return;
     _editor.text = p.getString(_draftKey) ?? '';
-    setState(() {});
+    setState(() { _authReady = true; });
   }
   void _onEdit() {
     if (mounted) setState(() {});
@@ -187,6 +187,9 @@ class _NirveScreenState extends State<NirveScreen> {
     final analysisTask = _task.text.trim();
     final prompt = _prompt(essay);
     if (wordCount < 30 || _busy) return;
+    if (!_authReady) {
+      return const Scaffold(body: Center(child: CircularProgressIndicator()));
+    }
     if (!_api.isSignedIn) { await _auth(); return; }
     setState(() { _busy = true; _error = null; _result = null; _analyzedEssay = null; _analyzedWordCount = null; _analyzedModeLabel = null; _analyzedTask = null; _tab = 1; });
     try {
