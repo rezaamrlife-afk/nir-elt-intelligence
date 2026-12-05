@@ -42,7 +42,7 @@ class HomeRouter extends StatelessWidget {
             await NirCloudService.instance.initialize();
             await NirCloudService.instance.client.auth.resetPasswordForEmail(email);
           },
-          onAuthenticated: app.notifyListeners,
+          onAuthenticated: () => app.setSection(app.section),
         ),
       );
     }
