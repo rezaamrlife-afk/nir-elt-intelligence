@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
+import '../../core/nir_module_header.dart';
 import 'package:flutter_tts/flutter_tts.dart';
 import 'package:url_launcher/url_launcher.dart';
 
@@ -369,13 +370,9 @@ class _NironScreenState extends State<NironScreen> {
       return Theme(
         data: themed,
         child: Scaffold(
-          appBar: AppBar(
-            leading: IconButton(
-              tooltip: 'Exit focus mode',
-              icon: const Icon(Icons.close_fullscreen_rounded),
-              onPressed: () => setState(() => _focusMode = false),
-            ),
-            title: Text(_tabLabel, overflow: TextOverflow.ellipsis),
+          appBar: NirModuleFocusAppBar(
+            title: 'NIRON · $_tabLabel',
+            onExit: () => setState(() => _focusMode = false),
             actions: [
               PopupMenuButton<_NironTab>(
                 tooltip: 'Switch module',
@@ -392,14 +389,6 @@ class _NironScreenState extends State<NironScreen> {
                       ]),
                     ),
                 ],
-              ),
-              Padding(
-                padding: const EdgeInsetsDirectional.only(end: 8),
-                child: TextButton.icon(
-                  onPressed: () => setState(() => _focusMode = false),
-                  icon: const Icon(Icons.fullscreen_exit_rounded),
-                  label: const Text('Exit focus'),
-                ),
               ),
             ],
           ),
@@ -449,9 +438,6 @@ class _NironScreenState extends State<NironScreen> {
   }
 
   Widget _header(BuildContext context) {
-    final c = Theme.of(context).colorScheme;
-    final nir = context.nir;
-    final narrow = MediaQuery.sizeOf(context).width < 600;
     final focusBtn = FilledButton.icon(
       onPressed: () => setState(() => _focusMode = true),
       icon: const Icon(Icons.center_focus_strong_rounded),
@@ -462,61 +448,11 @@ class _NironScreenState extends State<NironScreen> {
       icon: const Icon(Icons.open_in_new_rounded),
       label: const Text('Open full NIRON workspace'),
     );
-    return Container(
-      padding: EdgeInsets.all(narrow ? 16 : 22),
-      decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(22),
-        gradient: LinearGradient(
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-          colors: [c.primary.withAlpha(24), Theme.of(context).scaffoldBackgroundColor],
-        ),
-        border: Border.all(color: nir.border),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Row(
-            children: [
-              Container(
-                width: 52,
-                height: 52,
-                decoration: BoxDecoration(
-                  borderRadius: BorderRadius.circular(16),
-                  color: c.primary,
-                  boxShadow: [BoxShadow(color: c.primary.withAlpha(60), blurRadius: 14, offset: const Offset(0, 6))],
-                ),
-                child: Icon(Icons.spellcheck_rounded, color: c.onPrimary, size: 28),
-              ),
-              const SizedBox(width: 14),
-              const Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text('NIRON', style: TextStyle(fontSize: 24, fontWeight: FontWeight.w800)),
-                    SizedBox(height: 2),
-                    Text('Grammar & Vocabulary Intelligence', style: TextStyle(fontSize: 13)),
-                  ],
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 16),
-          if (narrow) ...[
-            SizedBox(height: 52, child: focusBtn),
-            const SizedBox(height: 8),
-            SizedBox(height: 48, child: fullBtn),
-          ] else
-            Wrap(
-              spacing: 10,
-              runSpacing: 10,
-              children: [
-                SizedBox(height: 48, child: focusBtn),
-                SizedBox(height: 48, child: fullBtn),
-              ],
-            ),
-        ],
-      ),
+    return NirModuleHeader(
+      title: 'NIRON',
+      subtitle: 'Grammar & Vocabulary Intelligence',
+      icon: Icons.spellcheck_rounded,
+      actions: [focusBtn, fullBtn],
     );
   }
 
