@@ -1054,7 +1054,7 @@ class _NirveScreenState extends State<NirveScreen> {
     return Theme(
       data: themed,
       child: ShellScaffold(
-        title: 'NIR Intelligence · NIRVE Workspace',
+        title: 'NIR Intelligence',
         actions: _authActions(),
         body: Center(
           child: ConstrainedBox(
