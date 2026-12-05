@@ -7,7 +7,7 @@ test -s lib/features/nirvo/nirvo_embed_stub.dart
 
 grep -Fq "nirvo" lib/core/app_state.dart
 grep -Fq "Section.nirvo => const NirvoScreen()" lib/features/shell/home_router.dart
-grep -Fq "(Section.nirvo, Icons.record_voice_over_rounded, 'nav_nirvo')" lib/features/shell/shell_scaffold.dart
+grep -Fq "('nirvo', Icons.mic_rounded, 'NIRVO')" lib/features/shell/shell_scaffold.dart
 grep -Fq "NirvoService" lib/features/nirvo/nirvo_screen.dart
 grep -Fq "NirvoAuthService" lib/features/nirvo/nirvo_screen.dart
 grep -Fq "NirvoVoiceService" lib/features/nirvo/nirvo_screen.dart
