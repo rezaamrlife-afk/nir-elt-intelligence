@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 
 import '../data/modes.dart';
 import 'ext.dart';
+import 'design_system/colors/brand_palette.dart';
+import 'design_system/colors/module_palette.dart';
 
 /// Rounded-square tinted icon used as each mode's identity mark.
 class ModeAvatar extends StatelessWidget {
@@ -15,10 +17,10 @@ class ModeAvatar extends StatelessWidget {
       width: size,
       height: size,
       decoration: BoxDecoration(
-        color: mode.color.withAlpha(38),
+        color: NirModulePalettes.accentForModeId(mode.id, Theme.of(context).brightness, mode.color).withAlpha(38),
         borderRadius: BorderRadius.circular(size * 0.3),
       ),
-      child: Icon(mode.icon, color: mode.color, size: size * 0.52),
+      child: Icon(mode.icon, color: NirModulePalettes.accentForModeId(mode.id, Theme.of(context).brightness, mode.color), size: size * 0.52),
     );
   }
 }
@@ -38,15 +40,16 @@ class LogoMark extends StatelessWidget {
         gradient: const LinearGradient(
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
-          colors: [Color(0xFF5B5BF0), Color(0xFF3730A3)],
+          colors: [NirBrandPalette.deepBrown, NirBrandPalette.deepInk],
         ),
         borderRadius: BorderRadius.circular(size * 0.3),
-        boxShadow: [BoxShadow(color: const Color(0xFF5B5BF0).withAlpha(70), blurRadius: 10, offset: const Offset(0, 3))],
+        border: Border.all(color: NirBrandPalette.signatureGold.withAlpha(90)),
+        boxShadow: [BoxShadow(color: NirBrandPalette.signatureGold.withAlpha(28), blurRadius: 10, offset: const Offset(0, 3))],
       ),
       child: Text(
         'N',
         style: TextStyle(
-          color: Colors.white,
+          color: NirBrandPalette.champagneGold,
           fontWeight: FontWeight.w800,
           fontSize: size * 0.55,
         ),

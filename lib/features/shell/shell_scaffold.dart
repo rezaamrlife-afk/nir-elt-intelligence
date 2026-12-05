@@ -4,6 +4,7 @@ import '../../core/app_state.dart';
 import '../../core/ext.dart';
 import '../../core/l10n.dart';
 import '../../core/widgets.dart';
+import '../../core/design_system/colors/brand_palette.dart';
 import '../../data/modes.dart';
 
 /// Responsive application shell. Integrated modules and their data stay independent.
@@ -311,12 +312,12 @@ class Sidebar extends StatelessWidget {
               children: [
                 CircleAvatar(
                   radius: 18,
-                  backgroundColor: context.cs.primary.withAlpha(34),
+                  backgroundColor: NirBrandPalette.navigationAccent(Theme.of(context).brightness).withAlpha(34),
                   child: Text(
                     (app.profileName.isEmpty ? 'N' : app.profileName[0])
                         .toUpperCase(),
                     style: TextStyle(
-                      color: context.cs.primary,
+                      color: NirBrandPalette.navigationAccent(Theme.of(context).brightness),
                       fontWeight: FontWeight.w800,
                     ),
                   ),
@@ -449,9 +450,7 @@ class _BrandLogo extends StatelessWidget {
       height: 40,
       padding: const EdgeInsets.all(3),
       decoration: BoxDecoration(
-        color: Theme.of(context).brightness == Brightness.dark
-            ? const Color(0xFF1B1F33)
-            : const Color(0xFFECEEFF),
+        color: context.nir.surface,
         borderRadius: BorderRadius.circular(13),
         border: Border.all(color: context.nir.border),
       ),
@@ -488,7 +487,7 @@ class _SideTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final nir = context.nir;
-    final accent = context.cs.primary;
+    final accent = NirBrandPalette.navigationAccent(Theme.of(context).brightness);
 
     return Material(
       color: selected ? accent.withAlpha(22) : Colors.transparent,
@@ -593,7 +592,7 @@ class _NewChatButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final accent = context.cs.primary;
+    final accent = NirBrandPalette.navigationAccent(Theme.of(context).brightness);
     return SizedBox(
       width: double.infinity,
       child: FilledButton.icon(
@@ -607,7 +606,7 @@ class _NewChatButton extends StatelessWidget {
         ),
         style: FilledButton.styleFrom(
           backgroundColor: accent,
-          foregroundColor: context.cs.onPrimary,
+          foregroundColor: NirBrandPalette.navigationOnAccent(Theme.of(context).brightness),
           minimumSize: const Size.fromHeight(46),
           shape:
               RoundedRectangleBorder(borderRadius: BorderRadius.circular(13)),

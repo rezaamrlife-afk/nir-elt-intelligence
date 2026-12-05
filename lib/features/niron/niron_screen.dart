@@ -12,6 +12,7 @@ import '../shell/shell_scaffold.dart';
 import '../../services/niron_api_service.dart';
 import '../../services/niron_auth_service.dart';
 import '../../core/module_login_gate.dart';
+import '../../core/design_system/colors/semantic_palette.dart';
 import '../../services/niron_local_store.dart';
 import '../../services/niron_learning_engine.dart';
 
@@ -482,14 +483,10 @@ class _NironScreenState extends State<NironScreen> {
                 height: 52,
                 decoration: BoxDecoration(
                   borderRadius: BorderRadius.circular(16),
-                  gradient: const LinearGradient(
-                    begin: Alignment.topLeft,
-                    end: Alignment.bottomRight,
-                    colors: [Color(0xFF5B5BF0), Color(0xFF3730A3)],
-                  ),
+                  color: c.primary,
                   boxShadow: [BoxShadow(color: c.primary.withAlpha(60), blurRadius: 14, offset: const Offset(0, 6))],
                 ),
-                child: const Icon(Icons.spellcheck_rounded, color: Colors.white, size: 28),
+                child: Icon(Icons.spellcheck_rounded, color: c.onPrimary, size: 28),
               ),
               const SizedBox(width: 14),
               const Expanded(
@@ -2086,7 +2083,7 @@ class _NironScreenState extends State<NironScreen> {
                 ),
               if (_drillWasCorrect != null) ...[
                 Text(_drillWasCorrect! ? 'Correct.' : 'Not quite. Correct answer: $correctLabel',
-                  style: TextStyle(fontWeight: FontWeight.w800, color: _drillWasCorrect! ? Colors.green : Theme.of(context).colorScheme.error)),
+                  style: TextStyle(fontWeight: FontWeight.w800, color: _drillWasCorrect! ? NirSemanticPalette.success(Theme.of(context).brightness) : Theme.of(context).colorScheme.error)),
                 const SizedBox(height: 8),
               ],
               if (_drillWasCorrect == null)
@@ -2168,7 +2165,7 @@ class _NironScreenState extends State<NironScreen> {
               ] else ...[
                 const SizedBox(height: 12),
                 Text(_grammarResult!['correct'] == true ? 'Correct — well done.' : 'Not quite. Review the structure and revisit it later.',
-                  style: TextStyle(fontWeight: FontWeight.w800, color: _grammarResult!['correct'] == true ? Colors.green : Theme.of(context).colorScheme.error)),
+                  style: TextStyle(fontWeight: FontWeight.w800, color: _grammarResult!['correct'] == true ? NirSemanticPalette.success(Theme.of(context).brightness) : Theme.of(context).colorScheme.error)),
                 if (_grammarResult!['correct'] != true) Text('Accepted answer: ' + (q['answers'] as List).join(' / ')),
                 Text(q['rule'] as String),
                 if ((_grammarResult!['aiNote'] ?? '').toString().isNotEmpty)
@@ -2281,7 +2278,7 @@ class _NironScreenState extends State<NironScreen> {
                   TextField(controller: _clozeAnswer, decoration: const InputDecoration(labelText: 'Missing word or form', border: OutlineInputBorder()))
                 else ...[
                   Text(_clozeCorrect! ? 'Correct.' : 'Not quite. Correct form: ' + surface,
-                    style: TextStyle(fontWeight: FontWeight.w800, color: _clozeCorrect! ? Colors.green : Theme.of(context).colorScheme.error)),
+                    style: TextStyle(fontWeight: FontWeight.w800, color: _clozeCorrect! ? NirSemanticPalette.success(Theme.of(context).brightness) : Theme.of(context).colorScheme.error)),
                   Text(chosenItem['meaning']?.toString() ?? ''),
                   Text('Example: ' + example),
                   if ((chosenItem['translation'] ?? '').toString().isNotEmpty) Text(chosenItem['translation'].toString()),

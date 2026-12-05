@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../../core/ext.dart';
 import '../../core/l10n.dart';
 import '../../core/widgets.dart';
+import '../../core/design_system/colors/semantic_palette.dart';
 import '../shell/shell_scaffold.dart';
 
 class SettingsScreen extends StatelessWidget {
@@ -219,9 +220,9 @@ class SettingsScreen extends StatelessWidget {
                           height: 10,
                           decoration: BoxDecoration(
                             shape: BoxShape.circle,
-                            color: app.ai.isLive ? const Color(0xFF22C55E) : nir.secondaryText,
+                            color: app.ai.isLive ? NirSemanticPalette.success(Theme.of(context).brightness) : nir.secondaryText,
                             boxShadow: app.ai.isLive
-                                ? [BoxShadow(color: const Color(0xFF22C55E).withAlpha(90), blurRadius: 8)]
+                                ? [BoxShadow(color: NirSemanticPalette.success(Theme.of(context).brightness).withAlpha(90), blurRadius: 8)]
                                 : null,
                           ),
                         ),

@@ -811,13 +811,9 @@ class _NirveScreenState extends State<NirveScreen> {
             height: 40,
             decoration: BoxDecoration(
               borderRadius: BorderRadius.circular(12),
-              gradient: const LinearGradient(
-                begin: Alignment.topLeft,
-                end: Alignment.bottomRight,
-                colors: [Color(0xFF5B5BF0), Color(0xFF3730A3)],
-              ),
+              color: colors.primary,
             ),
-            child: const Icon(Icons.edit_note_rounded, color: Colors.white, size: 23),
+            child: Icon(Icons.edit_note_rounded, color: colors.onPrimary, size: 23),
           ),
           const SizedBox(width: 10),
           const Expanded(
@@ -865,14 +861,10 @@ class _NirveScreenState extends State<NirveScreen> {
               height: 48,
               decoration: BoxDecoration(
                 borderRadius: BorderRadius.circular(15),
-                gradient: const LinearGradient(
-                  begin: Alignment.topLeft,
-                  end: Alignment.bottomRight,
-                  colors: [Color(0xFF5B5BF0), Color(0xFF3730A3)],
-                ),
+                color: colors.primary,
                 boxShadow: [BoxShadow(color: colors.primary.withAlpha(60), blurRadius: 14, offset: const Offset(0, 6))],
               ),
-              child: const Icon(Icons.edit_note_rounded, color: Colors.white, size: 27),
+              child: Icon(Icons.edit_note_rounded, color: colors.onPrimary, size: 27),
             ),
             const SizedBox(width: 14),
             const Expanded(

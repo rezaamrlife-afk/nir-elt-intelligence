@@ -5,6 +5,7 @@ import '../../core/ext.dart';
 import '../../core/l10n.dart';
 import '../../core/widgets.dart';
 import '../../data/modes.dart';
+import '../../core/design_system/colors/module_palette.dart';
 import '../shell/shell_scaffold.dart';
 
 class ModesScreen extends StatelessWidget {
@@ -30,12 +31,13 @@ class ModesScreen extends StatelessWidget {
           itemBuilder: (_, i) {
             final m = kModes[i];
             final active = app.current.modeId == m.id;
+            final modeAccent = NirModulePalettes.accentForModeId(m.id, Theme.of(context).brightness, m.color);
             return DecoratedBox(
               decoration: BoxDecoration(
                 borderRadius: BorderRadius.circular(20),
                 boxShadow: [
                   BoxShadow(
-                    color: (active ? context.cs.primary : m.color).withAlpha(active ? 46 : 18),
+                    color: modeAccent.withAlpha(active ? 46 : 18),
                     blurRadius: active ? 22 : 14,
                     offset: const Offset(0, 6),
                   ),
@@ -46,13 +48,13 @@ class ModesScreen extends StatelessWidget {
               shape: RoundedRectangleBorder(
                 borderRadius: BorderRadius.circular(20),
                 side: BorderSide(
-                  color: active ? context.cs.primary : nir.border,
+                  color: active ? modeAccent : nir.border,
                   width: active ? 1.6 : 1,
                 ),
               ),
               child: InkWell(
                 borderRadius: BorderRadius.circular(20),
-                hoverColor: m.color.withAlpha(16),
+                hoverColor: modeAccent.withAlpha(16),
                 onTap: () {
                   switch (m.id) {
                     case 'nira':
@@ -86,7 +88,7 @@ class ModesScreen extends StatelessWidget {
                               fontSize: 16.5, fontWeight: FontWeight.w800, letterSpacing: -0.2)),
                       const SizedBox(height: 2),
                       Text(m.tagline,
-                          style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: m.color)),
+                          style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: modeAccent)),
                       const SizedBox(height: 6),
                       Expanded(
                         child: Text(

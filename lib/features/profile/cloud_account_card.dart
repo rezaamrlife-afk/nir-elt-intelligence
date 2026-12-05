@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../core/ext.dart';
+import '../../core/design_system/colors/semantic_palette.dart';
 import '../../services/nir_cloud_service.dart';
 import '../../services/niron_local_store.dart';
 
@@ -85,7 +86,7 @@ class _CloudAccountCardState extends State<CloudAccountCard> {
           const SizedBox(width: 10),
           Expanded(child: Text('NIR Intelligence Cloud',
               style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 16))),
-          if (user != null) const Icon(Icons.verified_rounded, color: Colors.green, size: 19),
+          if (user != null) Icon(Icons.verified_rounded, color: NirSemanticPalette.success(Theme.of(context).brightness), size: 19),
         ]),
         const SizedBox(height: 8),
         if (user == null) ...[

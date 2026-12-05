@@ -536,7 +536,7 @@ Return only JSON: {"score":0,"rationale":"specific feedback explaining the score
           ],
         ),
         body:SafeArea(child:Align(alignment:Alignment.topCenter,child:ConstrainedBox(constraints:const BoxConstraints(maxWidth:880),child:Column(children:[
-          if(status.isNotEmpty)Padding(padding:const EdgeInsets.symmetric(horizontal:14,vertical:5),child:Text(status,style:TextStyle(color:status.toLowerCase().contains('failed')||status.toLowerCase().contains('could not')?Colors.red:kAccent))),
+          if(status.isNotEmpty)Padding(padding:const EdgeInsets.symmetric(horizontal:14,vertical:5),child:Text(status,style:TextStyle(color:status.toLowerCase().contains('failed')||status.toLowerCase().contains('could not')?NirSemanticPalette.error(Theme.of(context).brightness):Theme.of(context).colorScheme.primary))),
           Expanded(child:_body()),
         ])))),
       ));
@@ -558,7 +558,7 @@ Return only JSON: {"score":0,"rationale":"specific feedback explaining the score
             child:Column(
               crossAxisAlignment:CrossAxisAlignment.stretch,
               children:[
-                const Icon(Icons.lock_reset_outlined,size:46,color:kAccent),
+                Icon(Icons.lock_reset_outlined,size:46,color:Theme.of(context).colorScheme.primary),
                 const Text('Set a new NIREV password',textAlign:TextAlign.center,style:TextStyle(fontSize:23,fontWeight:FontWeight.bold)),
                 const SizedBox(height:12),
                 Text('Account: ${api.client.auth.currentUser?.email??'—'}',textAlign:TextAlign.center),
@@ -567,7 +567,7 @@ Return only JSON: {"score":0,"rationale":"specific feedback explaining the score
                 TextField(controller:confirmPassword,obscureText:!_showConfirmPassword,autocorrect:false,enableSuggestions:false,decoration:InputDecoration(labelText:'Confirm new password',suffixIcon:IconButton(tooltip:_showConfirmPassword?'Hide password':'Show password',onPressed:()=>setState(()=>_showConfirmPassword=!_showConfirmPassword),icon:Icon(_showConfirmPassword?Icons.visibility_off_outlined:Icons.visibility_outlined)))),
                 const SizedBox(height:12),
                 FilledButton(onPressed:busy?null:_saveNewPassword,child:Text(busy?'Please wait…':'Save new password')),
-                if(status.isNotEmpty)Padding(padding:const EdgeInsets.only(top:12),child:Text(status,style:TextStyle(color:statusIsError?Colors.red:Colors.green))),
+                if(status.isNotEmpty)Padding(padding:const EdgeInsets.only(top:12),child:Text(status,style:TextStyle(color:statusIsError?NirSemanticPalette.error(Theme.of(context).brightness):NirSemanticPalette.success(Theme.of(context).brightness)))),
                 const Text('Use at least 8 characters. Your existing NIREV learning records remain unchanged.'),
               ],
             ),
@@ -589,7 +589,7 @@ Return only JSON: {"score":0,"rationale":"specific feedback explaining the score
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  const Icon(Icons.lock_outline_rounded, size: 42, color: kAccent),
+                  Icon(Icons.lock_outline_rounded, size: 42, color: Theme.of(context).colorScheme.primary),
                   const SizedBox(height: 12),
                   Text(
                     'NIREV · Evaluation & Validation',
@@ -665,7 +665,7 @@ Return only JSON: {"score":0,"rationale":"specific feedback explaining the score
                       child: Text(
                         status,
                         textAlign: TextAlign.center,
-                        style: TextStyle(color: statusIsError ? Colors.red : Colors.green),
+                        style: TextStyle(color: statusIsError ? NirSemanticPalette.error(Theme.of(context).brightness) : NirSemanticPalette.success(Theme.of(context).brightness)),
                       ),
                     ),
                   const SizedBox(height: 8),
@@ -691,7 +691,7 @@ Return only JSON: {"score":0,"rationale":"specific feedback explaining the score
       padding:const EdgeInsets.fromLTRB(14,10,10,10),
       decoration:BoxDecoration(borderRadius:BorderRadius.circular(20),gradient:LinearGradient(begin:Alignment.topLeft,end:Alignment.bottomRight,colors:[c.primary.withAlpha(24),Theme.of(context).scaffoldBackgroundColor]),border:Border.all(color:Theme.of(context).dividerColor)),
       child:Row(children:[
-        Container(width:40,height:40,decoration:BoxDecoration(borderRadius:BorderRadius.circular(12),gradient:const LinearGradient(begin:Alignment.topLeft,end:Alignment.bottomRight,colors:[Color(0xFF5B5BF0),Color(0xFF3730A3)])),child:const Icon(Icons.assessment_outlined,color:Colors.white,size:22)),
+        Container(width:40,height:40,decoration:BoxDecoration(borderRadius:BorderRadius.circular(12),color:c.primary),child:Icon(Icons.assessment_outlined,color:c.onPrimary,size:22)),
         const SizedBox(width:10),
         const Expanded(child:Column(crossAxisAlignment:CrossAxisAlignment.start,mainAxisSize:MainAxisSize.min,children:[Text('NIREV',style:TextStyle(fontSize:18,fontWeight:FontWeight.w800,letterSpacing:1)),Text('Evaluation & Validation',maxLines:1,overflow:TextOverflow.ellipsis,style:TextStyle(fontSize:12))])),
         FilledButton.icon(onPressed:()=>setState(()=>_nirevFocus=true),icon:const Icon(Icons.center_focus_strong_rounded,size:18),label:const Text('Focus')),
@@ -703,7 +703,7 @@ Return only JSON: {"score":0,"rationale":"specific feedback explaining the score
     return Column(children:[
       _nirevHeader(),
       Padding(padding:const EdgeInsets.fromLTRB(12,2,12,4),child:_pageChips(pages)),
-      if(status.isNotEmpty)Padding(padding:const EdgeInsets.symmetric(horizontal:14,vertical:5),child:Text(status,style:TextStyle(color:status.toLowerCase().contains('failed')||status.toLowerCase().contains('could not')?Colors.red:kAccent))),
+      if(status.isNotEmpty)Padding(padding:const EdgeInsets.symmetric(horizontal:14,vertical:5),child:Text(status,style:TextStyle(color:status.toLowerCase().contains('failed')||status.toLowerCase().contains('could not')?NirSemanticPalette.error(Theme.of(context).brightness):Theme.of(context).colorScheme.primary))),
       Expanded(child:_body())
     ]);
   }
@@ -731,13 +731,13 @@ Return only JSON: {"score":0,"rationale":"specific feedback explaining the score
         if(skill=='reading'&&readingPassage==null)const Text('The reading passage is unavailable. Please abandon this assessment and generate it again.'),
         if(skill=='reading'&&readingPassage!=null)...[
           Card(child:Padding(padding:const EdgeInsets.all(16),child:Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
-            Row(children:[const Icon(Icons.menu_book_rounded,color:kAccent),const SizedBox(width:8),Expanded(child:Text(readingPassageTitle?.isNotEmpty==true?readingPassageTitle!:'Reading Passage',style:const TextStyle(fontSize:18,fontWeight:FontWeight.bold)))]),
+            Row(children:[Icon(Icons.menu_book_rounded,color:Theme.of(context).colorScheme.primary),const SizedBox(width:8),Expanded(child:Text(readingPassageTitle?.isNotEmpty==true?readingPassageTitle!:'Reading Passage',style:const TextStyle(fontSize:18,fontWeight:FontWeight.bold)))]),
             const SizedBox(height:12),
             SelectableText(readingPassage!,style:const TextStyle(fontSize:16,height:1.65)),
           ]))),
         ],
         Row(mainAxisAlignment:MainAxisAlignment.spaceBetween,children:[Text('Question ${index+1} / ${questions.length}'),Text('${q['difficulty']??3}/5 difficulty')]),
-        LinearProgressIndicator(value:(index+1)/questions.length,color:kAccent),
+        LinearProgressIndicator(value:(index+1)/questions.length,color:Theme.of(context).colorScheme.primary),
         Text(q['text']?.toString()??q['question']?.toString()??'',style:const TextStyle(fontSize:20,fontWeight:FontWeight.w600)),
         if(opts.isNotEmpty)...opts.map((o)=>RadioListTile<String>(value:o,groupValue:answer.text,title:Text(o),onChanged:(v)=>setState(()=>answer.text=v??''))),
         if(skill=='writing')Text('Target length: $_writingWordTarget words · Current: ${_wordCount(answer.text)} words',style:const TextStyle(fontWeight:FontWeight.w600)),
@@ -826,22 +826,22 @@ Return only JSON: {"score":0,"rationale":"specific feedback explaining the score
         Text(next==null?'You have reached the highest CEFR level in this scoring model.':'Next milestone: $next · target score ${target!.toStringAsFixed(0)}'),
         Text('Observed trend: ${trend>1?'improving':trend< -1?'declining':'stable'} · sample-based confidence: $confidence · ${scores.length} completed assessments.'),
         const Text('CEFR milestones'),
-        ...NirevAssessmentLogic.cefrMilestones.entries.map((entry){final reached=avg>=entry.value;return Row(children:[Icon(reached?Icons.check_circle:Icons.radio_button_unchecked,size:18,color:reached?kAccent:null),const SizedBox(width:8),Expanded(child:Text('${entry.key} · ${entry.value.toStringAsFixed(0)} points')),Text(reached?'Reached':'In progress')]);}),
+        ...NirevAssessmentLogic.cefrMilestones.entries.map((entry){final reached=avg>=entry.value;return Row(children:[Icon(reached?Icons.check_circle:Icons.radio_button_unchecked,size:18,color:reached?Theme.of(context).colorScheme.primary:null),const SizedBox(width:8),Expanded(child:Text('${entry.key} · ${entry.value.toStringAsFixed(0)} points')),Text(reached?'Reached':'In progress')]);}),
         const Text('Recommended focus skills',style:TextStyle(fontWeight:FontWeight.bold)),
         if(gaps.isEmpty)const Text('Complete more assessments to identify skill gaps.'),
         ...gaps.take(2).map((g)=>Text('${g['skill']}: ${(g['average'] as num).toStringAsFixed(1)} average · ${(g['gap'] as num).toStringAsFixed(1)} points to next level')),
       ]else...[
         const Text('Performance by skill',style:TextStyle(fontWeight:FontWeight.bold,fontSize:18)),
-        ...bySkill.entries.map((e){final mean=e.value.reduce((a,b)=>a+b)/e.value.length;return Column(crossAxisAlignment:CrossAxisAlignment.start,children:[Text('${e.key} · ${mean.toStringAsFixed(1)}%'),LinearProgressIndicator(value:mean/100,color:kAccent),const SizedBox(height:8)]);}),
+        ...bySkill.entries.map((e){final mean=e.value.reduce((a,b)=>a+b)/e.value.length;return Column(crossAxisAlignment:CrossAxisAlignment.start,children:[Text('${e.key} · ${mean.toStringAsFixed(1)}%'),LinearProgressIndicator(value:mean/100,color:Theme.of(context).colorScheme.primary),const SizedBox(height:8)]);}),
         Text('Overall trajectory: ${trend>1?'improving':trend< -1?'declining':'stable'} · consistency $consistency%'),
         const Text('Recent score history',style:TextStyle(fontWeight:FontWeight.bold)),
-        ...vals.take(12).map((e)=>Row(children:[SizedBox(width:100,child:Text((e['skill']??'Assessment').toString())),Expanded(child:LinearProgressIndicator(value:((e['score'] as num?)?.toDouble()??0)/100,color:kAccent)),const SizedBox(width:8),Text('${e['score']}')]))
+        ...vals.take(12).map((e)=>Row(children:[SizedBox(width:100,child:Text((e['skill']??'Assessment').toString())),Expanded(child:LinearProgressIndicator(value:((e['score'] as num?)?.toDouble()??0)/100,color:Theme.of(context).colorScheme.primary)),const SizedBox(width:8),Text('${e['score']}')]))
       ],
       const Text('Score history',style:TextStyle(fontWeight:FontWeight.bold,fontSize:18)),
       ...scores.map(_scoreTile)
     ]);
   }
-  Widget _scoreTile(Map<String,dynamic> s)=>ListTile(leading:CircleAvatar(backgroundColor:const Color(0x225B5BF0),child:Text((s['score']??'—').toString())),title:Text('${s['skill']??'Assessment'}'),subtitle:Text('CEFR ${s['cefr_level']??'—'} · ${s['created_at']??''}'));
+  Widget _scoreTile(Map<String,dynamic> s)=>ListTile(leading:CircleAvatar(backgroundColor:Theme.of(context).colorScheme.primaryContainer,child:Text((s['score']??'—').toString(),style:TextStyle(color:Theme.of(context).colorScheme.onPrimaryContainer))),title:Text('${s['skill']??'Assessment'}'),subtitle:Text('CEFR ${s['cefr_level']??'—'} · ${s['created_at']??''}'));
   Widget _teacherClassCard(Map<String,dynamic> c) {
     final rows=c['class_members'] is List?c['class_members'] as List:[];
     final count=rows.isNotEmpty?(rows.first['count']??0):0;
@@ -908,7 +908,7 @@ Return only JSON: {"score":0,"rationale":"specific feedback explaining the score
     return Card(child:Padding(padding:const EdgeInsets.all(12),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
       Row(children:[Expanded(child:Text((p['full_name']??p['email']??'Learner').toString(),style:const TextStyle(fontWeight:FontWeight.bold))),Text('CEFR $current')]),
       Text('${own.length} assessments · average $avg'),
-      ...bySkill.entries.map((e){final mean=e.value.reduce((a,b)=>a+b)/e.value.length;return Padding(padding:const EdgeInsets.only(top:5),child:Row(children:[SizedBox(width:92,child:Text(e.key)),Expanded(child:LinearProgressIndicator(value:mean/100,color:kAccent)),const SizedBox(width:8),Text(mean.toStringAsFixed(0))]));}),
+      ...bySkill.entries.map((e){final mean=e.value.reduce((a,b)=>a+b)/e.value.length;return Padding(padding:const EdgeInsets.only(top:5),child:Row(children:[SizedBox(width:92,child:Text(e.key)),Expanded(child:LinearProgressIndicator(value:mean/100,color:Theme.of(context).colorScheme.primary)),const SizedBox(width:8),Text(mean.toStringAsFixed(0))]));}),
       if(history.isNotEmpty)Padding(padding:const EdgeInsets.only(top:8),child:Text('Assignments: ${history.map((a)=>'${a['skill']} ${a['level']} · ${a['status']}').join(' | ')}')),
       Align(alignment:Alignment.centerRight,child:TextButton.icon(onPressed:()=>_assign(p.isEmpty?{'id':id}:p),icon:const Icon(Icons.assignment_add),label:const Text('Assign assessment')))
     ])));
@@ -932,5 +932,5 @@ Return only JSON: {"score":0,"rationale":"specific feedback explaining the score
     )
   ]);
   Widget _content(List<Widget> c)=>SingleChildScrollView(padding:const EdgeInsets.all(18),child:Center(child:ConstrainedBox(constraints:const BoxConstraints(maxWidth:940),child:Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[for(final w in c)Padding(padding:const EdgeInsets.only(bottom:14),child:w)]))));
-  Widget _stat(String label,String value)=>SizedBox(width:145,child:Card(child:Padding(padding:const EdgeInsets.all(14),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[Text(label,style:const TextStyle(fontSize:13)),Text(value,style:const TextStyle(fontSize:23,fontWeight:FontWeight.bold,color:kAccent))]))));
+  Widget _stat(String label,String value)=>SizedBox(width:145,child:Card(child:Padding(padding:const EdgeInsets.all(14),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[Text(label,style:const TextStyle(fontSize:13)),Text(value,style:TextStyle(fontSize:23,fontWeight:FontWeight.bold,color:Theme.of(context).colorScheme.primary))]))));
 }

@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../../core/app_state.dart';
 import '../../core/ext.dart';
 import '../../core/module_login_gate.dart';
+import '../../core/theme.dart';
 import '../../services/nir_cloud_service.dart';
 import 'shell_scaffold.dart';
 import '../chat/chat_screen.dart';
@@ -59,12 +60,22 @@ class HomeRouter extends StatelessWidget {
       Section.profile => const ProfileScreen(),
       Section.settings => const SettingsScreen(),
     };
+    final module = switch (s) {
+      Section.nira => NirModuleId.nira,
+      Section.niron => NirModuleId.niron,
+      Section.nirvo => NirModuleId.nirvo,
+      Section.nirve => NirModuleId.nirve,
+      Section.nirev => NirModuleId.nirev,
+      _ => null,
+    };
+    final themedScreen = module == null ? screen : ModuleTheme(module: module, child: screen);
+
     return PopScope(
       canPop: s == Section.chat,
       onPopInvokedWithResult: (didPop, _) {
         if (!didPop) app.setSection(Section.chat);
       },
-      child: KeyedSubtree(key: ValueKey(s), child: screen),
+      child: KeyedSubtree(key: ValueKey(s), child: themedScreen),
     );
   }
 }
