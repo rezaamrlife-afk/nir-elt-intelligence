@@ -187,9 +187,6 @@ class _NirveScreenState extends State<NirveScreen> {
     final analysisTask = _task.text.trim();
     final prompt = _prompt(essay);
     if (wordCount < 30 || _busy) return;
-    if (!_authReady) {
-      return const Scaffold(body: Center(child: CircularProgressIndicator()));
-    }
     if (!_api.isSignedIn) { await _auth(); return; }
     setState(() { _busy = true; _error = null; _result = null; _analyzedEssay = null; _analyzedWordCount = null; _analyzedModeLabel = null; _analyzedTask = null; _tab = 1; });
     try {
@@ -1090,6 +1087,9 @@ class _NirveScreenState extends State<NirveScreen> {
       ),
     );
 
+    if (!_authReady) {
+      return const Scaffold(body: Center(child: CircularProgressIndicator()));
+    }
     if (!_api.isSignedIn) {
       return Theme(
         data: themed,
