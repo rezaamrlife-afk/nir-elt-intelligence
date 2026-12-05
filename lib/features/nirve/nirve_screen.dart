@@ -191,9 +191,7 @@ class _NirveScreenState extends State<NirveScreen> {
     setState(() { _busy = true; _error = null; _result = null; _analyzedEssay = null; _analyzedWordCount = null; _analyzedModeLabel = null; _analyzedTask = null; _tab = 1; });
     try {
       final result = await _api.analyze(prompt: prompt, idempotencyKey: _uuid());
-      List<Map<String, dynamic>> previousArchive;
-      try { previousArchive = await _api.syncEssayArchive(); }
-      catch (_) { previousArchive = await _api.loadEssayArchive(); }
+      final previousArchive = await _api.loadEssayArchive();
       final previousWeaknesses = previousArchive.isNotEmpty && previousArchive.first['result'] is Map
           ? _weaknessesFromResult(Map<String, dynamic>.from(previousArchive.first['result'] as Map))
           : <String>[];
@@ -207,13 +205,8 @@ class _NirveScreenState extends State<NirveScreen> {
               .where((item) => (item['count'] as num?)?.toInt() != 0).toList();
         }
       } catch (_) {}
-      // Preserve the complete essay and report locally before attempting cloud sync.
+      // Preserve the complete essay and report in NIRVE's own local archive.
       await _api.saveEssayArchive(essay: essay, context: analysisMode.id, wordCount: wordCount, analysis: result);
-      try {
-        await _api.syncEssayArchive();
-      } catch (_) {
-        if (mounted) setState(() => _error = 'Your full report is safe on this device. Sign in to NIR Intelligence to enable cross-device archive sync.');
-      }
       try {
         await _api.saveSession(result: result.result, wordCount: wordCount, context: analysisMode.id, essay: essay);
       } catch (_) {
@@ -1270,7 +1263,7 @@ class _NirveScreenState extends State<NirveScreen> {
   );
 
   Future<List<Map<String,dynamic>>> _loadCombinedHistory() async {
-    final local = await _api.syncEssayArchive();
+    final local = await _api.loadEssayArchive();
     final cloud = await _api.loadHistory();
     final items = <Map<String,dynamic>>[];
     for (final row in local) {
