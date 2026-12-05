@@ -19,6 +19,7 @@ class NirvoScreen extends StatefulWidget {
 }
 
 class _NirvoScreenState extends State<NirvoScreen> {
+  bool _authReady = false;
   bool _immersive = false;
   bool _showImmersiveSettings = false;
   final _api = NirvoService();
@@ -123,6 +124,7 @@ class _NirvoScreenState extends State<NirvoScreen> {
       _sessions = sessions;
       _memory = memory;
       _path = path;
+      _authReady = true;
     });
   }
 
@@ -1186,6 +1188,9 @@ class _NirvoScreenState extends State<NirvoScreen> {
       primary: accent,
       secondary: blush,
     );
+    if (!_authReady) {
+      return const Scaffold(body: Center(child: CircularProgressIndicator()));
+    }
     if (!_nirvoSignedIn) {
       return Theme(
         data: base.copyWith(colorScheme: scheme),
