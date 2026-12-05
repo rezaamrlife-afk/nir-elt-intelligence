@@ -111,8 +111,7 @@ class Sidebar extends StatelessWidget {
         );
 
     Widget moduleTile({
-      required String id,
-      required IconData icon,
+        required IconData icon,
       required String title,
       required String subtitle,
       required VoidCallback onTap,
@@ -221,7 +220,6 @@ class Sidebar extends StatelessWidget {
                 sectionTitle(labels.coreModules, count: '05'),
                 for (final item in coreModules)
                   moduleTile(
-                    id: item.$1,
                     icon: item.$2,
                     title: item.$3,
                     subtitle: L.mode(context, item.$1),
@@ -527,7 +525,7 @@ class _SideTile extends StatelessWidget {
                           color: selected ? accent : null,
                           fontSize: compact ? 13.5 : 14,
                           fontWeight:
-                              selected ? FontWeight.w800 : FontWeight.w650,
+                              selected ? FontWeight.w800 : FontWeight.w600,
                         ),
                       ),
                       if (!compact && subtitle != null) ...[
@@ -589,10 +587,7 @@ class _NewChatButton extends StatelessWidget {
         ),
         style: FilledButton.styleFrom(
           backgroundColor: accent,
-          foregroundColor: ThemeData.estimateBrightnessForColor(accent) ==
-                  Brightness.dark
-              ? Colors.white
-              : Colors.black,
+          foregroundColor: context.cs.onPrimary,
           minimumSize: const Size.fromHeight(46),
           shape:
               RoundedRectangleBorder(borderRadius: BorderRadius.circular(13)),
