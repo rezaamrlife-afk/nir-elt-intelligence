@@ -506,7 +506,7 @@ class _NirvoScreenState extends State<NirvoScreen> {
     final accent = Theme.of(context).colorScheme.primary;
     return NirModuleHeader(
       title: 'NIRVO',
-      subtitle: 'S P E A K I N G   I N T E L L I G E N C E · AI speaking coach · NIR Academy',
+      subtitle: 'S P E A K I N G   I N T E L L I G E N C E\nAI speaking coach · NIR Academy',
       titleStyle: TextStyle(
         color: accent, fontSize: 23, fontWeight: FontWeight.w700,
         letterSpacing: 4.2, fontFamily: 'serif',
