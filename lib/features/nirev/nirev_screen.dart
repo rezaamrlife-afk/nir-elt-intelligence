@@ -31,7 +31,6 @@ class _NirevScreenState extends State<NirevScreen> {
   static const levels=['A1','A2','B1','B2','C1','C2'];
   @override void initState(){
     super.initState();
-    email.text=NirevService.primaryEmail;
     _authSubscription=api.client.auth.onAuthStateChange.listen((state){
       if(state.event==AuthChangeEvent.passwordRecovery&&mounted){
         setState((){
@@ -355,7 +354,7 @@ class _NirevScreenState extends State<NirevScreen> {
                 const Icon(Icons.lock_reset_outlined,size:46,color:kAccent),
                 const Text('Set a new NIREV password',textAlign:TextAlign.center,style:TextStyle(fontSize:23,fontWeight:FontWeight.bold)),
                 const SizedBox(height:12),
-                Text('Account: ${api.client.auth.currentUser?.email??NirevService.primaryEmail}',textAlign:TextAlign.center),
+                Text('Account: ${api.client.auth.currentUser?.email??'—'}',textAlign:TextAlign.center),
                 const SizedBox(height:18),
                 TextField(controller:newPassword,obscureText:true,autocorrect:false,enableSuggestions:false,decoration:const InputDecoration(labelText:'New password')),
                 TextField(controller:confirmPassword,obscureText:true,autocorrect:false,enableSuggestions:false,decoration:const InputDecoration(labelText:'Confirm new password')),
