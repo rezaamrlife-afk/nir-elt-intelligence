@@ -124,7 +124,7 @@ class NirevAssessmentLogic {
       final raw = rawCriteria[name];
       final value = raw is Map ? raw['band'] : null;
       final band = value is num ? value.toDouble() : double.tryParse('$value');
-      if (band == null || !band.isFinite || band < 0 || band > 9) return null;
+      if (band == null || !band.isFinite || band < 0 || band > 9 || (band * 2) % 1 != 0) return null;
       bands.add(band);
     }
     final average = bands.reduce((a, b) => a + b) / bands.length;
