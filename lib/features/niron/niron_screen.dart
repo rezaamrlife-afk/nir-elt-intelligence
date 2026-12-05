@@ -407,7 +407,7 @@ class _NironScreenState extends State<NironScreen> {
     return Theme(
       data: themed,
       child: ShellScaffold(
-        title: 'NIR Intelligence · NIRON Workspace',
+        title: 'NIR Intelligence',
         actions: [
           IconButton(
             tooltip: 'Sign out of NIRON',
