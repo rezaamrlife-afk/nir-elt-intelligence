@@ -22,7 +22,7 @@ This Worker is the existing bridge used by the production NIR Intelligence app:
 - `POST /api/chat` — uses the Worker-side `GROQ_API_KEY` secret for shared NIR Intelligence chat.
 - `POST /api/nirsim` — dedicated NIR SIM teaching-simulation API, with its own system prompt and optional `NIR_SIM_GROQ_MODEL` setting.
 
-The first three routes continue to use the original NIRON server environment and its existing Groq key. The chat route requires the Worker secret because it calls Groq directly. No provider key is included in the web app.
+The first three routes continue to use the original NIRON server environment and its existing Groq key. The shared chat and dedicated NIR SIM routes call Groq directly through the Worker secret. No provider key is included in the web or mobile app.
 
 ## Production connection
 
