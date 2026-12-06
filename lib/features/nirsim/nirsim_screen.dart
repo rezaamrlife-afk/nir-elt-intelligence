@@ -139,7 +139,7 @@ Do not start the role-play yet. The simulated student must communicate in Englis
           .map((m) => m.group(1)!.trim())
           .take(5)
           .toList();
-      setState(() {
+      if (mounted) setState(() {
         _scenario = result;
         _goals = parsed;
         _phase = _SimPhase.scenario;
@@ -166,7 +166,7 @@ Begin the live classroom simulation. You are the student described in this scena
 $_scenario
 The teacher is beginning the Introduction stage. Respond as the student with one natural, level-appropriate opening reaction or question. Stay in character. Do not coach the teacher or explain the simulation.
 ''');
-      setState(() => _turns.add({'role': 'student', 'text': first}));
+      if (mounted) setState(() => _turns.add({'role': 'student', 'text': first}));
     } catch (e) {
       if (mounted) NirToast.show(context, e.toString(), type: NirToastType.error);
     } finally {
@@ -193,7 +193,7 @@ ${_goals.asMap().entries.map((e) => '${e.key + 1}. ${e.value}').join('\n')}
 Respond only as the student to the teacher's latest message. Use natural English at CEFR $_level, with realistic questions, misunderstandings or errors appropriate to $_studentProfile. Do not give the teacher feedback or reveal evaluation criteria. Keep the response to 1–3 sentences unless the teacher asks for a longer task.
 Teacher's latest message: $text
 ''', history: _turns.take(_turns.length - 1).toList());
-      setState(() => _turns.add({'role': 'student', 'text': response}));
+      if (mounted) setState(() => _turns.add({'role': 'student', 'text': response}));
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (_scroll.hasClients) {
           _scroll.animateTo(_scroll.position.maxScrollExtent,
@@ -201,7 +201,7 @@ Teacher's latest message: $text
         }
       });
     } catch (e) {
-      setState(() => _turns.removeLast());
+      if (mounted) setState(() => _turns.removeLast());
       if (mounted) NirToast.show(context, e.toString(), type: NirToastType.error);
     } finally {
       if (mounted) setState(() => _busy = false);
@@ -224,7 +224,7 @@ Teacher's latest message: $text
   }
 
   Future<void> _finishLesson() async {
-    if (_busy || _turns.isEmpty) return;
+    if (_busy || _exchangeCount == 0) return;
     setState(() => _busy = true);
     final transcript = _turns
         .map((t) => '${t['role'] == 'teacher' ? 'TEACHER' : 'STUDENT'}: ${t['text']}')
@@ -261,12 +261,12 @@ $transcript
         'report': result,
         'transcript': List<Map<String, String>>.from(_turns),
       };
-      setState(() {
+      if (mounted) setState(() {
         _report = result;
         _sessions.insert(0, session);
         _phase = _SimPhase.report;
       });
-      await _persistSession();
+      if (mounted) await _persistSession();
     } catch (e) {
       if (mounted) NirToast.show(context, e.toString(), type: NirToastType.error);
     } finally {
