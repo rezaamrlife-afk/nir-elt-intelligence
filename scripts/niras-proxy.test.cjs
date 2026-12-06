@@ -178,5 +178,9 @@ test('keeps every NIRAS path under the dedicated Vercel prefix', () => {
     rule.source === '/niras' &&
     rule.destination === '/api/niras-proxy?path=/'
   ));
+  assert.ok(config.rewrites.some((rule) =>
+    rule.source === '/niras/' &&
+    rule.destination === '/api/niras-proxy?path=/'
+  ));
   assert.equal(config.functions['api/niras-proxy.js'].maxDuration, 60);
 });
