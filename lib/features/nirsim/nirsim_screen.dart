@@ -114,7 +114,7 @@ class _NirSimScreenState extends State<NirSimScreen> {
       preferences: const {'role': 'teacher', 'uiLanguage': 'en', 'aiLang': 'en'},
     ));
     if (reply.prototype) {
-      throw const AiServiceException('The AI service is not available for this simulation yet.');
+      throw StateError('The AI service is not available for this simulation yet.');
     }
     return reply.text.trim();
   }
