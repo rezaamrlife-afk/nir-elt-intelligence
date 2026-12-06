@@ -66,9 +66,10 @@ The NIRVE section is a native Flutter workspace, not an iframe. Its intended fea
 ## AI and API architecture
 
 - The unified chat uses `GroqAiService` and the Cloudflare Worker route `/api/chat`.
-- The Worker calls Groq server-side. The Groq credential is a Worker secret named `GROQ_API_KEY`; it must never be placed in client code.
-- NIRON API requests are routed by the Worker to the existing NIRON service: `/api/grok`, `/api/vocab` and `/api/dictionary`.
-- The Flutter client receives the Worker base URL through `NIRON_API_BASE_URL`.
+- NIR SIM uses its own Flutter client service and dedicated Worker route `POST /api/nirsim`, with a server-owned ELT simulation system prompt, CEFR/profile validation and an independently configurable `NIR_SIM_GROQ_MODEL`.
+- The NIR SIM route does not call or depend on NIRON's `/api/grok`, `/api/vocab` or `/api/dictionary` endpoints. It shares only the secure Worker host and server-side `GROQ_API_KEY`; no provider credential is shipped to the app.
+- NIRON API requests continue to be routed to the existing NIRON service: `/api/grok`, `/api/vocab` and `/api/dictionary`.
+- The shared Worker base URL is configured through `NIRON_API_BASE_URL`; NIR SIM has a dedicated endpoint path and may override its base with `NIR_SIM_API_BASE_URL`.
 - The native NIRVE workspace uses its existing Supabase Auth and NIRVE API. Vercel rewrites `/nirve-api/:path*` to the NIRVE API origin; no Groq key is shipped to the Flutter client.
 - Configure `NIRON_API_BASE_URL` as a GitHub Actions variable and as a Vercel Production environment variable.
 
