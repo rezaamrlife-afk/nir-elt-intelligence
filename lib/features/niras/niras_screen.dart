@@ -10,7 +10,7 @@ class NirasScreen extends StatelessWidget {
   const NirasScreen({super.key});
 
   static final Uri _workspaceUri =
-      Uri.parse('https://niras-nir-academy-ai.vercel.app/');
+      Uri.parse('https://nir-elt-intelligence.vercel.app/niras/');
 
   @override
   Widget build(BuildContext context) {
