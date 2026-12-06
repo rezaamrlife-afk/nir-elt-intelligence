@@ -11,7 +11,10 @@ grep -Fq "sectionTitle(labels.specializedTools, count: '02')" lib/features/shell
 grep -Fq "'niras' => app.section == Section.niras" lib/features/modes/modes_screen.dart || fail "Modes grid does not open the dedicated NIRAS module"
 grep -Fq "const Set<String> _chatModeIds = {'general', 'sim', 'cefr'};" lib/features/modes/mode_picker.dart || fail "NIRAS is still exposed as a duplicate shared-chat mode"
 grep -Fq "https://niras-nir-academy-ai.vercel.app/" lib/features/niras/niras_screen.dart || fail "Original NIRAS production origin is missing"
+grep -Fq "SizedBox.expand(" lib/features/niras/niras_screen.dart || fail "Original workspace does not fill the module content area"
+if grep -Fq "NirModuleHeader" lib/features/niras/niras_screen.dart; then fail "Redundant NIRAS wrapper header changes the original layout"; fi
+if grep -Fq "Padding(" lib/features/niras/niras_screen.dart; then fail "Extra wrapper padding changes the original layout"; fi
 grep -Fq "HtmlElementView(viewType: _viewType)" lib/features/niras/niras_embed_web.dart || fail "Web embed is missing"
 grep -Fq "LaunchMode.externalApplication" lib/features/niras/niras_embed_stub.dart || fail "Non-web full-feature fallback is missing"
 
-echo "NIRAS integration boundaries and routing checks passed."
+echo "NIRAS integration boundaries and original-workspace layout checks passed."
