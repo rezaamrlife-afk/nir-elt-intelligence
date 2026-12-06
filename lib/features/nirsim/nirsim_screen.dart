@@ -108,13 +108,13 @@ class _NirSimScreenState extends State<NirSimScreen> {
     try {
       final result = await _ask('''
 You are the NIR SIM classroom-simulation engine for ELT professionals.
-Create a realistic, pedagogically useful classroom scenario for a teacher to teach: ${_topic.text.trim()}.
+Create a realistic, teachable ELT lesson scenario for: ${_topic.text.trim()}. Include class context, prior knowledge, learner need, target-language meaning/form/use, likely misconceptions, and practical teaching challenge.
 Learner CEFR level: $_level. AI student profile: $_studentProfile.
 Return concise, clearly labelled sections:
 SCENARIO: (class context, learner needs, what is happening now)
-STUDENT PROFILE: (how this learner communicates and what challenge they bring)
-TEACHING GOALS: exactly five observable goals, numbered 1–5.
-Do not start the role-play yet. The simulated student must communicate in English and stay consistent with the selected CEFR level and profile.
+STUDENT PROFILE: describe observable, consistent behaviour for this learner profile; include strengths, support needs and a realistic challenge without stereotyping.
+TEACHING GOALS: exactly five numbered, observable and assessable learner outcomes. Each must state learner behaviour and a success criterion.
+Do not start role-play. Output in English. Keep the scenario and goals coherent with CEFR ${_level} and the learner profile; do not invent learner history.
 ''');
       final marker = result.toUpperCase().indexOf('TEACHING GOALS:');
       final goalText = marker >= 0 ? result.substring(marker + 'TEACHING GOALS:'.length) : '';
@@ -150,7 +150,7 @@ Begin the live classroom simulation. You are the student described in this scena
 $_scenario
 The teacher is beginning the Introduction stage. Respond as the student with one natural, level-appropriate opening reaction or question. Stay in character. Do not coach the teacher or explain the simulation.
 ''');
-      if (mounted) setState(() => _turns.add({'role': 'student', 'text': first}));
+      if (mounted) setState(() => _turns.add({'role': 'student', 'stage': _stages[0], 'text': first}));
     } catch (e) {
       if (mounted) NirToast.show(context, e.toString(), type: NirToastType.error);
     } finally {
@@ -163,7 +163,7 @@ The teacher is beginning the Introduction stage. Respond as the student with one
     if (text.isEmpty || _busy) return;
     _teacherInput.clear();
     setState(() {
-      _turns.add({'role': 'teacher', 'text': text});
+      _turns.add({'role': 'teacher', 'stage': _stages[_stage], 'text': text});
       _busy = true;
     });
     try {
@@ -174,10 +174,10 @@ $_scenario
 Current lesson stage: ${_stages[_stage]}.
 Teaching goals:
 ${_goals.asMap().entries.map((e) => '${e.key + 1}. ${e.value}').join('\n')}
-Respond only as the student to the teacher's latest message. Use natural English at CEFR $_level, with realistic questions, misunderstandings or errors appropriate to $_studentProfile. Do not give the teacher feedback or reveal evaluation criteria. Keep the response to 1–3 sentences unless the teacher asks for a longer task.
+Respond only as the same student to the latest teacher move. Match CEFR $_level and $_studentProfile. Maintain continuity, use selective plausible errors, and show improvement when effective teaching supports it. Do not make every answer wrong. Do not give the teacher feedback or reveal evaluation criteria. Follow the current stage: Introduction—share prior knowledge and build rapport; Presentation—notice meaning/form/use; Practice—attempt target language and respond to feedback; Wrap-up—summarise learning and remaining uncertainty. Reply in 1–3 natural sentences.
 Teacher's latest message: $text
 ''', history: _turns.take(_turns.length - 1).toList());
-      if (mounted) setState(() => _turns.add({'role': 'student', 'text': response}));
+      if (mounted) setState(() => _turns.add({'role': 'student', 'stage': _stages[_stage], 'text': response}));
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (_scroll.hasClients) {
           _scroll.animateTo(_scroll.position.maxScrollExtent,
@@ -202,26 +202,31 @@ Teacher's latest message: $text
       .where((t) => t['role'] == 'student')
       .fold(0, (n, t) => n + _words(t['text'] ?? ''));
   int get _exchangeCount => _turns.where((t) => t['role'] == 'teacher').length;
+  Map<String, int> get _stageTurnCounts => {
+        for (final stage in _stages)
+          stage: _turns.where((t) => t['role'] == 'teacher' && t['stage'] == stage).length,
+      };
+  bool get _allStagesPractised => _stageTurnCounts.values.every((count) => count >= 2);
   int get _teacherTalkPercent {
     final total = _teacherWords + _studentWords;
     return total == 0 ? 0 : (_teacherWords * 100 / total).round();
   }
 
   Future<void> _finishLesson() async {
-    if (_busy || _exchangeCount == 0) return;
+    if (_busy || !_allStagesPractised) return;
     setState(() => _busy = true);
     final transcript = _turns
-        .map((t) => '${t['role'] == 'teacher' ? 'TEACHER' : 'STUDENT'}: ${t['text']}')
+        .map((t) => '[${t['stage'] ?? 'Stage not recorded'}] ${t['role'] == 'teacher' ? 'TEACHER' : 'STUDENT'}: ${t['text']}')
         .join('\n');
     try {
       final result = await _ask('''
-You are a rigorous ELT teacher educator. Evaluate this completed simulated lesson using only evidence in the transcript below.
+You are an independent, rigorous ELT teacher educator. Evaluate ONLY transcript evidence. The learner is AI-simulated; never treat generated responses as proof of real-world learning.
 Scenario: $_scenario
 CEFR level: $_level
 Teaching goals:
 ${_goals.asMap().entries.map((e) => '${e.key + 1}. ${e.value}').join('\n')}
 Measured text metrics: teacher words = $_teacherWords; student words = $_studentWords; teacher word share = $_teacherTalkPercent%; teacher turns = $_exchangeCount. This is a text-based proxy, not elapsed audio speaking time.
-Write a useful report with these headings:
+Use this fixed weighted rubric (rate each 0–4; weighted points = weight × rating ÷ 4): lesson aims/target language/CEFR 15; staging/instructions/modelling 15; interaction/elicitation 15; CCQs/ICQs/diagnosis 15; feedback/error correction/self-correction 15; engagement/rapport/responsiveness 10; learning evidence/goal alignment 15. Sum weighted points and round to an integer. Not evidenced is unobserved, not proof of incompetence. If evidence is insufficient, label the score provisional.\nWrite a report with these headings:
 1. Overall teaching evaluation (score out of 100, with a short justification)
 2. Teacher talk balance (use the supplied word-share proxy; explicitly state that elapsed audio speaking time was not measured)
 3. Strengths (cite concrete teacher utterances)
@@ -230,7 +235,7 @@ Write a useful report with these headings:
 6. Student response and learning evidence
 7. Three practical next steps
 8. Suggested next lesson
-Be candid. Do not fabricate transcript events, student progress or evidence.
+For every judgement, cite exact teacher utterances or mark not evidenced. Distinguish participation from demonstrated understanding and transfer. State that word share is not speaking-time share and that elapsed audio time was not measured. Be candid; never invent events, quotations, scores or learner progress.
 TRANSCRIPT:
 $transcript
 ''');
@@ -449,8 +454,11 @@ $transcript
                   ],
                 ),
                 const SizedBox(height: 10),
-                Text('Teacher word share: $_teacherTalkPercent%  ·  Exchanges: $_exchangeCount',
+                Text('Teacher word share: $_teacherTalkPercent% (text proxy) · Turns: $_exchangeCount',
                     style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant, fontSize: 12)),
+                const SizedBox(height: 5),
+                Text(_stages.map((stage) => stage + ': ' + (_stageTurnCounts[stage] ?? 0).toString() + '/2').join(' · '),
+                    style: TextStyle(fontSize: 11, color: Theme.of(context).colorScheme.onSurfaceVariant)),
               ],
             ),
           ),
@@ -529,9 +537,9 @@ $transcript
                 ),
                 const SizedBox(height: 8),
                 TextButton.icon(
-                  onPressed: _busy ? null : _finishLesson,
+                  onPressed: _busy || !_allStagesPractised ? null : _finishLesson,
                   icon: const Icon(Icons.assessment_outlined),
-                  label: const Text('Finish lesson & generate report'),
+                  label: Text(_allStagesPractised ? 'Finish lesson & generate report' : 'Complete all four stages to generate report'),
                 ),
               ],
             ),
