@@ -7,7 +7,7 @@ import '../../data/modes.dart';
 
 /// The chat selector contains chat-specific modes only. Full learning modules
 /// are opened directly from the sidebar; legacy chat records keep their mode IDs.
-const Set<String> _chatModeIds = {'general', 'niras', 'sim', 'cefr'};
+const Set<String> _chatModeIds = {'general', 'sim', 'cefr'};
 
 /// Bottom-sheet mode selector used from the chat title.
 void showModePicker(BuildContext context) {
