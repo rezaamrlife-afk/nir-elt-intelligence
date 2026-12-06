@@ -150,7 +150,7 @@ Begin the live classroom simulation. You are the student described in this scena
 $_scenario
 The teacher is beginning the Introduction stage. Respond as the student with one natural, level-appropriate opening reaction or question. Stay in character. Do not coach the teacher or explain the simulation.
 ''');
-      if (mounted) setState(() => _turns.add({'role': 'student', 'text': first}));
+      if (mounted) setState(() => _turns.add({'role': 'student', 'stage': _stages[0], 'text': first}));
     } catch (e) {
       if (mounted) NirToast.show(context, e.toString(), type: NirToastType.error);
     } finally {
@@ -202,13 +202,18 @@ Teacher's latest message: $text
       .where((t) => t['role'] == 'student')
       .fold(0, (n, t) => n + _words(t['text'] ?? ''));
   int get _exchangeCount => _turns.where((t) => t['role'] == 'teacher').length;
+  Map<String, int> get _stageTurnCounts => {
+        for (final stage in _stages)
+          stage: _turns.where((t) => t['role'] == 'teacher' && t['stage'] == stage).length,
+      };
+  bool get _allStagesPractised => _stageTurnCounts.values.every((count) => count >= 2);
   int get _teacherTalkPercent {
     final total = _teacherWords + _studentWords;
     return total == 0 ? 0 : (_teacherWords * 100 / total).round();
   }
 
   Future<void> _finishLesson() async {
-    if (_busy || _exchangeCount < 8) return;
+    if (_busy || !_allStagesPractised) return;
     setState(() => _busy = true);
     final transcript = _turns
         .map((t) => '[${t['stage'] ?? 'Stage not recorded'}] ${t['role'] == 'teacher' ? 'TEACHER' : 'STUDENT'}: ${t['text']}')
@@ -529,9 +534,9 @@ $transcript
                 ),
                 const SizedBox(height: 8),
                 TextButton.icon(
-                  onPressed: _busy ? null : _finishLesson,
+                  onPressed: _busy || !_allStagesPractised ? null : _finishLesson,
                   icon: const Icon(Icons.assessment_outlined),
-                  label: const Text('Finish lesson & generate report'),
+                  label: Text(_allStagesPractised ? 'Finish lesson & generate report' : 'Complete all four stages to generate report'),
                 ),
               ],
             ),
