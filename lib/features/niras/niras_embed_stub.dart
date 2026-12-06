@@ -63,7 +63,7 @@ class _NirasEmbeddedWorkspaceState extends State<NirasEmbeddedWorkspace> {
 })();
 """;
 
-  Future<void> _registerExportBridge(InAppWebViewController controller) async {
+  void _registerExportHandler(InAppWebViewController controller) {
     controller.addJavaScriptHandler(
       handlerName: 'nirasDownloadBlob',
       callback: (arguments) async {
@@ -87,6 +87,9 @@ class _NirasEmbeddedWorkspaceState extends State<NirasEmbeddedWorkspace> {
         return true;
       },
     );
+  }
+
+  Future<void> _installExportBridge(InAppWebViewController controller) async {
     await controller.evaluateJavascript(source: _blobDownloadBridge);
   }
 
@@ -212,11 +215,11 @@ class _NirasEmbeddedWorkspaceState extends State<NirasEmbeddedWorkspace> {
           : null,
       initialSettings: _settings,
       onWebViewCreated: (controller) {
-        if (windowId == null) _registerExportBridge(controller);
+        if (windowId == null) _registerExportHandler(controller);
       },
       onLoadStop: (controller, url) async {
         if (windowId == null) {
-          await _registerExportBridge(controller);
+          await _installExportBridge(controller);
         }
       },
       onProgressChanged: (controller, progress) {
@@ -235,7 +238,7 @@ class _NirasEmbeddedWorkspaceState extends State<NirasEmbeddedWorkspace> {
       onDownloadStartRequest: (controller, request) {
         _downloadHttpFile(request);
       },
-      onPrintRequest: (controller, url, printJobController) async => false,
+      onPrintRequest: (controller, url, _) async => false,
     );
   }
 
