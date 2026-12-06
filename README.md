@@ -17,7 +17,7 @@ The shared chat selector contains General AI, NIR SIM and NIR CEFR Checker. NIR 
 - The original NIRAS application is embedded as a dedicated NIR Intelligence module on Web and Android; it is not recreated or redesigned as a new Flutter exam builder.
 - A same-origin Vercel proxy serves the original app under `/niras/`, scopes its manifest/service worker to that path, and forwards the original `/api/groq` calls to the original NIRAS Vercel API.
 - The integration injects a login-first entry into the served response, hides the original introduction and opens the original NIRAS login UI when no valid NIRAS session exists. The original NIRAS repository and source HTML remain unchanged.
-- NIRAS retains its original Supabase sign-in, profiles, exam library and records. Its browser storage is namespaced so NIRAS sign-out/clear operations cannot erase the Intelligence shell's storage. Its Groq key remains in the original NIRAS Vercel environment; no key or exam data is copied into NIR Intelligence.
+- NIRAS retains its original Supabase sign-in, profiles, exam library and records. The first launch inside Intelligence requires signing in once again because browser sessions are origin-scoped; the original NIRAS account and exam data are not reset. Its browser storage is namespaced so NIRAS sign-out/clear operations cannot erase the Intelligence shell's storage. Its Groq key remains in the original NIRAS Vercel environment; no key or exam data is copied into NIR Intelligence.
 - Android uses an in-app WebView with a native file chooser for PDF, DOCX and image uploads, a native share/save flow for Word Blob exports, and the original print popup routed to the platform print dialog.
 
 ### NIRVO Speaking Intelligence workspace
