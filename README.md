@@ -14,25 +14,6 @@ The shared chat selector contains General AI, NIR SIM and NIR CEFR Checker. NIR 
 
 ### NIRAS Exam Authoring workspace
 
-NIRAS is surfaced as a dedicated module using the original production application rather than a partial rewrite. The full exam-authoring interface remains the source of truth:
-
-- Original NIRAS email/password account, profile, password recovery and independent exam library.
-- Block-based exam builder with sections, reading passages, writing/speaking tasks, rubrics and seven question types.
-- Student/teacher preview, print/PDF and Word-compatible exports.
-- AI question generation, Smart Fill and Reading/Writing/Speaking Skill Generator.
-- Source-document ingestion from pasted text, PDF, DOCX and image files, including page-scope processing and question review.
-- The original NIRAS app calls its own `/api/groq` route and uses its own Supabase project. No NIRAS credentials, API key or exam records are copied into NIR Intelligence.
-
-On Flutter Web, the original NIRAS app is embedded in the NIRAS section. On non-web platforms, the section opens the original app externally so file selection, OCR dependencies, print/PDF and Word downloads retain their full browser behavior.
-
-### NIRAS Exam Authoring workspace
-
-- The original NIRAS application is embedded as a dedicated NIR Intelligence module on Web and Android; it is not duplicated or redesigned as a new Flutter exam builder.
-- A same-origin Vercel proxy serves the original NIRAS app under `/niras/`, scopes its manifest/service worker to that path, and routes its original `/api/groq` requests back to the original NIRAS Vercel API.
-- The integration proxy injects a login-first entry into the served response and skips the original introduction/landing screen. The original NIRAS repository and source HTML are not modified.
-- NIRAS retains its original Supabase sign-in, profiles, exam library and records. Its Groq key remains in the original NIRAS Vercel environment; no key or exam data is copied into NIR Intelligence.
-- Android uses an in-app WebView, supports the original document upload flow, routes Word Blob exports to the native share/save sheet, and handles the original print popup through the WebView print job.
-
 ### NIRVO Speaking Intelligence workspace
 
 - Native Flutter workspace inside NIR Intelligence; the original standalone NIRVO application remains unchanged.
@@ -81,7 +62,7 @@ The NIRVE section is a native Flutter workspace, not an iframe. Its intended fea
 - NIRON API requests continue to be routed to the existing NIRON service: `/api/grok`, `/api/vocab` and `/api/dictionary`.
 - The shared Worker base URL is configured through `NIRON_API_BASE_URL`; NIR SIM has a dedicated endpoint path and may override its base with `NIR_SIM_API_BASE_URL`.
 - The native NIRVE workspace uses its existing Supabase Auth and NIRVE API. Vercel rewrites `/nirve-api/:path*` to the NIRVE API origin; no Groq key is shipped to the Flutter client.
-- NIRAS stays on `https://niras-nir-academy-ai.vercel.app/` and calls its own same-origin `/api/groq` proxy with the server-side `GROQ_API_KEY`; its separate Supabase identity and `exams` records remain unchanged.
+- NIRAS runs through the same-origin `/niras/` Vercel proxy, which forwards its `/api/groq` calls to the original NIRAS production service; the original server-side `GROQ_API_KEY`, Supabase identity and `exams` records remain unchanged.
 - Configure `NIRON_API_BASE_URL` as a GitHub Actions variable and as a Vercel Production environment variable.
 
 Worker endpoint: https://niron-api-bridge.reza-amrlife.workers.dev
