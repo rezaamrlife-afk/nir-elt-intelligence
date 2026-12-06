@@ -246,10 +246,13 @@ class Sidebar extends StatelessWidget {
                     icon: item.$2,
                     title: item.$3,
                     subtitle: L.mode(context, item.$1),
-                    selected: app.section == Section.chat &&
-                        app.current.modeId == item.$1,
+                    selected: item.$1 == 'sim'
+                        ? app.section == Section.nirsim
+                        : app.section == Section.chat && app.current.modeId == item.$1,
                     tool: true,
-                    onTap: () => app.newChat(mode: item.$1),
+                    onTap: () => item.$1 == 'sim'
+                        ? app.setSection(Section.nirsim)
+                        : app.newChat(mode: item.$1),
                   ),
                 sectionTitle(labels.personal),
                 Padding(
