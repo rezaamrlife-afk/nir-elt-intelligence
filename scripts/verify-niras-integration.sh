@@ -17,6 +17,8 @@ if grep -Fq "Padding(" lib/features/niras/niras_screen.dart; then fail "Extra wr
 grep -Fq "HtmlElementView(viewType: _viewType)" lib/features/niras/niras_embed_web.dart || fail "Web embed is missing"
 grep -Fq "InAppWebView(" lib/features/niras/niras_embed_stub.dart || fail "NIRAS is not embedded on native platforms"
 grep -Fq "nirasDownloadBlob" lib/features/niras/niras_embed_stub.dart || fail "Native Word export bridge is missing"
+grep -Fq "onShowFileChooser" lib/features/niras/niras_embed_stub.dart || fail "Native document upload chooser is missing"
+grep -Fq "file_picker:" pubspec.yaml || fail "Native document picker dependency is missing"
 grep -Fq "onPrintRequest" lib/features/niras/niras_embed_stub.dart || fail "Native print handling is missing"
 grep -Fq "niras-intelligence-bootstrap" api/niras-proxy.js || fail "Login-first bootstrap is missing"
 grep -Fq "NIRAS_ORIGIN" api/niras-proxy.js || fail "Original NIRAS origin is not pinned in the proxy"
