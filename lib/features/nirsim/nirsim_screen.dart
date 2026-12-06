@@ -6,9 +6,8 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../../core/ext.dart';
 import '../../core/nir_toast.dart';
 import '../../core/nir_module_header.dart';
-import '../../data/models.dart';
 import '../../data/modes.dart';
-import '../../services/ai_service.dart';
+import '../../services/nir_sim_api_service.dart';
 import '../shell/shell_scaffold.dart';
 
 enum _SimPhase { setup, scenario, classroom, report }
@@ -61,6 +60,7 @@ class _NirSimScreenState extends State<NirSimScreen> {
     _customProfile.dispose();
     _teacherInput.dispose();
     _scroll.dispose();
+    _api.dispose();
     super.dispose();
   }
 
@@ -91,32 +91,15 @@ class _NirSimScreenState extends State<NirSimScreen> {
           ? _customProfile.text.trim()
           : _profile;
 
-  Future<String> _ask(String prompt, {List<Map<String, String>>? history}) async {
-    final messages = <Message>[];
-    for (var i = 0; i < (history ?? const []).length; i++) {
-      final turn = history![i];
-      messages.add(Message(
-        id: 'sim-$i',
-        kind: turn['role'] == 'teacher' ? MsgKind.user : MsgKind.assistant,
-        text: turn['text'] ?? '',
-      ));
-    }
-    messages.add(Message(
-      id: 'sim-prompt-${DateTime.now().microsecondsSinceEpoch}',
-      kind: MsgKind.user,
-      text: prompt,
-    ));
-    final reply = await context.app.ai.send(AiRequest(
-      modeId: 'sim',
+  final NirSimApiService _api = NirSimApiService();
+
+  Future<String> _ask(String prompt, {List<Map<String, String>>? history}) {
+    return _api.send(
       prompt: prompt,
-      options: 'ELT teacher-development simulation · CEFR $_level · $_studentProfile',
-      history: messages,
-      preferences: const {'role': 'teacher', 'uiLanguage': 'en', 'aiLang': 'en'},
-    ));
-    if (reply.prototype) {
-      throw StateError('The AI service is not available for this simulation yet.');
-    }
-    return reply.text.trim();
+      cefrLevel: _level,
+      learnerProfile: _studentProfile,
+      history: history ?? const [],
+    );
   }
 
   Future<void> _startSimulation() async {
