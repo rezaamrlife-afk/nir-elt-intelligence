@@ -181,7 +181,7 @@ class _NirasEmbeddedWorkspaceState extends State<NirasEmbeddedWorkspace> {
 
   Future<void> _downloadHttpFile(DownloadStartRequest request) async {
     final uri = Uri.parse(request.url.toString());
-    if (uri == null || (uri.scheme != 'https' && uri.scheme != 'http')) return;
+    if (uri.scheme != 'https' && uri.scheme != 'http') return;
     try {
       final response = await http.get(uri);
       if (response.statusCode < 200 || response.statusCode >= 300) {
