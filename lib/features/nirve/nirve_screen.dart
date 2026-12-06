@@ -1,6 +1,8 @@
 import 'dart:async';
 import 'dart:math';
 import 'package:flutter/material.dart';
+
+import '../../core/nir_toast.dart';
 import '../../core/nir_module_header.dart';
 import 'package:flutter/services.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -249,13 +251,13 @@ class _NirveScreenState extends State<NirveScreen> {
         FilledButton(onPressed: _authBusy ? null : () async {
           setState(() => _authBusy = true);
           try {
-            if (reset) { await _api.sendPasswordReset(email.text); if (ctx.mounted) ScaffoldMessenger.of(ctx).showSnackBar(const SnackBar(content:Text('Password reset email sent.'))); }
+            if (reset) { await _api.sendPasswordReset(email.text); if (ctx.mounted) NirToast.success(ctx, 'Password reset email sent.'); }
             else if (signup) { await _api.signUp(email.text, pass.text); }
             else { await _api.signIn(email.text, pass.text); }
             if (ctx.mounted) Navigator.pop(ctx);
             if (mounted) setState(() {});
           } catch (e) {
-            if (ctx.mounted) ScaffoldMessenger.of(ctx).showSnackBar(SnackBar(content: Text(e.toString())));
+            if (ctx.mounted) NirToast.error(ctx, 'Something went wrong. Please try again.');
           } finally { if (mounted) setState(() => _authBusy = false); }
         }, child: Text(reset ? 'Send reset email' : signup ? 'Sign up' : 'Sign in')),
       ],
@@ -685,7 +687,7 @@ class _NirveScreenState extends State<NirveScreen> {
       _analyzedEssay ?? _editor.text,
     ];
     await Clipboard.setData(ClipboardData(text:lines.join('\n')));
-    if(mounted)ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('Full report copied to clipboard.')));
+    if(mounted)NirToast.success(context, 'Full report copied to clipboard.');
   }
 
   Widget _profile() => FutureBuilder<List<Map<String,dynamic>>>(
