@@ -28,6 +28,8 @@ jobs:
       - run: flutter pub get
       - run: flutter analyze --no-fatal-infos --no-fatal-warnings
       - run: flutter test
+      - name: Test NIR SIM and NIR CEFR Worker routes
+        run: node --test cloudflare/nirsim-api/test/worker.test.mjs
       - name: Run NIRVE original-source parity checks
         run: bash scripts/verify-nirve-original-parity.sh
       - name: Run NIRON original-source parity checks
