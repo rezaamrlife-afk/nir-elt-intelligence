@@ -1,0 +1,17 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+fail() { echo "NIRAS integration check failed: $1" >&2; exit 1; }
+
+grep -Fq "Section.niras => const NirasScreen()" lib/features/shell/home_router.dart || fail "NIRAS route is missing"
+grep -Fq "Section.niras => NirModuleId.niras" lib/features/shell/home_router.dart || fail "NIRAS module theme is missing"
+grep -Fq "('niras', Icons.quiz_rounded, 'NIRAS')" lib/features/shell/shell_scaffold.dart || fail "NIRAS sidebar entry is missing"
+grep -Fq "sectionTitle(labels.coreModules, count: '06')" lib/features/shell/shell_scaffold.dart || fail "Core module count is stale"
+grep -Fq "sectionTitle(labels.specializedTools, count: '02')" lib/features/shell/shell_scaffold.dart || fail "Specialized tool count is stale"
+grep -Fq "'niras' => app.section == Section.niras" lib/features/modes/modes_screen.dart || fail "Modes grid does not open the dedicated NIRAS module"
+grep -Fq "const Set<String> _chatModeIds = {'general', 'sim', 'cefr'};" lib/features/modes/mode_picker.dart || fail "NIRAS is still exposed as a duplicate shared-chat mode"
+grep -Fq "https://niras-nir-academy-ai.vercel.app/" lib/features/niras/niras_screen.dart || fail "Original NIRAS production origin is missing"
+grep -Fq "HtmlElementView(viewType: _viewType)" lib/features/niras/niras_embed_web.dart || fail "Web embed is missing"
+grep -Fq "LaunchMode.externalApplication" lib/features/niras/niras_embed_stub.dart || fail "Non-web full-feature fallback is missing"
+
+echo "NIRAS integration boundaries and routing checks passed."
