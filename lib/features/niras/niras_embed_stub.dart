@@ -2,8 +2,9 @@ import 'dart:convert';
 import 'dart:typed_data';
 
 import 'package:cross_file/cross_file.dart';
+import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter_inappwebview/flutter_inappwebview.dart';
+import 'package:in_app_webview_flutter/flutter_inappwebview.dart';
 import 'package:http/http.dart' as http;
 import 'package:share_plus/share_plus.dart';
 
@@ -27,6 +28,7 @@ class _NirasEmbeddedWorkspaceState extends State<NirasEmbeddedWorkspace> {
     supportMultipleWindows: true,
     javaScriptCanOpenWindowsAutomatically: true,
     useOnDownloadStart: true,
+    useOnShowFileChooser: true,
     allowFileAccess: true,
     allowContentAccess: true,
     mediaPlaybackRequiresUserGesture: true,
@@ -106,6 +108,77 @@ class _NirasEmbeddedWorkspaceState extends State<NirasEmbeddedWorkspace> {
     );
   }
 
+  List<String> _extensionsForAcceptTypes(List<String> acceptTypes) {
+    final extensions = <String>{};
+    for (final rawType in acceptTypes) {
+      for (final item in rawType.split(',')) {
+        final value = item.trim().toLowerCase();
+        if (value.isEmpty) continue;
+        if (value.startsWith('.')) {
+          extensions.add(value.substring(1));
+        } else if (value == 'image/*') {
+          extensions.addAll(['png', 'jpg', 'jpeg', 'webp', 'gif', 'bmp']);
+        } else if (value == 'application/pdf') {
+          extensions.add('pdf');
+        } else if (value == 'application/msword') {
+          extensions.add('doc');
+        } else if (value ==
+            'application/vnd.openxmlformats-officedocument.wordprocessingml.document') {
+          extensions.add('docx');
+        } else if (value == 'text/plain') {
+          extensions.add('txt');
+        } else if (value == 'image/png') {
+          extensions.add('png');
+        } else if (value == 'image/jpeg') {
+          extensions.addAll(['jpg', 'jpeg']);
+        } else if (value == 'image/webp') {
+          extensions.add('webp');
+        }
+      }
+    }
+    return extensions.toList()..sort();
+  }
+
+  Future<ShowFileChooserResponse?> _showFileChooser(
+    ShowFileChooserRequest request,
+  ) async {
+    try {
+      final allowMultiple = request.mode == ShowFileChooserRequestMode.OPEN_MULTIPLE;
+      final extensions = _extensionsForAcceptTypes(request.acceptTypes);
+      final result = await FilePicker.pickFiles(
+        allowMultiple: allowMultiple,
+        type: extensions.isEmpty ? FileType.any : FileType.custom,
+        allowedExtensions: extensions.isEmpty ? null : extensions,
+      );
+      if (result == null || result.files.isEmpty) {
+        return ShowFileChooserResponse(filePaths: null, handledByClient: true);
+      }
+
+      final fileUris = result.files
+          .map((file) => file.path)
+          .whereType<String>()
+          .map((path) {
+            final parsed = Uri.tryParse(path);
+            return parsed != null && parsed.hasScheme
+                ? parsed.toString()
+                : Uri.file(path).toString();
+          })
+          .toList();
+
+      return ShowFileChooserResponse(
+        filePaths: fileUris.isEmpty ? null : fileUris,
+        handledByClient: true,
+      );
+    } catch (error) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Could not select a NIRAS source file: $error')),
+        );
+      }
+      return ShowFileChooserResponse(filePaths: null, handledByClient: true);
+    }
+  }
+
   Future<void> _downloadHttpFile(DownloadStartRequest request) async {
     final uri = Uri.parse(request.url.toString());
     if (uri == null || (uri.scheme != 'https' && uri.scheme != 'http')) return;
@@ -158,6 +231,7 @@ class _NirasEmbeddedWorkspaceState extends State<NirasEmbeddedWorkspace> {
       onCloseWindow: (controller) {
         if (mounted) setState(() => _popupWindowId = null);
       },
+      onShowFileChooser: (controller, request) => _showFileChooser(request),
       onDownloadStartRequest: (controller, request) {
         _downloadHttpFile(request);
       },
