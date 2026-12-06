@@ -20,9 +20,9 @@ The shared chat workspace includes nine modes:
 - NIRAS — Exam authoring
 - NIRA AI — Teacher assistant
 - NIR SIM — Scenario simulation
-- NIR CEFR Checker — Text-level analysis
+- NIR CEFR Checker — CEFR text and vocabulary analysis
 
-These chat modes use the shared Groq-backed chat service with mode-specific guidance. They are distinct from the dedicated native NIRON, NIRA and NIRVE workspaces.
+General AI, NIRAS and NIRA AI use the shared Groq-backed chat route. NIR SIM uses its dedicated Cloudflare Worker route. NIR CEFR Checker uses a separate evidence-led CEFR analysis task on that same dedicated NIR SIM Worker; it does not fall back to generic chat. These chat modes remain distinct from the dedicated native NIRON, NIRA and NIRVE workspaces.
 
 ### NIRVO Speaking Intelligence workspace
 
@@ -67,6 +67,7 @@ The NIRVE section is a native Flutter workspace, not an iframe. Its intended fea
 
 - The unified chat uses `GroqAiService` and the Cloudflare Worker route `/api/chat`.
 - NIR SIM uses its own Flutter client service and dedicated Worker route `POST /api/nirsim`, with a server-owned ELT simulation system prompt, CEFR/profile validation and an independently configurable `NIR_SIM_GROQ_MODEL`.
+- NIR CEFR Checker uses the same dedicated NIR SIM Worker endpoint with `task: "cefr_analysis"`, a separate server-owned CEFR analysis prompt, text/vocabulary-list routing, evidence-based A1–C2 analysis and optional target-level comparison. The existing NIR SIM classroom-simulation task and its A1–C1 learner validation remain unchanged.
 - The NIR SIM route does not call or depend on NIRON's `/api/grok`, `/api/vocab` or `/api/dictionary` endpoints. It shares only the secure Worker host and server-side `GROQ_API_KEY`; no provider credential is shipped to the app.
 - NIRON API requests continue to be routed to the existing NIRON service: `/api/grok`, `/api/vocab` and `/api/dictionary`.
 - The shared Worker base URL is configured through `NIRON_API_BASE_URL`; NIR SIM has a dedicated endpoint path and may override its base with `NIR_SIM_API_BASE_URL`.
