@@ -13,7 +13,7 @@
 
 ## Architecture and data boundary
 
-NIRAS is a standalone single-page web application, not a simple prompt/chat screen. It owns its Supabase email/password authentication, refresh-token session, profiles and exam records. Its exam data is stored in the `exams` table; the structured exam body is persisted as JSON under `content.sections`. The original app calls its own same-origin `/api/groq` endpoint and uses the `openai/gpt-oss-120b` model. The serverless route reads `GROQ_API_KEY` from the NIRAS Vercel environment and forwards requests to Groq.
+NIRAS is a standalone single-page web application, not a simple prompt/chat screen. It owns its Supabase email/password authentication, refresh-token session, profiles and exam records. Its exam data is stored in the `exams` table; the structured exam body is persisted as JSON under `content.sections`. The original app calls its own same-origin `/api/groq` endpoint and uses the `openai/gpt-oss-120b` model. The serverless route reads `GROQ_API_KEY` from the NIRAS Vercel environment and forwards requests to Groq. Inside NIR Intelligence, a separate same-origin Vercel proxy maps `/niras/api/groq` back to that unchanged original endpoint.
 
 The integration deliberately keeps the original NIRAS application as the source of truth. NIRAS sign-in, profile, exam library, records, API and provider key are not merged with NIR Intelligence, NIRA, NIRON, NIRVE or NIREV. No NIRAS Supabase schema or existing records are migrated or modified. No provider secret is added to Flutter or the NIR Intelligence repository.
 
@@ -104,9 +104,11 @@ The original Supabase policies/schema are not included in this repository. The b
 
 - Added NIRAS as a dedicated sidebar workspace and module route.
 - Applied the already-approved NIRAS module accent palette; no global theme, sidebar styling or layout redesign was made.
-- On Flutter Web, the original production NIRAS app is embedded in the NIR Intelligence module.
-- On non-web platforms, the module opens the original NIRAS app externally. This preserves browser file selection, OCR dependencies, print/PDF flow and Word downloads instead of providing a reduced in-app clone.
-- The original app continues to call its own `/api/groq` endpoint on its own origin, so no cross-origin API proxy or copied API key is needed.
+- On Flutter Web, the original production NIRAS app is embedded in the NIR Intelligence module through the same-origin `/niras/` route.
+- The Vercel serverless proxy forwards requests to the fixed original NIRAS origin, rewrites only the original app's root-relative manifest, icon, service-worker and Groq API paths, and scopes the original PWA service worker to `/niras/`.
+- The proxy injects a login-first bootstrap into the response at delivery time: it hides the introduction, opens the original `#page-auth` login UI when no NIRAS session exists, and prevents the original landing/back route from bypassing login. The original repository and deployed HTML remain unchanged.
+- On Android, the original app runs in an in-app WebView. The integration handles the Word Blob download through the native share/save sheet and allows the original print popup to use the platform WebView print job. The original app's file input remains in the WebView so the platform file chooser can serve the existing PDF/DOCX/image upload flow.
+- NIRAS continues to use its own Supabase project, session key, exam records and original Groq API. No NIRAS provider key, auth token, exam record or database schema is copied into NIR Intelligence.
 - NIRAS's Supabase identity and exam records remain separate.
 - The old NIRAS shared-chat mode is removed from the new chat-mode picker and the Modes grid routes NIRAS to the dedicated workspace. Existing historical NIRAS chat records remain readable.
 
