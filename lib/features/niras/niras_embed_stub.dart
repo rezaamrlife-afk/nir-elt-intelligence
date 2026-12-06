@@ -39,25 +39,46 @@ class _NirasEmbeddedWorkspaceState extends State<NirasEmbeddedWorkspace> {
 (function () {
   if (window.__nirasNativeExportBridgeInstalled) return;
   window.__nirasNativeExportBridgeInstalled = true;
+
+  var pendingBlobUrls = new Set();
+  var nativeRevokeObjectURL = URL.revokeObjectURL.bind(URL);
+  URL.revokeObjectURL = function (url) {
+    if (pendingBlobUrls.has(url)) return;
+    nativeRevokeObjectURL(url);
+  };
+
   document.addEventListener('click', function (event) {
     var anchor = event.target && event.target.closest
       ? event.target.closest('a[download]') : null;
     if (!anchor || !anchor.href || !anchor.href.startsWith('blob:')) return;
+
     event.preventDefault();
     event.stopImmediatePropagation();
+    var blobUrl = anchor.href;
     var fileName = anchor.download || 'NIRAS-export.doc';
-    fetch(anchor.href).then(function (response) { return response.blob(); })
+    pendingBlobUrls.add(blobUrl);
+
+    fetch(blobUrl).then(function (response) { return response.blob(); })
       .then(function (blob) {
-        var reader = new FileReader();
-        reader.onload = function () {
-          window.flutter_inappwebview.callHandler(
-            'nirasDownloadBlob', fileName, reader.result
-          );
-        };
-        reader.readAsDataURL(blob);
+        return new Promise(function (resolve) {
+          var reader = new FileReader();
+          reader.onload = function () { resolve(reader.result); };
+          reader.onerror = function () { resolve(null); };
+          reader.readAsDataURL(blob);
+        });
+      })
+      .then(function (dataUrl) {
+        if (!dataUrl) throw new Error('Could not read the exported document.');
+        return window.flutter_inappwebview.callHandler(
+          'nirasDownloadBlob', fileName, dataUrl
+        );
       })
       .catch(function (error) {
         console.error('[NIRAS export] Could not prepare the file:', error);
+      })
+      .finally(function () {
+        pendingBlobUrls.delete(blobUrl);
+        nativeRevokeObjectURL(blobUrl);
       });
   }, true);
 })();
