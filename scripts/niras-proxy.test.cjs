@@ -1,5 +1,6 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
+const vm = require('node:vm');
 const nirasProxy = require('../api/niras-proxy.js');
 
 function responseRecorder() {
@@ -46,6 +47,28 @@ test('proxies original NIRAS HTML and forces the original login screen first', a
   assert.match(html, /\/niras\/sw\.js/);
   assert.match(html, /showPage\('auth','login'\)/);
   assert.match(html, /niras-intelligence-bootstrap/);
+  assert.match(html, /niras-intelligence-storage-scope/);
+  assert.ok(html.indexOf('niras-intelligence-storage-scope') < html.indexOf('function showPage'));
+
+  const storageScript = html.match(
+    /<script id="niras-intelligence-storage-scope">([\\s\\S]*?)<\\/script>/
+  )[1];
+  const values = new Map([['flutter.shell.session', 'keep-me']]);
+  const nativeStorage = {
+    get length() { return values.size; },
+    key(index) { return Array.from(values.keys())[index] ?? null; },
+    getItem(key) { return values.has(key) ? values.get(key) : null; },
+    setItem(key, value) { values.set(key, String(value)); },
+    removeItem(key) { values.delete(key); }
+  };
+  const window = { localStorage: nativeStorage };
+  vm.runInNewContext(storageScript, { window, console });
+  window.localStorage.setItem('nir_exam_session', 'niras-session');
+  assert.equal(values.get('__niras_intelligence__:nir_exam_session'), 'niras-session');
+  assert.equal(window.localStorage.getItem('nir_exam_session'), 'niras-session');
+  window.localStorage.clear();
+  assert.equal(values.get('flutter.shell.session'), 'keep-me');
+  assert.equal(values.has('__niras_intelligence__:nir_exam_session'), false);
   assert.equal(res.headers['x-frame-options'], undefined);
   assert.match(res.headers['content-security-policy'], /frame-ancestors 'self'/);
   assert.equal(res.headers['cache-control'], 'no-store, max-age=0');
