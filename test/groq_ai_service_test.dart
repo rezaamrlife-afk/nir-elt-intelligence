@@ -43,6 +43,40 @@ void main() {
     expect(reply.prototype, isFalse);
   });
 
+
+  test('routes NIR CEFR analysis to the dedicated NIR SIM API task', () async {
+    final client = MockClient((request) async {
+      expect(request.method, 'POST');
+      expect(request.url.toString(), 'https://worker.example/api/nirsim');
+      final payload = jsonDecode(request.body) as Map<String, dynamic>;
+      expect(payload['task'], 'cefr_analysis');
+      expect(payload['inputType'], 'Text');
+      expect(payload['targetLevel'], 'C2');
+      final messages = payload['messages'] as List;
+      expect(messages, hasLength(1));
+      expect(messages.single['role'], 'user');
+      expect(messages.single['content'], 'My brother work in a hospital and he like his job.');
+      return http.Response(
+        jsonEncode({'reply': 'Estimated level: A2. Confidence: Moderate.'}),
+        200,
+        headers: {'content-type': 'application/json'},
+      );
+    });
+
+    final service = GroqAiService(client: client, baseUrl: 'https://worker.example/');
+    final reply = await service.send(AiRequest(
+      modeId: 'cefr',
+      prompt: 'My brother work in a hospital and he like his job.',
+      options: 'Input: Text · Compare with: C2',
+      history: [
+        Message(id: 'current', kind: MsgKind.user, text: 'My brother work in a hospital and he like his job.'),
+      ],
+    ));
+
+    expect(reply.text, contains('Estimated level: A2'));
+    expect(reply.prototype, isFalse);
+  });
+
   test('reports non-success Worker responses without exposing credentials', () async {
     final client = MockClient((_) async => http.Response(
       jsonEncode({'error': 'GROQ_API_KEY is not configured on the Worker.'}),
