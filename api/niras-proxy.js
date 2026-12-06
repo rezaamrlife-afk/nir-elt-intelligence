@@ -129,7 +129,7 @@ function injectLoginFirst(source) {
 </script>`;
 
   if (html.includes('</head>')) {
-    html = html.replace('</head>', storageScope + '\\n</head>');
+    html = html.replace('</head>', storageScope + '\n</head>');
   }
 
   const bootstrap = `
