@@ -1,11 +1,11 @@
 import 'package:flutter/material.dart';
 
+import '../../core/nir_toast.dart';
+
 import '../../core/ext.dart';
 
 void _soon(BuildContext context) {
-  ScaffoldMessenger.of(context)
-    ..hideCurrentSnackBar()
-    ..showSnackBar(SnackBar(content: Text(context.t('notAvailable'))));
+  NirToast.info(context, context.t('notAvailable'));
 }
 
 /// Attachments UI. Prototype only: nothing is uploaded or read.
