@@ -89,3 +89,41 @@ test('rejects path traversal instead of forwarding it', async () => {
   assert.equal(res.statusCode, 400);
   assert.match(String(res.body), /Invalid NIRAS path/);
 });
+
+
+test('forwards original Groq POST requests and preserves their JSON body', async (t) => {
+  const previousFetch = global.fetch;
+  t.after(() => { global.fetch = previousFetch; });
+  global.fetch = async (url, init) => {
+    assert.equal(new URL(url).pathname, '/api/groq');
+    assert.equal(init.method, 'POST');
+    assert.equal(init.headers.get('origin'), 'https://niras-nir-academy-ai.vercel.app');
+    assert.equal(Buffer.from(init.body).toString(), '{"prompt":"NIRAS integration test"}');
+    return new Response('{"ok":true}', {
+      status: 200,
+      headers: { 'content-type': 'application/json' }
+    });
+  };
+
+  const req = request('/api/groq', 'POST');
+  req.headers['content-type'] = 'application/json';
+  req[Symbol.asyncIterator] = async function* () {
+    yield Buffer.from('{"prompt":"NIRAS integration test"}');
+  };
+  const res = responseRecorder();
+  await nirasProxy(req, res);
+  assert.equal(res.statusCode, 200);
+  assert.equal(String(res.body), '{"ok":true}');
+});
+
+test('keeps every NIRAS path under the dedicated Vercel prefix', () => {
+  const config = require('../vercel.json');
+  assert.ok(config.rewrites.some((rule) =>
+    rule.source === '/niras/:path*' &&
+    rule.destination === '/api/niras-proxy?path=/:path*'
+  ));
+  assert.ok(config.rewrites.some((rule) =>
+    rule.source === '/niras' &&
+    rule.destination === '/api/niras-proxy?path=/'
+  ));
+});
