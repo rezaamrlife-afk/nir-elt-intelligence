@@ -5,6 +5,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../core/ext.dart';
 import '../../core/nir_toast.dart';
+import '../../core/nir_module_header.dart';
 import '../../data/models.dart';
 import '../../data/modes.dart';
 import '../../services/ai_service.dart';
@@ -314,37 +315,20 @@ $transcript
   }
 
   Widget _header(Color accent) {
-    return Row(
-      children: [
-        Container(
-          width: 48,
-          height: 48,
-          decoration: BoxDecoration(
-            color: accent.withAlpha(22),
-            borderRadius: BorderRadius.circular(15),
-          ),
-          child: Icon(Icons.theater_comedy_rounded, color: accent, size: 25),
+    return NirModuleHeader(
+      title: 'NIR SIM',
+      subtitle: 'AI Teaching Simulator · Practise teaching, reflect on evidence, and develop your classroom skills.',
+      leading: Container(
+        width: 48,
+        height: 48,
+        decoration: BoxDecoration(
+          color: accent.withAlpha(22),
+          borderRadius: BorderRadius.circular(15),
         ),
-        const SizedBox(width: 13),
-        const Expanded(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text('AI Teaching Simulator',
-                  style: TextStyle(fontSize: 20, fontWeight: FontWeight.w800)),
-              SizedBox(height: 3),
-              Text('Practise teaching. Reflect on evidence. Grow with purpose.',
-                  style: TextStyle(fontSize: 12)),
-            ],
-          ),
-        ),
-        if (_busy)
-          const SizedBox(
-            width: 22,
-            height: 22,
-            child: CircularProgressIndicator(strokeWidth: 2),
-          ),
-      ],
+        child: Icon(Icons.theater_comedy_rounded, color: accent, size: 25),
+      ),
+      statusLabel: _busy ? 'WORKING' : 'TEACHER DEVELOPMENT',
+      statusDetail: _busy ? 'AI simulation in progress' : 'CEFR A1–C1 · No separate sign-in',
     );
   }
 
