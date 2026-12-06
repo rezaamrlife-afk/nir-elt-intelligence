@@ -23,7 +23,7 @@ grep -Fq "onPrintRequest" lib/features/niras/niras_embed_stub.dart || fail "Nati
 grep -Fq "niras-intelligence-bootstrap" api/niras-proxy.js || fail "Login-first bootstrap is missing"
 grep -Fq "NIRAS_ORIGIN" api/niras-proxy.js || fail "Original NIRAS origin is not pinned in the proxy"
 grep -Fq "decodedPath.split('/').some((part) => part === '..')" api/niras-proxy.js || fail "Encoded path traversal protection is missing"
-grep -Fq "flutter_inappwebview:" pubspec.yaml || fail "Native in-app WebView dependency is missing"
+grep -Fq "in_app_webview_flutter:" pubspec.yaml || fail "Native in-app WebView dependency is missing"
 grep -Fq "Share.shareXFiles" lib/features/niras/niras_embed_stub.dart || fail "Native Word export sharing is missing"
 grep -Fq "onCreateWindow" lib/features/niras/niras_embed_stub.dart || fail "Native print popup handling is missing"
 grep -Fq '"/niras/:path*"' vercel.json || fail "NIRAS proxy rewrite is missing"
