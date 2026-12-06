@@ -100,6 +100,11 @@ class _NirSimScreenState extends State<NirSimScreen> {
         text: turn['text'] ?? '',
       ));
     }
+    messages.add(Message(
+      id: 'sim-prompt-${DateTime.now().microsecondsSinceEpoch}',
+      kind: MsgKind.user,
+      text: prompt,
+    ));
     final reply = await context.app.ai.send(AiRequest(
       modeId: 'sim',
       prompt: prompt,
@@ -187,7 +192,7 @@ Teaching goals:
 ${_goals.asMap().entries.map((e) => '${e.key + 1}. ${e.value}').join('\n')}
 Respond only as the student to the teacher's latest message. Use natural English at CEFR $_level, with realistic questions, misunderstandings or errors appropriate to $_studentProfile. Do not give the teacher feedback or reveal evaluation criteria. Keep the response to 1–3 sentences unless the teacher asks for a longer task.
 Teacher's latest message: $text
-''', history: _turns);
+''', history: _turns.take(_turns.length - 1).toList());
       setState(() => _turns.add({'role': 'student', 'text': response}));
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (_scroll.hasClients) {
@@ -204,7 +209,7 @@ Teacher's latest message: $text
   }
 
   int _words(String value) =>
-      RegExp(r"\b[\p{L}\p{N}’'-]+\b", unicode: true).allMatches(value).length;
+      RegExp(r"\b[\w’'-]+\b").allMatches(value).length;
 
   int get _teacherWords => _turns
       .where((t) => t['role'] == 'teacher')
@@ -636,6 +641,16 @@ $transcript
                   tooltip: 'View report',
                   icon: const Icon(Icons.open_in_new_rounded),
                   onPressed: () => setState(() {
+                    _topic.text = (session['topic'] ?? '').toString();
+                    _level = (session['level'] ?? 'B1').toString();
+                    final savedProfile = (session['profile'] ?? 'Curious Adult').toString();
+                    _profile = _profiles.contains(savedProfile) ? savedProfile : 'Custom learner';
+                    _customProfile.text = _profile == 'Custom learner' ? savedProfile : '';
+                    _turns
+                      ..clear()
+                      ..addAll((session['transcript'] as List? ?? const [])
+                          .whereType<Map>()
+                          .map((e) => Map<String, String>.from(e)));
                     _report = (session['report'] ?? '').toString();
                     _phase = _SimPhase.report;
                   }),
