@@ -30,7 +30,9 @@ class ModesScreen extends StatelessWidget {
           itemCount: kModes.length,
           itemBuilder: (_, i) {
             final m = kModes[i];
-            final active = app.current.modeId == m.id;
+            final active = m.id == 'sim'
+                ? app.section == Section.nirsim
+                : app.current.modeId == m.id;
             final modeAccent = NirModulePalettes.accentForModeId(m.id, Theme.of(context).brightness, m.color);
             return DecoratedBox(
               decoration: BoxDecoration(
