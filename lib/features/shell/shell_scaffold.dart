@@ -137,9 +137,9 @@ class Sidebar extends StatelessWidget {
       ('nirvo', Icons.mic_rounded, 'NIRVO'),
       ('nirve', Icons.edit_note_rounded, 'NIRVE'),
       ('nirev', Icons.fact_check_rounded, 'NIREV'),
+      ('niras', Icons.quiz_rounded, 'NIRAS'),
     ];
     final tools = <(String, IconData, String)>[
-      ('niras', Icons.quiz_rounded, 'NIRAS'),
       ('sim', Icons.forum_rounded, 'NIR SIM'),
       ('cefr', Icons.school_rounded, 'NIR CEFR Checker'),
     ];
@@ -219,7 +219,7 @@ class Sidebar extends StatelessWidget {
                         _go(context, () => app.setSection(Section.history)),
                   ),
                 ),
-                sectionTitle(labels.coreModules, count: '05'),
+                sectionTitle(labels.coreModules, count: '06'),
                 for (final item in coreModules)
                   moduleTile(
                     icon: item.$2,
@@ -230,6 +230,7 @@ class Sidebar extends StatelessWidget {
                       'niron' => Section.niron,
                       'nirvo' => Section.nirvo,
                       'nirve' => Section.nirve,
+                      'niras' => Section.niras,
                       _ => Section.nirev,
                     },
                     onTap: () => app.setSection(switch (item.$1) {
@@ -237,10 +238,11 @@ class Sidebar extends StatelessWidget {
                       'niron' => Section.niron,
                       'nirvo' => Section.nirvo,
                       'nirve' => Section.nirve,
+                      'niras' => Section.niras,
                       _ => Section.nirev,
                     }),
                   ),
-                sectionTitle(labels.specializedTools, count: '03'),
+                sectionTitle(labels.specializedTools, count: '02'),
                 for (final item in tools)
                   moduleTile(
                     icon: item.$2,
