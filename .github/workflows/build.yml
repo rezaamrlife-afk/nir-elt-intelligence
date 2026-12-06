@@ -38,6 +38,8 @@ jobs:
         run: bash scripts/verify-nirvo-integration.sh
       - name: Run NIREV integration parity checks
         run: bash scripts/verify-nirev-original-parity.sh
+      - name: Test NIRAS same-origin proxy and login-first bootstrap
+        run: node --test scripts/niras-proxy.test.cjs
       - name: Run NIRAS integration checks
         run: bash scripts/verify-niras-integration.sh
 
