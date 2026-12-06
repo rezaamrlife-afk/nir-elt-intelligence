@@ -236,10 +236,10 @@ Scenario: $_scenario
 CEFR level: $_level
 Teaching goals:
 ${_goals.asMap().entries.map((e) => '${e.key + 1}. ${e.value}').join('\n')}
-Measured transcript metrics: teacher words = $_teacherWords; student words = $_studentWords; teacher talk share = $_teacherTalkPercent%; teacher turns = $_exchangeCount.
+Measured text metrics: teacher words = $_teacherWords; student words = $_studentWords; teacher word share = $_teacherTalkPercent%; teacher turns = $_exchangeCount. This is a text-based proxy, not elapsed audio speaking time.
 Write a useful report with these headings:
 1. Overall teaching evaluation (score out of 100, with a short justification)
-2. Teacher talk time (use the supplied measured share; explain balance, do not invent timing)
+2. Teacher talk balance (use the supplied word-share proxy; explicitly state that elapsed audio speaking time was not measured)
 3. Strengths (cite concrete teacher utterances)
 4. Areas for development (cite concrete evidence)
 5. Pedagogical dimensions: interaction quality, elicitation, CCQs, error correction, engagement, classroom management and CEFR alignment. Mark dimensions as observed, partly observed or not evidenced; never assume an unobserved action occurred.
@@ -249,7 +249,7 @@ Write a useful report with these headings:
 Be candid. Do not fabricate transcript events, student progress or evidence.
 TRANSCRIPT:
 $transcript
-''', history: _turns);
+''');
       final session = <String, dynamic>{
         'id': DateTime.now().microsecondsSinceEpoch.toString(),
         'topic': _topic.text.trim(),
@@ -482,7 +482,7 @@ $transcript
                   ],
                 ),
                 const SizedBox(height: 10),
-                Text('Teacher talk share: $_teacherTalkPercent%  ·  Exchanges: $_exchangeCount',
+                Text('Teacher word share: $_teacherTalkPercent%  ·  Exchanges: $_exchangeCount',
                     style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant, fontSize: 12)),
               ],
             ),
@@ -586,7 +586,7 @@ $transcript
                   spacing: 10,
                   runSpacing: 8,
                   children: [
-                    _metric('Teacher talk', '$_teacherTalkPercent%'),
+                    _metric('Teacher word share', '$_teacherTalkPercent%'),
                     _metric('Teacher turns', '$_exchangeCount'),
                     _metric('Teacher words', '$_teacherWords'),
                     _metric('Student words', '$_studentWords'),
@@ -630,13 +630,15 @@ $transcript
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             const Text('Recent simulations', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700)),
+            const SizedBox(height: 3),
+            Text('Saved on this device', style: TextStyle(fontSize: 11, color: Theme.of(context).colorScheme.onSurfaceVariant)),
             const SizedBox(height: 8),
             for (final session in _sessions.take(8))
               ListTile(
                 contentPadding: EdgeInsets.zero,
                 leading: const Icon(Icons.history_rounded),
                 title: Text((session['topic'] ?? 'Teaching simulation').toString()),
-                subtitle: Text('${session['level'] ?? ''} · ${session['profile'] ?? ''} · TTT ${session['teacherTalk'] ?? 0}%'),
+                subtitle: Text('${session['level'] ?? ''} · ${session['profile'] ?? ''} · Word share ${session['teacherTalk'] ?? 0}%'),
                 trailing: IconButton(
                   tooltip: 'View report',
                   icon: const Icon(Icons.open_in_new_rounded),
