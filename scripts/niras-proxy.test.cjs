@@ -137,6 +137,7 @@ test('forwards original Groq POST requests and preserves their JSON body', async
   await nirasProxy(req, res);
   assert.equal(res.statusCode, 200);
   assert.equal(String(res.body), '{"ok":true}');
+  assert.equal(res.headers['cache-control'], 'no-store');
 });
 
 test('keeps every NIRAS path under the dedicated Vercel prefix', () => {
