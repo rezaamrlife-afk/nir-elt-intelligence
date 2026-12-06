@@ -169,7 +169,7 @@ class _NirasEmbeddedWorkspaceState extends State<NirasEmbeddedWorkspace> {
     try {
       final allowMultiple = request.mode == ShowFileChooserRequestMode.OPEN_MULTIPLE;
       final extensions = _extensionsForAcceptTypes(request.acceptTypes);
-      final result = await FilePicker.pickFiles(
+      final result = await FilePicker.platform.pickFiles(
         allowMultiple: allowMultiple,
         type: extensions.isEmpty ? FileType.any : FileType.custom,
         allowedExtensions: extensions.isEmpty ? null : extensions,
