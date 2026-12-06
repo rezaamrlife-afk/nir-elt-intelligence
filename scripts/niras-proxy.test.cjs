@@ -1,0 +1,91 @@
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const nirasProxy = require('../api/niras-proxy.js');
+
+function responseRecorder() {
+  return {
+    statusCode: 0,
+    headers: {},
+    body: undefined,
+    setHeader(name, value) { this.headers[name.toLowerCase()] = value; },
+    end(value) { this.body = value; }
+  };
+}
+
+function request(path, method = 'GET') {
+  return {
+    method,
+    url: '/api/niras-proxy?path=' + encodeURIComponent(path),
+    query: { path },
+    headers: { host: 'nir-elt-intelligence.vercel.app', accept: '*/*' },
+    async *[Symbol.asyncIterator]() {}
+  };
+}
+
+test('proxies original NIRAS HTML and forces the original login screen first', async (t) => {
+  const previousFetch = global.fetch;
+  t.after(() => { global.fetch = previousFetch; });
+  global.fetch = async (url) => {
+    assert.equal(new URL(url).origin, 'https://niras-nir-academy-ai.vercel.app');
+    assert.equal(new URL(url).pathname, '/');
+    return new Response(
+      '<html><head><link rel="manifest" href="/manifest.json"></head><body>' +
+      '<div id="intro-overlay"></div><div id="page-landing" class="page active"></div>' +
+      '<div id="page-auth" class="page"></div><script>function showPage(){}; const sb={restoreSession(){return false}};</script>' +
+      '<script>fetch(\'/api/groq\'); navigator.serviceWorker.register(\'/sw.js\');</script></body></html>',
+      { headers: { 'content-type': 'text/html; charset=utf-8', 'x-frame-options': 'DENY' } }
+    );
+  };
+
+  const res = responseRecorder();
+  await nirasProxy(request('/'), res);
+  const html = String(res.body);
+  assert.equal(res.statusCode, 200);
+  assert.match(html, /href="\/niras\/manifest\.json"/);
+  assert.match(html, /\/niras\/api\/groq/);
+  assert.match(html, /\/niras\/sw\.js/);
+  assert.match(html, /showPage\('auth','login'\)/);
+  assert.match(html, /niras-intelligence-bootstrap/);
+  assert.equal(res.headers['x-frame-options'], undefined);
+  assert.match(res.headers['content-security-policy'], /frame-ancestors 'self'/);
+  assert.equal(res.headers['cache-control'], 'no-store, max-age=0');
+});
+
+test('rewrites the original PWA manifest and service-worker scope', async (t) => {
+  const previousFetch = global.fetch;
+  t.after(() => { global.fetch = previousFetch; });
+  global.fetch = async (url) => {
+    const path = new URL(url).pathname;
+    if (path === '/manifest.json') {
+      return new Response(JSON.stringify({
+        start_url: '/', scope: '/', icons: [{ src: '/icons/icon-192x192.png' }],
+        shortcuts: [{ url: '/?action=new', icons: [{ src: '/icons/icon-192x192.png' }] }]
+      }), { headers: { 'content-type': 'application/json' } });
+    }
+    return new Response("const CACHE_NAME = 'niras-ai-v1'; const A = ['/','/index.html']; if (url.pathname.startsWith('/api/')) return;", {
+      headers: { 'content-type': 'application/javascript' }
+    });
+  };
+
+  const manifestRes = responseRecorder();
+  await nirasProxy(request('/manifest.json'), manifestRes);
+  const manifest = JSON.parse(String(manifestRes.body));
+  assert.equal(manifest.start_url, '/niras/');
+  assert.equal(manifest.scope, '/niras/');
+  assert.equal(manifest.icons[0].src, '/niras/icons/icon-192x192.png');
+  assert.equal(manifest.shortcuts[0].url, '/niras/?action=new');
+
+  const swRes = responseRecorder();
+  await nirasProxy(request('/sw.js'), swRes);
+  const sw = String(swRes.body);
+  assert.match(sw, /niras-ai-intelligence-v2/);
+  assert.match(sw, /'\/niras\/'/);
+  assert.match(sw, /startsWith\('\/niras\/api\/'\)/);
+});
+
+test('rejects path traversal instead of forwarding it', async () => {
+  const res = responseRecorder();
+  await nirasProxy(request('/%2e%2e/api/groq'), res);
+  assert.equal(res.statusCode, 400);
+  assert.match(String(res.body), /Invalid NIRAS path/);
+});
