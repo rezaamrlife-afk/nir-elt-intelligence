@@ -184,7 +184,7 @@ function rewriteCsp(value) {
 }
 
 module.exports = async function nirasProxy(req, res) {
-  if (!['GET', 'HEAD', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'].includes(req.method)) {
+  if (!['GET', 'HEAD', 'POST', 'OPTIONS'].includes(req.method)) {
     return sendError(res, 405, 'Method not allowed.');
   }
 
@@ -278,6 +278,10 @@ module.exports = async function nirasProxy(req, res) {
         }
       } catch (_) {}
     }
+  }
+
+  if (upstreamUrl.pathname === '/api/groq') {
+    responseHeaders.set('cache-control', 'no-store');
   }
 
   if (contentType.includes('text/html') &&
