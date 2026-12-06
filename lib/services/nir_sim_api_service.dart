@@ -165,18 +165,7 @@ class NirSimApiService {
     if (baseUrl.isEmpty) {
       throw const NirSimApiException('The NIR SIM API endpoint is not configured.');
     }
-    final uri = Uri.parse(baseUrl.replaceFirst(RegExp(r'/+
-}
-
-class NirSimApiException implements Exception {
-  const NirSimApiException(this.message);
-
-  final String message;
-
-  @override
-  String toString() => message;
-}
-), '') + '/api/nirsim');
+    final uri = Uri.parse(baseUrl.replaceFirst(RegExp(r'/+$'), '') + '/api/nirsim');
     final headers = <String, String>{
       'Content-Type': 'application/json',
       'Accept': 'application/json',
