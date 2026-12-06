@@ -51,7 +51,7 @@ test('proxies original NIRAS HTML and forces the original login screen first', a
   assert.ok(html.indexOf('niras-intelligence-storage-scope') < html.indexOf('function showPage'));
 
   const storageScript = html.match(
-    /<script id="niras-intelligence-storage-scope">([\\s\\S]*?)<\\/script>/
+    /<script id="niras-intelligence-storage-scope">([\s\S]*?)<\/script>/
   )[1];
   const values = new Map([['flutter.shell.session', 'keep-me']]);
   const nativeStorage = {
