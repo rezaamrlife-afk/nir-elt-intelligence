@@ -2,6 +2,8 @@ import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
+
+import '../../core/nir_toast.dart';
 import '../../core/nir_module_header.dart';
 import 'package:flutter_tts/flutter_tts.dart';
 import 'package:url_launcher/url_launcher.dart';
@@ -147,9 +149,7 @@ class _NironScreenState extends State<NironScreen> {
     final uri = Uri.parse('https://nir-elt-intelligence.vercel.app/niron/');
     final opened = await launchUrl(uri, mode: LaunchMode.platformDefault);
     if (!opened && mounted) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Unable to open the full NIRON workspace.')),
-      );
+      NirToast.error(context, 'Unable to open the full NIRON workspace.');
     }
   }
 
@@ -169,9 +169,7 @@ class _NironScreenState extends State<NironScreen> {
       await _tts.speak(value);
     } catch (_) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Speech is not available on this device.')),
-        );
+        NirToast.warning(context, 'Speech is not available on this device.');
       }
     }
   }
@@ -586,9 +584,7 @@ class _NironScreenState extends State<NironScreen> {
               onPressed: () async {
                 await _localStore.saveGrammarNote(title: _topic.text, analysis: _coreOutput!);
                 if (mounted) {
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    const SnackBar(content: Text('Grammar analysis saved in NIR Intelligence.')),
-                  );
+                  NirToast.success(context, 'Grammar analysis saved in NIR Intelligence.');
                 }
               },
               icon: const Icon(Icons.bookmark_add_outlined),
@@ -770,9 +766,7 @@ class _NironScreenState extends State<NironScreen> {
               onPressed: () async {
                 await _localStore.addVocabulary(word, cefr: _cefr);
                 if (!mounted) return;
-                ScaffoldMessenger.of(context).showSnackBar(
-                  const SnackBar(content: Text('Saved to your NIR Intelligence Learning Lab.')),
-                );
+                NirToast.success(context, 'Saved to your NIR Intelligence Learning Lab.');
               },
               icon: const Icon(Icons.bookmark_add_outlined),
               label: const Text('Add to Learning Lab'),
@@ -1535,7 +1529,7 @@ class _NironScreenState extends State<NironScreen> {
             final count = await _localStore.importBackup(_backupImport.text);
             if (!mounted) return;
             setState(() {});
-            ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Restored $count new records. Existing local data was kept.')));
+            NirToast.success(context, 'Restored $count new records. Existing local data was kept.');
           } on FormatException catch (error) {
             setState(() => _error = error.message);
           } catch (_) {
