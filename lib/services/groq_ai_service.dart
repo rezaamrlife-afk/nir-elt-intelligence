@@ -5,6 +5,7 @@ import 'package:http/http.dart' as http;
 import '../data/models.dart';
 import 'ai_service.dart';
 import 'niron_api_service.dart';
+import 'nir_sim_api_service.dart';
 
 /// Calls the NIR Intelligence chat route on the Cloudflare Worker.
 /// Provider credentials remain server-side in the Worker secret.
@@ -21,6 +22,8 @@ class GroqAiService implements AiService {
 
   @override
   Future<AiReply> send(AiRequest request) async {
+    if (request.modeId == 'cefr') return _sendCefr(request);
+
     final baseUrl = _baseUrl ?? NironApiService.baseUrl;
     if (baseUrl.isEmpty) {
       throw const AiServiceException(
@@ -93,6 +96,44 @@ class GroqAiService implements AiService {
       throw const AiServiceException('The AI model returned an empty response.');
     }
     return AiReply(text: answer, prototype: false);
+  }
+
+
+  Future<AiReply> _sendCefr(AiRequest request) async {
+    String selected(String label) {
+      final match = RegExp(
+        '(?:^|·)\\s*${RegExp.escape(label)}:\\s*([^·]+)',
+      ).firstMatch(request.options);
+      return match?.group(1)?.trim() ?? '';
+    }
+
+    final inputType = selected('Input');
+    final compareLevel = selected('Compare with');
+    final history = request.history
+        .where((m) => m.kind == MsgKind.user || m.kind == MsgKind.assistant)
+        .toList();
+    // AppState includes the current user message in history; the API appends it once.
+    if (history.isNotEmpty &&
+        history.last.kind == MsgKind.user &&
+        history.last.text.trim() == request.prompt.trim()) {
+      history.removeLast();
+    }
+
+    final api = NirSimApiService(client: _client, baseUrl: _baseUrl);
+    try {
+      final answer = await api.analyzeCefr(
+        text: request.prompt,
+        inputType: inputType.isEmpty ? 'Text' : inputType,
+        targetLevel: compareLevel.isEmpty ? null : compareLevel,
+        history: history.map((m) => {
+          'role': m.kind == MsgKind.user ? 'user' : 'assistant',
+          'text': m.text,
+        }).toList(),
+      );
+      return AiReply(text: answer, prototype: false);
+    } on NirSimApiException catch (error) {
+      throw AiServiceException(error.message);
+    }
   }
 
   String _systemPrompt(AiRequest request) {
