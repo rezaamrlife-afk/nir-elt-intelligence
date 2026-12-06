@@ -12,15 +12,15 @@ This Worker is the existing bridge used by the production NIR Intelligence app:
 2. Open the existing Worker named **niron-api-bridge**.
 3. Replace its script with the complete contents of [`src/index.js`](./src/index.js), then save and deploy.
    - Or, from this folder, run `npx wrangler deploy`. The `wrangler.toml` in this folder targets the existing Worker name.
-4. In the Worker’s **Settings → Variables and Secrets**, verify that a secret named `GROQ_API_KEY` exists. It is used only by the new `POST /api/chat` route. Set it to the same existing Groq API key used by the original NIRON server; do not paste it into source code, GitHub, or the Flutter app.
-5. Confirm the deployment is active.
+4. In the Worker’s **Settings → Variables and Secrets**, verify that a secret named `GROQ_API_KEY` exists. It is used server-side by `POST /api/chat` and `POST /api/nirsim`. Do not paste it into source code, GitHub, or the Flutter app.
+5. Optionally set `NIR_SIM_GROQ_MODEL` to a model supported by the Groq Chat Completions API. If unset, NIR SIM uses the existing default model.
+6. Confirm the deployment is active.
 
 ## Routes
 
-- `POST /api/grok` — forwards to the existing NIRON Vercel API.
-- `POST /api/vocab` — forwards to the existing NIRON Vercel API.
-- `POST /api/dictionary` — forwards to the existing NIRON Vercel API.
-- `POST /api/chat` — uses the Worker-side `GROQ_API_KEY` secret for NIR Intelligence chat.
+- `POST /api/grok`, `/api/vocab`, `/api/dictionary` — forward to the existing NIRON Vercel API.
+- `POST /api/chat` — uses the Worker-side `GROQ_API_KEY` secret for shared NIR Intelligence chat.
+- `POST /api/nirsim` — dedicated NIR SIM teaching-simulation API, with its own system prompt and optional `NIR_SIM_GROQ_MODEL` setting.
 
 The first three routes continue to use the original NIRON server environment and its existing Groq key. The chat route requires the Worker secret because it calls Groq directly. No provider key is included in the web app.
 
