@@ -60,6 +60,78 @@ function injectLoginFirst(source) {
     .replaceAll('"/api/groq"', '"/niras/api/groq"')
     .replaceAll("register('/sw.js'", "register('/niras/sw.js'");
 
+  const storageScope = `
+<script id="niras-intelligence-storage-scope">
+(function () {
+  try {
+    var nativeStorage = window.localStorage;
+    var prefix = '__niras_intelligence__:';
+    function scopedKeys() {
+      var result = [];
+      for (var index = 0; index < nativeStorage.length; index++) {
+        var key = nativeStorage.key(index);
+        if (key && key.indexOf(prefix) === 0) result.push(key);
+      }
+      return result;
+    }
+    var scopedStorage = new Proxy({}, {
+      get: function (_, property) {
+        if (property === 'length') return scopedKeys().length;
+        if (property === 'key') return function (index) {
+          var key = scopedKeys()[Number(index)];
+          return key ? key.slice(prefix.length) : null;
+        };
+        if (property === 'getItem') return function (key) {
+          return nativeStorage.getItem(prefix + String(key));
+        };
+        if (property === 'setItem') return function (key, value) {
+          nativeStorage.setItem(prefix + String(key), String(value));
+        };
+        if (property === 'removeItem') return function (key) {
+          nativeStorage.removeItem(prefix + String(key));
+        };
+        if (property === 'clear') return function () {
+          scopedKeys().forEach(function (key) { nativeStorage.removeItem(key); });
+        };
+        if (typeof property === 'string') {
+          return nativeStorage.getItem(prefix + property);
+        }
+        return undefined;
+      },
+      set: function (_, property, value) {
+        if (typeof property !== 'string') return false;
+        nativeStorage.setItem(prefix + property, String(value));
+        return true;
+      },
+      deleteProperty: function (_, property) {
+        if (typeof property !== 'string') return false;
+        nativeStorage.removeItem(prefix + property);
+        return true;
+      },
+      ownKeys: function () {
+        return scopedKeys().map(function (key) { return key.slice(prefix.length); });
+      },
+      getOwnPropertyDescriptor: function (_, property) {
+        if (typeof property !== 'string') return undefined;
+        var value = nativeStorage.getItem(prefix + property);
+        return value === null ? undefined : {
+          configurable: true, enumerable: true, writable: true, value: value
+        };
+      }
+    });
+    Object.defineProperty(window, 'localStorage', {
+      configurable: true, value: scopedStorage
+    });
+  } catch (error) {
+    console.error('[NIRAS integration] Storage isolation could not be enabled:', error);
+  }
+})();
+</script>`;
+
+  if (html.includes('</head>')) {
+    html = html.replace('</head>', storageScope + '\\n</head>');
+  }
+
   const bootstrap = `
 <script id="niras-intelligence-bootstrap">
 (function () {
