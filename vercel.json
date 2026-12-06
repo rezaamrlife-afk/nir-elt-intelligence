@@ -20,5 +20,10 @@
       "source": "/nirev-api/:path*",
       "destination": "https://nirev-nir-academy-ai.vercel.app/api/:path*"
     }
-  ]
+  ],
+  "functions": {
+    "api/niras-proxy.js": {
+      "maxDuration": 60
+    }
+  }
 }
