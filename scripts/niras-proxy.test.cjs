@@ -45,7 +45,7 @@ test('proxies original NIRAS HTML and forces the original login screen first', a
   assert.match(html, /href="\/niras\/manifest\.json"/);
   assert.match(html, /\/niras\/api\/groq/);
   assert.match(html, /\/niras\/sw\.js/);
-  assert.match(html, /showPage\('auth','login'\)/);
+  assert.match(html, /window\.showPage\('auth', 'login'\)/);
   assert.match(html, /niras-intelligence-bootstrap/);
   assert.match(html, /niras-intelligence-storage-scope/);
   assert.ok(html.indexOf('niras-intelligence-storage-scope') < html.indexOf('function showPage'));
