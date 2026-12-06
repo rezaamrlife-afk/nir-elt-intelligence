@@ -502,6 +502,54 @@ class _NirvoScreenState extends State<NirvoScreen> {
     _NirvoTab.account => Icons.person_outline_rounded,
   };
 
+  Widget _shellHeaderTitle() {
+    final accent = Theme.of(context).colorScheme.primary;
+    return Semantics(
+      label: 'NIRVO | Speaking Intelligence',
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Container(
+            width: 34,
+            height: 34,
+            decoration: BoxDecoration(
+              shape: BoxShape.circle,
+              color: accent.withAlpha(18),
+              border: Border.all(color: accent.withAlpha(105)),
+            ),
+            alignment: Alignment.center,
+            child: Text(
+              'N',
+              style: TextStyle(
+                color: accent,
+                fontSize: 19,
+                fontWeight: FontWeight.w800,
+                letterSpacing: .5,
+              ),
+            ),
+          ),
+          const SizedBox(width: 10),
+          Flexible(
+            child: RichText(
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              text: TextSpan(
+                style: DefaultTextStyle.of(context).style.copyWith(fontSize: 17),
+                children: [
+                  TextSpan(
+                    text: 'NIRVO',
+                    style: TextStyle(color: accent, fontWeight: FontWeight.w800),
+                  ),
+                  const TextSpan(text: '  |  Speaking Intelligence'),
+                ],
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
   Widget _workspaceHeader() {
     final accent = Theme.of(context).colorScheme.primary;
     return NirModuleHeader(
@@ -1164,7 +1212,7 @@ class _NirvoScreenState extends State<NirvoScreen> {
             ),
           )
         : ShellScaffold(
-        title: 'NIRVO | Speaking Intelligence',
+        titleWidget: _shellHeaderTitle(),
         body: SafeArea(
           child: Column(children: [
           Padding(
