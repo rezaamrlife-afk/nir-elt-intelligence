@@ -5,6 +5,10 @@
   "outputDirectory": "build/web",
   "rewrites": [
     {
+      "source": "/niras/",
+      "destination": "/api/niras-proxy?path=/"
+    },
+    {
       "source": "/niras",
       "destination": "/api/niras-proxy?path=/"
     },
