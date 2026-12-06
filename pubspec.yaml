@@ -25,7 +25,7 @@ dependencies:
   in_app_webview_flutter: ^1.0.0
   share_plus: ^10.1.4
   cross_file: ^0.3.4+2
-  file_picker: ^11.0.3
+  file_picker: ^10.3.11
 
 dev_dependencies:
   flutter_test:
