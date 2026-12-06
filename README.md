@@ -25,6 +25,14 @@ NIRAS is surfaced as a dedicated module using the original production applicatio
 
 On Flutter Web, the original NIRAS app is embedded in the NIRAS section. On non-web platforms, the section opens the original app externally so file selection, OCR dependencies, print/PDF and Word downloads retain their full browser behavior.
 
+### NIRAS Exam Authoring workspace
+
+- The original NIRAS application is embedded as a dedicated NIR Intelligence module on Web and Android; it is not duplicated or redesigned as a new Flutter exam builder.
+- A same-origin Vercel proxy serves the original NIRAS app under `/niras/`, scopes its manifest/service worker to that path, and routes its original `/api/groq` requests back to the original NIRAS Vercel API.
+- The integration proxy injects a login-first entry into the served response and skips the original introduction/landing screen. The original NIRAS repository and source HTML are not modified.
+- NIRAS retains its original Supabase sign-in, profiles, exam library and records. Its Groq key remains in the original NIRAS Vercel environment; no key or exam data is copied into NIR Intelligence.
+- Android uses an in-app WebView, supports the original document upload flow, routes Word Blob exports to the native share/save sheet, and handles the original print popup through the WebView print job.
+
 ### NIRVO Speaking Intelligence workspace
 
 - Native Flutter workspace inside NIR Intelligence; the original standalone NIRVO application remains unchanged.
@@ -66,7 +74,7 @@ The NIRVE section is a native Flutter workspace, not an iframe. Its intended fea
 
 ## AI and API architecture
 
-- The unified chat uses `GroqAiService` and the Cloudflare Worker route `/api/chat`.
+- The unified chat uses `GroqAiService` and the Cloudflare Worker route `/api/chat`. NIRAS AI authoring requests are kept on the original NIRAS `/api/groq` service through the isolated `/niras/` same-origin proxy.
 - NIR SIM uses its own Flutter client service and dedicated Worker route `POST /api/nirsim`, with a server-owned ELT simulation system prompt, CEFR/profile validation and an independently configurable `NIR_SIM_GROQ_MODEL`.
 - NIR CEFR Checker uses the same dedicated NIR SIM Worker endpoint with `task: "cefr_analysis"`, a separate server-owned CEFR analysis prompt, text/vocabulary-list routing, evidence-based A1–C2 analysis and optional target-level comparison. The existing NIR SIM classroom-simulation task and its A1–C1 learner validation remain unchanged.
 - The NIR SIM route does not call or depend on NIRON's `/api/grok`, `/api/vocab` or `/api/dictionary` endpoints. It shares only the secure Worker host and server-side `GROQ_API_KEY`; no provider credential is shipped to the app.
