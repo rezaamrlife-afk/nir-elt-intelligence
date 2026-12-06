@@ -71,7 +71,7 @@ test('proxies original NIRAS HTML and forces the original login screen first', a
   assert.equal(values.has('__niras_intelligence__:nir_exam_session'), false);
 
   const loginScript = html.match(
-    /<script id="niras-intelligence-bootstrap">([\\s\\S]*?)<\\/script>/
+    /<script id="niras-intelligence-bootstrap">([\s\S]*?)<\/script>/
   )[1];
   const calls = [];
   const introClasses = [];
