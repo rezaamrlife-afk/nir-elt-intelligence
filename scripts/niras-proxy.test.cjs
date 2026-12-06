@@ -69,6 +69,34 @@ test('proxies original NIRAS HTML and forces the original login screen first', a
   window.localStorage.clear();
   assert.equal(values.get('flutter.shell.session'), 'keep-me');
   assert.equal(values.has('__niras_intelligence__:nir_exam_session'), false);
+
+  const loginScript = html.match(
+    /<script id="niras-intelligence-bootstrap">([\\s\\S]*?)<\\/script>/
+  )[1];
+  const calls = [];
+  const introClasses = [];
+  const browserWindow = {
+    showPage(name, tab) { calls.push([name, tab]); }
+  };
+  const browserDocument = {
+    readyState: 'complete',
+    getElementById() {
+      return { classList: { add: (value) => introClasses.push(value) } };
+    }
+  };
+  const scopedWrites = [];
+  vm.runInNewContext(loginScript, {
+    window: browserWindow,
+    document: browserDocument,
+    localStorage: { setItem: (key, value) => scopedWrites.push([key, value]) },
+    sb: { restoreSession: () => false },
+    console
+  });
+  assert.deepEqual(calls, [['auth', 'login']]);
+  assert.deepEqual(introClasses, ['hidden']);
+  assert.deepEqual(scopedWrites, [['niras_intro_seen_v1', '1']]);
+  browserWindow.showPage('landing');
+  assert.deepEqual(calls[1], ['auth', 'login']);
   assert.equal(res.headers['x-frame-options'], undefined);
   assert.match(res.headers['content-security-policy'], /frame-ancestors 'self'/);
   assert.equal(res.headers['cache-control'], 'no-store, max-age=0');
