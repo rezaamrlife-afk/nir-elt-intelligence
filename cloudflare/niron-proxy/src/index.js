@@ -99,7 +99,7 @@ export default {
           "Follow the task in the latest user message. During classroom role-play, speak only as the learner, remain consistent, use natural English at the selected CEFR level, and do not coach the teacher or expose evaluation criteria.",
           "When asked to evaluate a lesson, act as a rigorous ELT teacher educator. Use only the supplied transcript and metrics, distinguish observed from unobserved teaching behaviours, and never invent utterances, progress, scores, or evidence.",
           "Always be transparent about uncertainty. Output in English.",
-        ].join("\\n"),
+        ].join("\n"),
       }];
 
       let chars = 0;
