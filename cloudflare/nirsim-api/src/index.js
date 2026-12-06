@@ -1,8 +1,10 @@
 const ALLOWED_ORIGINS = new Set([
   "https://nir-elt-intelligence.vercel.app",
-  "https://nir-elt-intelligence-git-fix-n-01ef84-rezaamrlife-afks-projects.vercel.app",
   "https://rezaamrlife-afk.github.io",
 ]);
+const isAllowedOrigin = (origin) =>
+  ALLOWED_ORIGINS.has(origin) ||
+  /^https:\/\/nir-elt-intelligence-[a-z0-9-]+-rezaamrlife-afks-projects\.vercel\.app$/i.test(origin);
 const GROQ_MODEL = "openai/gpt-oss-120b";
 const MAX_CHAT_CHARS = 20000;
 const MAX_BODY_BYTES = 24 * 1024;
@@ -27,7 +29,7 @@ function jsonError(message, status, origin) {
 export default {
   async fetch(request, env) {
     const origin = request.headers.get("Origin") || "";
-    if (!ALLOWED_ORIGINS.has(origin)) return new Response("Forbidden origin", { status: 403 });
+    if (!isAllowedOrigin(origin)) return new Response("Forbidden origin", { status: 403 });
 
     const url = new URL(request.url);
     if (url.pathname !== "/api/nirsim") return new Response("Not found", { status: 404, headers: cors(origin) });
