@@ -147,6 +147,17 @@ class NirSimApiService {
     }
     messages.add({'role': 'user', 'content': cleanText});
 
+    var totalChars = messages.fold<int>(
+      0,
+      (total, message) => total + message['content']!.length,
+    );
+    while (totalChars > 20000 && messages.length > 1) {
+      totalChars -= messages.removeAt(0)['content']!.length;
+    }
+    if (totalChars > 20000) {
+      throw const NirSimApiException('This CEFR conversation is too long. Shorten the sample and try again.');
+    }
+
     final payload = <String, dynamic>{
       'task': 'cefr_analysis',
       'inputType': inputType,
