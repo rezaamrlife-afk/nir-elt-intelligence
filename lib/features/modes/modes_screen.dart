@@ -30,9 +30,16 @@ class ModesScreen extends StatelessWidget {
           itemCount: kModes.length,
           itemBuilder: (_, i) {
             final m = kModes[i];
-            final active = m.id == 'sim'
-                ? app.section == Section.nirsim
-                : app.current.modeId == m.id;
+            final active = switch (m.id) {
+              'nira' => app.section == Section.nira,
+              'niron' => app.section == Section.niron,
+              'nirvo' => app.section == Section.nirvo,
+              'nirve' => app.section == Section.nirve,
+              'nirev' => app.section == Section.nirev,
+              'niras' => app.section == Section.niras,
+              'sim' => app.section == Section.nirsim,
+              _ => app.current.modeId == m.id,
+            };
             final modeAccent = NirModulePalettes.accentForModeId(m.id, Theme.of(context).brightness, m.color);
             return DecoratedBox(
               decoration: BoxDecoration(
@@ -73,6 +80,9 @@ class ModesScreen extends StatelessWidget {
                       break;
                     case 'nirev':
                       app.setSection(Section.nirev);
+                      break;
+                    case 'niras':
+                      app.setSection(Section.niras);
                       break;
                     default:
                       app.newChat(mode: m.id);

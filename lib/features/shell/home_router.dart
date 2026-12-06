@@ -14,6 +14,7 @@ import '../nirvo/nirvo_screen.dart';
 import '../nira/nira_screen.dart';
 import '../nirve/nirve_screen.dart';
 import '../nirev/nirev_screen.dart';
+import '../niras/niras_screen.dart';
 import '../nirsim/nirsim_screen.dart';
 import '../profile/profile_screen.dart';
 import '../settings/settings_screen.dart';
@@ -58,6 +59,7 @@ class HomeRouter extends StatelessWidget {
       Section.nira => const NiraScreen(),
       Section.nirve => const NirveScreen(),
       Section.nirev => const NirevScreen(),
+      Section.niras => const NirasScreen(),
       Section.nirsim => const NirSimScreen(),
       Section.profile => const ProfileScreen(),
       Section.settings => const SettingsScreen(),
@@ -68,6 +70,7 @@ class HomeRouter extends StatelessWidget {
       Section.nirvo => NirModuleId.nirvo,
       Section.nirve => NirModuleId.nirve,
       Section.nirev => NirModuleId.nirev,
+      Section.niras => NirModuleId.niras,
       _ => null,
     };
     final themedScreen = module == null ? screen : ModuleTheme(module: module, child: screen);

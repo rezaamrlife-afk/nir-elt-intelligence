@@ -5,6 +5,18 @@
   "outputDirectory": "build/web",
   "rewrites": [
     {
+      "source": "/niras/",
+      "destination": "/api/niras-proxy?path=/"
+    },
+    {
+      "source": "/niras",
+      "destination": "/api/niras-proxy?path=/"
+    },
+    {
+      "source": "/niras/:path*",
+      "destination": "/api/niras-proxy?path=/:path*"
+    },
+    {
       "source": "/nirve-api/:path*",
       "destination": "https://nirve-nir-academy-ai.vercel.app/api/:path*"
     },
@@ -12,5 +24,10 @@
       "source": "/nirev-api/:path*",
       "destination": "https://nirev-nir-academy-ai.vercel.app/api/:path*"
     }
-  ]
+  ],
+  "functions": {
+    "api/niras-proxy.js": {
+      "maxDuration": 60
+    }
+  }
 }

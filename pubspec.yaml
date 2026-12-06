@@ -4,7 +4,7 @@ publish_to: "none"
 version: 0.1.0+1
 
 environment:
-  sdk: ">=3.3.0 <4.0.0"
+  sdk: ">=3.8.0 <4.0.0"
 
 dependencies:
   flutter:
@@ -22,6 +22,10 @@ dependencies:
   speech_to_text: ^7.4.0
   audioplayers: ^6.5.1
   universal_html: ^2.2.4
+  in_app_webview_flutter: ^1.0.0
+  share_plus: ^10.1.4
+  cross_file: ^0.3.4+2
+  file_picker: ^10.3.10
 
 dev_dependencies:
   flutter_test:
