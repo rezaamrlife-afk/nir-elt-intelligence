@@ -4,25 +4,26 @@ NIR Intelligence is a unified, responsive Flutter web/PWA and Android ELT worksp
 
 **Production web app:** https://nir-elt-intelligence.vercel.app/
 
-The native NIRVE workspace is included in the NIR Intelligence app as a dedicated Flutter section, alongside the separate NIRA and NIRON workspaces. NIRVO is available as its own dedicated speaking workspace, preserving the original hosted NIRVO experience and account boundary.
+NIRAS is now a dedicated section that surfaces the original exam-authoring application. NIRA, NIRON, NIRVE and NIREV retain their independent workspaces and account/data boundaries; NIRVO remains its dedicated speaking workspace.
 
 ## Product structure
 
 ### Unified AI workspace
 
-The shared chat workspace includes nine modes:
+The shared chat selector contains General AI, NIR SIM and NIR CEFR Checker. NIR SIM uses its dedicated Cloudflare Worker route. NIR CEFR Checker uses a separate evidence-led CEFR analysis task on that same dedicated NIR SIM Worker; it does not fall back to generic chat. Existing historical chat records for retired module modes remain readable, while new work is routed to each module's dedicated workspace.
 
-- General AI
-- NIRON — Grammar & Vocabulary
-- NIRVO — Speaking practice
-- NIRVE — Writing
-- NIREV — Assessment
-- NIRAS — Exam authoring
-- NIRA AI — Teacher assistant
-- NIR SIM — Scenario simulation
-- NIR CEFR Checker — CEFR text and vocabulary analysis
+### NIRAS Exam Authoring workspace
 
-General AI, NIRAS and NIRA AI use the shared Groq-backed chat route. NIR SIM uses its dedicated Cloudflare Worker route. NIR CEFR Checker uses a separate evidence-led CEFR analysis task on that same dedicated NIR SIM Worker; it does not fall back to generic chat. These chat modes remain distinct from the dedicated native NIRON, NIRA and NIRVE workspaces.
+NIRAS is surfaced as a dedicated module using the original production application rather than a partial rewrite. The full exam-authoring interface remains the source of truth:
+
+- Original NIRAS email/password account, profile, password recovery and independent exam library.
+- Block-based exam builder with sections, reading passages, writing/speaking tasks, rubrics and seven question types.
+- Student/teacher preview, print/PDF and Word-compatible exports.
+- AI question generation, Smart Fill and Reading/Writing/Speaking Skill Generator.
+- Source-document ingestion from pasted text, PDF, DOCX and image files, including page-scope processing and question review.
+- The original NIRAS app calls its own `/api/groq` route and uses its own Supabase project. No NIRAS credentials, API key or exam records are copied into NIR Intelligence.
+
+On Flutter Web, the original NIRAS app is embedded in the NIRAS section. On non-web platforms, the section opens the original app externally so file selection, OCR dependencies, print/PDF and Word downloads retain their full browser behavior.
 
 ### NIRVO Speaking Intelligence workspace
 
@@ -72,6 +73,7 @@ The NIRVE section is a native Flutter workspace, not an iframe. Its intended fea
 - NIRON API requests continue to be routed to the existing NIRON service: `/api/grok`, `/api/vocab` and `/api/dictionary`.
 - The shared Worker base URL is configured through `NIRON_API_BASE_URL`; NIR SIM has a dedicated endpoint path and may override its base with `NIR_SIM_API_BASE_URL`.
 - The native NIRVE workspace uses its existing Supabase Auth and NIRVE API. Vercel rewrites `/nirve-api/:path*` to the NIRVE API origin; no Groq key is shipped to the Flutter client.
+- NIRAS stays on `https://niras-nir-academy-ai.vercel.app/` and calls its own same-origin `/api/groq` proxy with the server-side `GROQ_API_KEY`; its separate Supabase identity and `exams` records remain unchanged.
 - Configure `NIRON_API_BASE_URL` as a GitHub Actions variable and as a Vercel Production environment variable.
 
 Worker endpoint: https://niron-api-bridge.reza-amrlife.workers.dev
@@ -81,9 +83,9 @@ Worker endpoint: https://niron-api-bridge.reza-amrlife.workers.dev
 ### Implemented in NIR Intelligence
 
 - Responsive web/mobile layout, navigation, themes and five UI languages: English, Persian, Turkish, Arabic and Chinese; Persian and Arabic layouts support RTL.
-- Nine shared AI chat modes, live Groq-backed chat, chat history, saved conversations, profile/settings and local persistence.
+- Three shared chat modes, live Groq-backed chat, chat history, saved conversations, profile/settings and local persistence.
 - NIRON API integration, Learning Lab, local spaced repetition, grammar notes, practice history, saved outputs, progress and local backup/restore.
-- Native NIRA, NIRON and NIRVO sections remain separate from the NIRVE workspace.
+- Dedicated NIRA, NIRON, NIRVO, NIRVE, NIREV and NIRAS sections keep their original module boundaries.
 - GitHub Actions runs Flutter analysis, automated tests, a Web release build and a debug Android APK build.
 
 ### Known limitations / release checks
@@ -128,7 +130,8 @@ The workflow generates Android and Web platform folders during CI.
 
 ## Data and safety boundaries
 
-- The standalone NIRON and NIRVE repositories remain separate from NIR Intelligence.
+- The standalone NIRAS, NIRON and NIRVE repositories remain separate from NIR Intelligence.
+- NIRAS keeps its own Supabase authentication, exam library and Groq API; do not merge or migrate its account or data.
 - NIRVE uses isolated authentication/session storage and the existing NIRVE API; do not replace or merge it with NIR Intelligence host authentication.
 - Keep provider credentials server-side. Never commit secrets to Flutter/Dart or browser-delivered JavaScript.
 - Do not make database/schema changes as part of this UI integration without explicit approval.
