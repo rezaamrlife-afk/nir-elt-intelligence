@@ -502,77 +502,11 @@ class _NirvoScreenState extends State<NirvoScreen> {
     _NirvoTab.account => Icons.person_outline_rounded,
   };
 
-  Widget _shellHeaderTitle() {
-    final accent = Theme.of(context).colorScheme.primary;
-    return Semantics(
-      label: 'NIRVO | Speaking Intelligence',
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Container(
-            width: 34,
-            height: 34,
-            decoration: BoxDecoration(
-              shape: BoxShape.circle,
-              color: accent.withAlpha(18),
-              border: Border.all(color: accent.withAlpha(105)),
-            ),
-            alignment: Alignment.center,
-            child: Text(
-              'N',
-              style: TextStyle(
-                color: accent,
-                fontSize: 19,
-                fontWeight: FontWeight.w800,
-                letterSpacing: .5,
-              ),
-            ),
-          ),
-          const SizedBox(width: 10),
-          Flexible(
-            child: RichText(
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              text: TextSpan(
-                style: DefaultTextStyle.of(context).style.copyWith(fontSize: 17),
-                children: [
-                  TextSpan(
-                    text: 'NIRVO',
-                    style: TextStyle(color: accent, fontWeight: FontWeight.w800),
-                  ),
-                  const TextSpan(text: '  |  Speaking Intelligence'),
-                ],
-              ),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
   Widget _workspaceHeader() {
-    final accent = Theme.of(context).colorScheme.primary;
     return NirModuleHeader(
       title: 'NIRVO',
-      subtitle: 'S P E A K I N G   I N T E L L I G E N C E\nAI speaking coach · NIR Academy',
-      titleStyle: TextStyle(
-        color: accent, fontSize: 23, fontWeight: FontWeight.w700,
-        letterSpacing: 4.2, fontFamily: 'serif',
-      ),
-      leading: Container(
-        width: 48, height: 48,
-        decoration: BoxDecoration(
-          shape: BoxShape.circle,
-          color: accent.withOpacity(.12),
-          border: Border.all(color: accent.withOpacity(.55)),
-          boxShadow: [BoxShadow(color: accent.withOpacity(.12), blurRadius: 18)],
-        ),
-        alignment: Alignment.center,
-        child: Text('N', style: TextStyle(
-          color: accent, fontSize: 25, fontWeight: FontWeight.w800,
-          fontFamily: 'serif', letterSpacing: 1.5,
-        )),
-      ),
+      subtitle: 'Speaking Intelligence · AI speaking coach · NIR Academy',
+      icon: Icons.graphic_eq_rounded,
       statusLabel: 'WORKSPACE',
       statusDetail: '${_sessions.length} saved sessions',
       actions: [
@@ -1212,7 +1146,7 @@ class _NirvoScreenState extends State<NirvoScreen> {
             ),
           )
         : ShellScaffold(
-        titleWidget: _shellHeaderTitle(),
+        title: 'NIR Intelligence',
         body: SafeArea(
           child: Column(children: [
           Padding(
