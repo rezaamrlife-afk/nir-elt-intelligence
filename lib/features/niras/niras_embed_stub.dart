@@ -19,7 +19,6 @@ class NirasEmbeddedWorkspace extends StatefulWidget {
 class _NirasEmbeddedWorkspaceState extends State<NirasEmbeddedWorkspace> {
   int _progress = 0;
   int? _popupWindowId;
-  bool _loadFailed = false;
 
   static final InAppWebViewSettings _settings = InAppWebViewSettings(
     javaScriptEnabled: true,
@@ -108,7 +107,7 @@ class _NirasEmbeddedWorkspaceState extends State<NirasEmbeddedWorkspace> {
   }
 
   Future<void> _downloadHttpFile(DownloadStartRequest request) async {
-    final uri = request.url.uriValue;
+    final uri = Uri.parse(request.url.toString());
     if (uri == null || (uri.scheme != 'https' && uri.scheme != 'http')) return;
     try {
       final response = await http.get(uri);
@@ -145,7 +144,6 @@ class _NirasEmbeddedWorkspaceState extends State<NirasEmbeddedWorkspace> {
       onLoadStop: (controller, url) async {
         if (windowId == null) {
           await _registerExportBridge(controller);
-          if (mounted) setState(() => _loadFailed = false);
         }
       },
       onProgressChanged: (controller, progress) {
@@ -173,31 +171,12 @@ class _NirasEmbeddedWorkspaceState extends State<NirasEmbeddedWorkspace> {
       fit: StackFit.expand,
       children: [
         _webView(),
-        if (_progress < 100 && !_loadFailed)
+        if (_progress < 100)
           Align(
             alignment: Alignment.topCenter,
             child: LinearProgressIndicator(
               value: _progress == 0 ? null : _progress / 100,
               minHeight: 2,
-            ),
-          ),
-        if (_loadFailed)
-          Center(
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                const Icon(Icons.wifi_off_rounded, size: 36),
-                const SizedBox(height: 12),
-                const Text('NIRAS could not be loaded.'),
-                const SizedBox(height: 12),
-                FilledButton(
-                  onPressed: () => setState(() {
-                    _loadFailed = false;
-                    _progress = 0;
-                  }),
-                  child: const Text('Retry'),
-                ),
-              ],
             ),
           ),
         if (_popupWindowId != null)
