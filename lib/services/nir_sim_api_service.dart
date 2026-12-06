@@ -10,7 +10,7 @@ class NirSimApiService {
 
   static const String _configuredBaseUrl = String.fromEnvironment(
     'NIR_SIM_API_BASE_URL',
-    defaultValue: 'https://niron-api-bridge.reza-amrlife.workers.dev',
+    defaultValue: 'https://nir-sim-api.reza-amrlife.workers.dev',
   );
 
   final http.Client _client;

@@ -42,6 +42,28 @@ void main() {
     service.dispose();
   });
 
+  test('defaults to the independent NIR SIM Worker, never the NIRON Worker', () async {
+    final client = MockClient((request) async {
+      expect(request.url.host, 'nir-sim-api.reza-amrlife.workers.dev');
+      expect(request.url.path, '/api/nirsim');
+      return http.Response(
+        jsonEncode({'reply': 'Ready.'}),
+        200,
+        headers: {'content-type': 'application/json'},
+      );
+    });
+    final service = NirSimApiService(client: client);
+    expect(
+      await service.send(
+        prompt: 'Begin.',
+        cefrLevel: 'A1',
+        learnerProfile: 'Shy Teen',
+      ),
+      'Ready.',
+    );
+    service.dispose();
+  });
+
   test('surfaces dedicated API errors', () async {
     final client = MockClient((_) async => http.Response(
       jsonEncode({'error': 'NIR_SIM_GROQ_MODEL is unavailable.'}),
