@@ -121,9 +121,22 @@ module.exports = async function nirasProxy(req, res) {
     ? req.query.path[0]
     : (req.query && req.query.path) || incoming.searchParams.get('path') || '/';
 
-  if (typeof pathValue !== 'string' || !pathValue.startsWith('/') ||
-      pathValue.startsWith('//') || pathValue.includes('\\') ||
-      pathValue.split('/').some((part) => part === '..')) {
+  if (typeof pathValue !== 'string') {
+    return sendError(res, 400, 'Invalid NIRAS path.');
+  }
+  let decodedPath = pathValue;
+  try {
+    for (let attempt = 0; attempt < 2; attempt++) {
+      const decoded = decodeURIComponent(decodedPath);
+      if (decoded === decodedPath) break;
+      decodedPath = decoded;
+    }
+  } catch (_) {
+    return sendError(res, 400, 'Invalid NIRAS path.');
+  }
+  if (!decodedPath.startsWith('/') || decodedPath.startsWith('//') ||
+      decodedPath.includes('\\') ||
+      decodedPath.split('/').some((part) => part === '..')) {
     return sendError(res, 400, 'Invalid NIRAS path.');
   }
 
