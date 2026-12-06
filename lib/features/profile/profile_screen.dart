@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import '../../core/nir_toast.dart';
+
 import '../../core/app_state.dart';
 import '../../core/ext.dart';
 import '../../core/l10n.dart';
@@ -138,12 +140,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
       'lProgress': _progress.round().toString(),
       'gLang': _prefLang,
     });
-    ScaffoldMessenger.of(context)
-      ..hideCurrentSnackBar()
-      ..showSnackBar(SnackBar(
-        content: Text(context.t('saved')),
-        duration: const Duration(seconds: 1),
-      ));
+    NirToast.success(context, context.t('saved'));
   }
 
   @override
