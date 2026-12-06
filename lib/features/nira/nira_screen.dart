@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+
+import '../../core/nir_toast.dart';
 import '../../core/nir_module_header.dart';
 import 'package:flutter/services.dart';
 
@@ -547,9 +549,7 @@ Respond as an experienced TESOL educator. Prioritise practical classroom applica
       }
     } catch (e) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Export failed: $e')),
-        );
+        NirToast.error(context, 'Export failed. Please try again.');
       }
     }
   }
@@ -569,9 +569,7 @@ Respond as an experienced TESOL educator. Prioritise practical classroom applica
         tool: _tool.label,
       );
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Saved to your original NIRA Workspace.')),
-        );
+        NirToast.success(context, 'Saved to your original NIRA Workspace.');
       }
     } catch (e) {
       if (mounted) setState(() => _error = e.toString());
@@ -1423,9 +1421,7 @@ RESPONSE STANDARDS:
     try {
       await NiraService.instance.sendPasswordReset(email);
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('If the account exists, password reset instructions have been sent.')),
-        );
+        NirToast.info(context, 'If the account exists, password reset instructions have been sent.');
       }
     } catch (e) {
       if (mounted) setState(() => _error = e.toString());
@@ -1626,9 +1622,7 @@ RESPONSE STANDARDS:
                       onPressed: () async {
                         await Clipboard.setData(ClipboardData(text: _result));
                         if (mounted) {
-                          ScaffoldMessenger.of(context).showSnackBar(
-                            const SnackBar(content: Text('Output copied.')),
-                          );
+                          NirToast.success(context, 'Output copied.');
                         }
                       },
                       icon: const Icon(Icons.copy_all_rounded),

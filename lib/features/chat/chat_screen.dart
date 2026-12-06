@@ -1,5 +1,7 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+
+import '../../core/nir_toast.dart';
 import 'package:flutter/services.dart';
 
 import '../../core/app_state.dart';
@@ -563,12 +565,7 @@ class _MessageView extends StatelessWidget {
                       icon: const Icon(Icons.copy_rounded),
                       onPressed: () {
                         Clipboard.setData(ClipboardData(text: m.text));
-                        ScaffoldMessenger.of(context)
-                          ..hideCurrentSnackBar()
-                          ..showSnackBar(SnackBar(
-                            content: Text(context.t('copied')),
-                            duration: const Duration(seconds: 1),
-                          ));
+                        NirToast.success(context, context.t('copied'));
                       },
                     ),
                   ),
