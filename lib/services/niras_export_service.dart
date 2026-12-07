@@ -219,9 +219,11 @@ class NirasExportService {
             if ((b['title'] ?? '').toString().isNotEmpty) add(b['title'].toString(), style: 'Heading2');
             add((b['passage'] ?? '').toString());
             final qs = b['questions'];
-            if (qs is List) for (final q in qs.whereType<Map>()) {
-              number++; add('$number. ${q['text'] ?? ''}');
-              if (teacher && (q['correct_answer'] ?? '').toString().isNotEmpty) add('Answer: ${q['correct_answer']}');
+            if (qs is List) for (final rawQuestion in qs.whereType<Map>()) {
+              number++;
+              final question = Map<String, dynamic>.from(rawQuestion);
+              add('$number. ${question['text'] ?? question['stem'] ?? ''}');
+              _appendQuestion(add, question, teacher);
             }
             break;
           case 'writing_task':
