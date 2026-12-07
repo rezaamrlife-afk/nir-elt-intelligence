@@ -163,18 +163,18 @@ class _NirasBuilderState extends State<NirasBuilder>{
   }
 
   Future<void> aiGenerator()async{
-    final topic=TextEditingController(text:exam.topic??'');String type='mixed',difficulty='medium';String targetSectionId=exam.sections.isNotEmpty?exam.sections.first['id'].toString():'';int count=5;bool busy=false;List<Map<String,dynamic>> result=[];
+    final topic=TextEditingController(text:exam.topic??'');String type='mixed',difficulty='medium';String targetSectionId=exam.sections.isNotEmpty?exam.sections.first['id'].toString():'';int count=5;bool busy=false;List<Map<String,dynamic>> result=[];final selected=<int>{};
     await showDialog<void>(context:context,builder:(dc)=>StatefulBuilder(builder:(c,sd){
-      Future<void> go()async{sd(()=>busy=true);try{result=await api.generateQuestions(topic:topic.text,questionType:type,difficulty:difficulty,count:count);sd((){});}catch(e){toast(e.toString(),error:true);}finally{sd(()=>busy=false);}}
-      void insert(){final targetIndex=exam.sections.indexWhere((s)=>s['id'].toString()==targetSectionId);if(targetIndex<0){toast('Select a target section first',error:true);return;}final target=exam.sections[targetIndex];final a=(target['blocks'] as List?)??[];for(final q in result)a.add(NirasQuestionTypes.block(source:q));target['blocks']=a;changed();Navigator.pop(dc);}
+      Future<void> go()async{sd(()=>busy=true);try{result=await api.generateQuestions(topic:topic.text,questionType:type,difficulty:difficulty,count:count);sd((){selected..clear()..addAll(List.generate(result.length,(i)=>i));});}catch(e){toast(e.toString(),error:true);}finally{sd(()=>busy=false);}}
+      void insert(){final targetIndex=exam.sections.indexWhere((s)=>s['id'].toString()==targetSectionId);if(targetIndex<0){toast('Select a target section first',error:true);return;}final target=exam.sections[targetIndex];final a=(target['blocks'] as List?)??[];for(final i in selected.toList())if(i>=0&&i<result.length)a.add(NirasQuestionTypes.block(source:result[i]));target['blocks']=a;changed();Navigator.pop(dc);}
       return AlertDialog(title:const Text('AI Question Generator'),content:SizedBox(width:560,child:Column(mainAxisSize:MainAxisSize.min,children:[
         TextField(controller:topic,decoration:const InputDecoration(labelText:'Topic / passage')),
         if(exam.sections.isNotEmpty)DropdownButtonFormField<String>(value:targetSectionId,decoration:const InputDecoration(labelText:'Insert into section'),items:exam.sections.map((s)=>DropdownMenuItem(value:s['id'].toString(),child:Text((s['title']??'Section').toString()))).toList(),onChanged:(v){if(v!=null)sd(()=>targetSectionId=v);}),
         DropdownButtonFormField<String>(value:type,items:const['mixed','mcq','true_false','short_answer','fill_blank','matching','ordering','multiple_select'].map((v)=>DropdownMenuItem(value:v,child:Text(v))).toList(),onChanged:(v){if(v!=null)sd(()=>type=v);}),
         DropdownButtonFormField<String>(value:difficulty,items:const['easy','medium','hard'].map((v)=>DropdownMenuItem(value:v,child:Text(v))).toList(),onChanged:(v){if(v!=null)sd(()=>difficulty=v);}),
         DropdownButtonFormField<int>(value:count,items:[3,5,8,10,15,20].map((v)=>DropdownMenuItem(value:v,child:Text(v.toString()))).toList(),onChanged:(v){if(v!=null)sd(()=>count=v);}),
-        if(busy)const LinearProgressIndicator(),for(final q in result)ListTile(title:Text((q['stem']??'').toString()),subtitle:Text((q['qtype']??'').toString())),
-      ])),actions:[TextButton(onPressed:()=>Navigator.pop(dc),child:const Text('Close')),if(result.isEmpty)FilledButton(onPressed:busy?null:go,child:const Text('Generate')),if(result.isNotEmpty)FilledButton(onPressed:insert,child:const Text('Insert all'))]);
+        if(busy)const LinearProgressIndicator(),if(result.isNotEmpty)Wrap(spacing:8,children:[TextButton(onPressed:()=>sd(()=>selected.addAll(List.generate(result.length,(i)=>i))),child:const Text('Select all')),TextButton(onPressed:()=>sd(selected.clear),child:const Text('None'))]),for(var i=0;i<result.length;i++)CheckboxListTile(value:selected.contains(i),title:Text((result[i]['stem']??'').toString()),subtitle:Text((result[i]['qtype']??'').toString()),onChanged:(v)=>sd(()=>v==true?selected.add(i):selected.remove(i))),
+      ])),actions:[TextButton(onPressed:()=>Navigator.pop(dc),child:const Text('Close')),if(result.isEmpty)FilledButton(onPressed:busy?null:go,child:const Text('Generate')),if(result.isNotEmpty)FilledButton(onPressed:selected.isEmpty?null:insert,child:Text('Insert selected (${selected.length})'))]);
     }));
     topic.dispose();
   }
