@@ -44,6 +44,8 @@ jobs:
         run: bash scripts/verify-nirev-original-parity.sh
       - name: Test native NIRAS Groq bridge
         run: node --test scripts/niras-groq.test.cjs
+      - name: Test NIRAS authentication and recovery
+        run: node --test scripts/niras-auth.test.cjs
       - name: Run native NIRAS feature parity checks
         run: bash scripts/verify-niras-native.sh
 

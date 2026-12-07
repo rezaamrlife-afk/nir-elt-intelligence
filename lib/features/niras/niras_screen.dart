@@ -6,6 +6,8 @@ import '../../core/nir_module_header.dart';
 import '../../services/niras_service.dart';
 import '../../services/niras_export_service.dart';
 import 'niras_models.dart';
+import 'niras_auth_validation.dart';
+import 'niras_password_recovery_gate.dart';
 import 'niras_builder.dart';
 import '../shell/shell_scaffold.dart';
 
@@ -238,12 +240,46 @@ class _NirasScreenState extends State<NirasScreen> {
         IconButton(tooltip: 'Sign out', onPressed: _signOut, icon: const Icon(Icons.logout_rounded)),
       ] : const [],
       body: _loading ? const Center(child: CircularProgressIndicator())
+        : api.isPasswordRecoveryPending ? NirasPasswordRecoveryGate(
+            errorMessage: api.passwordRecoveryError,
+            onSubmit: api.completePasswordRecovery,
+            onCompleted: () {
+              if (mounted) {
+                setState(() {});
+                _showMessage('Password updated. Please sign in with your new password.');
+              }
+            },
+            onBack: () {
+              api.cancelPasswordRecovery();
+              if (mounted) setState(() {});
+            },
+          )
         : !api.isSignedIn ? ModuleLoginGate(
             module: 'NIRAS',
             description: 'Create and manage academic exams with AI-powered authoring tools. Your NIRAS account and exam library remain independent.',
-            onSignIn: (email, password) async { await api.signIn(email, password); await _loadDashboard(); if (mounted) setState(() {}); },
-            onSignUp: (email, password, name) async { await api.signUp(email, password, name); if (!api.isSignedIn) throw Exception('Check your email for the account confirmation link, then sign in.'); await _loadDashboard(); if (mounted) setState(() {}); },
-            onResetPassword: api.sendPasswordReset,
+            requirePasswordConfirmation: true,
+            onSignIn: (email, password) async {
+              final error = NirasAuthValidation.email(email) ?? NirasAuthValidation.signInPassword(password);
+              if (error != null) throw Exception(error);
+              await api.signIn(email, password);
+              await _loadDashboard();
+              if (mounted) setState(() {});
+            },
+            onSignUp: (email, password, name) async {
+              final error = NirasAuthValidation.email(email) ??
+                  NirasAuthValidation.fullName(name) ??
+                  NirasAuthValidation.newPassword(password);
+              if (error != null) throw Exception(error);
+              await api.signUp(email, password, name);
+              if (!api.isSignedIn) throw Exception('Check your email for the account confirmation link, then sign in.');
+              await _loadDashboard();
+              if (mounted) setState(() {});
+            },
+            onResetPassword: (email) async {
+              final error = NirasAuthValidation.email(email);
+              if (error != null) throw Exception(error);
+              await api.sendPasswordReset(email);
+            },
             onAuthenticated: () { if (mounted) setState(() {}); },
           )
         : _editing != null ? NirasBuilder(
