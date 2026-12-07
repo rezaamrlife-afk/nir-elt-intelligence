@@ -489,9 +489,9 @@ class NirasService {
       final length = {'short': '150-200', 'medium': '280-320', 'long': '550-650'}[passageLength] ?? '280-320';
       prompt = 'Create an $resolvedExamType reading passage at $level level. Topic: ${topic.isEmpty ? 'choose a suitable academic topic' : topic}. Passage length: $length words. Question count: $questionCount. Question type: $questionType. Include matching pairs when matching is selected. Return JSON with title, passage, questions. Each question must have text, qtype, options if needed, correct_index or correct_answer.';
     } else if (skill == 'writing') {
-      prompt = 'Create an $resolvedExamType $writingTaskType writing task at $level level on $topic. Word limit: $wordLimit. Return JSON with task_type, prompt, instructions and word_limit.';
+      prompt = 'Create an $resolvedExamType $writingTaskType writing task at $level level on $topic. Word limit: $wordLimit. Return JSON with task_type, prompt, instructions and word_limit. ${includeRubric ? 'Include a suitable four-criterion scoring rubric.' : 'Do not include a scoring rubric.'}';
     } else {
-      prompt = 'Create an $resolvedExamType speaking task for $speakingPart at $level level on $topic. Generate $questionCount main and follow-up questions. Return JSON with part, prompt, questions [{text,type}], timer and examiner_notes.';
+      prompt = 'Create an $resolvedExamType speaking task for $speakingPart at $level level on $topic. Generate $questionCount main and follow-up questions. Return JSON with part, prompt, questions [{text,type}], timer and examiner_notes. ${includeRubric ? 'Include a suitable four-criterion speaking scoring rubric.' : 'Do not include a scoring rubric.'}';
     }
     final parsed = parseAiJson(await groqChat(system, prompt, maxTokens: 2500));
     if (parsed is! Map) throw const FormatException('Skill Generator returned an invalid result.');
