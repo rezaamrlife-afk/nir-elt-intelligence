@@ -320,7 +320,7 @@ class NirasExportService {
 
   String _safeName(String value) {
     final safe = value.trim().replaceAll(RegExp(r'[^A-Za-z0-9_-]+'), '-').replaceAll(RegExp(r'-+'), '-');
-    return safe.isEmpty ? 'NIRAS-exam' : safe.substring(0, safe.length.clamp(1, 80));
+    return safe.isEmpty ? 'NIRAS-exam' : safe.substring(0, safe.length > 80 ? 80 : safe.length);
   }
 
   String _xml(String value) => value.replaceAll('&', '&amp;').replaceAll('<', '&lt;')
