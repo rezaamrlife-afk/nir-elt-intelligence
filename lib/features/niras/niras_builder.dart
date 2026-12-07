@@ -326,13 +326,35 @@ class _NirasBuilderState extends State<NirasBuilder>{
   ]);
   Widget section(Map<String,dynamic>s,int index){
     final blocks=(s['blocks'] as List? ?? []).whereType<Map>().map((x)=>Map<String,dynamic>.from(x)).toList();
-    return Card(key:ValueKey(s['id']??index),child:Padding(padding:const EdgeInsets.all(12),child:Column(children:[
-      field('section-'+s['id'].toString(),'Section title',(s['title']??'').toString(),(v){s['title']=v;changed();}),
+    return Card(key:ValueKey(s['id']??index),child:Padding(padding:const EdgeInsets.all(12),child:Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
+      Row(children:[
+        Expanded(child:field('section-'+s['id'].toString(),'Section title',(s['title']??'').toString(),(v){s['title']=v;changed();})),
+        PopupMenuButton<String>(onSelected:(v){
+          if(v=='up'&&index>0){final item=exam.sections.removeAt(index);exam.sections.insert(index-1,item);}
+          if(v=='down'&&index<exam.sections.length-1){final item=exam.sections.removeAt(index);exam.sections.insert(index+1,item);}
+          if(v=='delete')exam.sections.removeAt(index);
+          setState((){});changed();
+        },itemBuilder:(_)=>const[
+          PopupMenuItem(value:'up',child:Text('Move section up')),
+          PopupMenuItem(value:'down',child:Text('Move section down')),
+          PopupMenuItem(value:'delete',child:Text('Delete section')),
+        ]),
+      ]),
       for(var i=0;i<blocks.length;i++)Card(child:Padding(padding:const EdgeInsets.all(10),child:Column(children:[
-        Row(children:[Expanded(child:Text((blocks[i]['type']??'').toString())),IconButton(onPressed:()=>moveBlock(s,i,-1),icon:const Icon(Icons.arrow_upward)),IconButton(onPressed:()=>moveBlock(s,i,1),icon:const Icon(Icons.arrow_downward)),IconButton(onPressed:()=>removeBlock(s,i),icon:const Icon(Icons.delete_outline))]),
+        Row(children:[
+          Expanded(child:Text((blocks[i]['type']??'').toString())),
+          IconButton(onPressed:i==0?null:()=>moveBlock(s,i,-1),icon:const Icon(Icons.arrow_upward)),
+          IconButton(onPressed:i==blocks.length-1?null:()=>moveBlock(s,i,1),icon:const Icon(Icons.arrow_downward)),
+          IconButton(onPressed:(){
+            final list=List<Map<String,dynamic>>.from((s['blocks'] as List? ?? []).whereType<Map>().map((x)=>Map<String,dynamic>.from(x)));
+            final copy=jsonDecode(jsonEncode(list[i])) as Map<String,dynamic>;
+            copy['id']=nirasId('block');list.insert(i+1,copy);s['blocks']=list;setState((){});changed();
+          },icon:const Icon(Icons.copy_outlined)),
+          IconButton(onPressed:()=>removeBlock(s,i),icon:const Icon(Icons.delete_outline)),
+        ]),
         block(blocks[i]),
       ]))),
       TextButton.icon(onPressed:()=>addBlock(s),icon:const Icon(Icons.add),label:const Text('Add block')),
     ])));
   }
-}
+}}
