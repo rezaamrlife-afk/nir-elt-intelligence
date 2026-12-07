@@ -479,18 +479,19 @@ class NirasService {
 
   Future<Map<String, dynamic>> generateSkillContent({
     required String skill, required String examType, required String level, required String topic,
-    String passageLength = 'medium', int questionCount = 5, String questionType = 'mixed',
-    String writingTaskType = 'task2', int wordLimit = 250, String speakingPart = 'part2',
+    String customExamType = '', String passageLength = 'medium', int questionCount = 5, String questionType = 'mixed',
+    String writingTaskType = 'task2', int wordLimit = 250, String speakingPart = 'part2', bool includeRubric = true,
   }) async {
-    final system = 'You are an expert $examType exam content creator. Generate professional, accurate exam content. Return ONLY valid JSON, no markdown, no explanation.';
+    final resolvedExamType = examType == 'Custom' && customExamType.trim().isNotEmpty ? customExamType.trim() : examType;
+    final system = 'You are an expert $resolvedExamType exam content creator. Generate professional, accurate exam content. Return ONLY valid JSON, no markdown, no explanation.';
     late String prompt;
     if (skill == 'reading') {
       final length = {'short': '150-200', 'medium': '280-320', 'long': '550-650'}[passageLength] ?? '280-320';
-      prompt = 'Create an $examType reading passage at $level level. Topic: ${topic.isEmpty ? 'choose a suitable academic topic' : topic}. Passage length: $length words. Question count: $questionCount. Question type: $questionType. Return JSON with title, passage, questions. Each question must have text, qtype, options if needed, correct_index or correct_answer.';
+      prompt = 'Create an $resolvedExamType reading passage at $level level. Topic: ${topic.isEmpty ? 'choose a suitable academic topic' : topic}. Passage length: $length words. Question count: $questionCount. Question type: $questionType. Include matching pairs when matching is selected. Return JSON with title, passage, questions. Each question must have text, qtype, options if needed, correct_index or correct_answer.';
     } else if (skill == 'writing') {
-      prompt = 'Create an $examType $writingTaskType writing task at $level level on $topic. Word limit: $wordLimit. Return JSON with task_type, prompt, instructions and word_limit.';
+      prompt = 'Create an $resolvedExamType $writingTaskType writing task at $level level on $topic. Word limit: $wordLimit. Return JSON with task_type, prompt, instructions and word_limit.';
     } else {
-      prompt = 'Create an $examType speaking task for $speakingPart at $level level on $topic. Generate $questionCount main and follow-up questions. Return JSON with part, prompt, questions [{text,type}], timer and examiner_notes.';
+      prompt = 'Create an $resolvedExamType speaking task for $speakingPart at $level level on $topic. Generate $questionCount main and follow-up questions. Return JSON with part, prompt, questions [{text,type}], timer and examiner_notes.';
     }
     final parsed = parseAiJson(await groqChat(system, prompt, maxTokens: 2500));
     if (parsed is! Map) throw const FormatException('Skill Generator returned an invalid result.');
