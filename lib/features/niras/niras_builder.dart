@@ -315,6 +315,7 @@ class _NirasBuilderState extends State<NirasBuilder>{
         Navigator.pop(dc);
         try{
           var text=paste.text.trim();
+          var sourcePageCount=0;
           if(file!=null){
             final bytes=file!.bytes;
             if(bytes==null)throw Exception('The selected file could not be read.');
@@ -322,13 +323,21 @@ class _NirasBuilderState extends State<NirasBuilder>{
             String extracted;
             if(ext=='pdf'&&mode=='page_range'){
               extracted=docs.extractPdfRange(bytes,startPage:fromPage,endPage:toPage);
+              sourcePageCount=toPage-fromPage+1;
+            }else if(ext=='pdf'&&mode=='chapter_scope'){
+              final analysis=docs.analyzePdf(bytes);
+              if(analysis.pages.every((p)=>p.trim().isEmpty))throw Exception('No selectable PDF text was found. Scanned PDF OCR is not available in this native flow yet.');
+              final scope=await selectPdfScope(analysis);
+              if(scope==null)return;
+              extracted=scope.text;sourcePageCount=scope.pages;
             }else if(ext=='pdf'){
               final r=await showDialog<String>(context:context,barrierDismissible:false,
                 builder:(pc)=>Dialog(child:SizedBox(width:760,height:620,child:NirasPdfTextExtractionView(
                   bytes:bytes,onExtracted:(v)=>Navigator.pop(pc,v),onError:(v)=>Navigator.pop(pc,'ERR:'+v)))));
               if(r==null||r.startsWith('ERR:'))throw Exception(r??'PDF text extraction failed.');
               extracted=r;
-            }else if(ext=='docx'){if(mode=='page_range')throw Exception('Page-range mode is available for PDF files only.');extracted=await docs.extractDocx(bytes);}
+              sourcePageCount=docs.analyzePdf(bytes).pages.length;
+            }else if(ext=='docx'){if(mode=='page_range'||mode=='chapter_scope')throw Exception('PDF scope selection is available for PDF files only.');extracted=await docs.extractDocx(bytes);}
             else if(['png','jpg','jpeg','webp'].contains(ext)){extracted=await docs.extractImage(bytes);}
             else{extracted=docs.extractPlainText(bytes);}
             text=[text,extracted].where((v)=>v.trim().isNotEmpty).join('\n\n');
@@ -364,7 +373,7 @@ class _NirasBuilderState extends State<NirasBuilder>{
               DropdownMenuItem(value:'quick',child:Text('Quick')),
               DropdownMenuItem(value:'standard',child:Text('Standard')),
               DropdownMenuItem(value:'deep',child:Text('Deep')),
-              DropdownMenuItem(value:'page_range',child:Text('PDF page range')),
+              DropdownMenuItem(value:'page_range',child:Text('PDF page range')),\n              DropdownMenuItem(value:'chapter_scope',child:Text('PDF chapters / sections')),
               DropdownMenuItem(value:'chapter_scope',child:Text('PDF chapters / sections')),
             ],onChanged:(v){if(v!=null)sd(()=>mode=v);}),
           if(mode=='page_range')Row(children:[
@@ -384,6 +393,13 @@ class _NirasBuilderState extends State<NirasBuilder>{
     final qs=generated.map((q)=>Map<String,dynamic>.from(q)).toList();
     final selected=<int>{...List.generate(qs.length,(i)=>i)};
     bool busy=false;
+    Future<void> exportSource() async {
+      try {
+        await const NirasExportService().shareExtractedTextDocx(sourceText,
+          title: exam.title.isEmpty ? 'NIRAS extracted source' : '${exam.title} source');
+        toast('Source text Word export prepared');
+      } catch (e) { toast(e.toString(), error: true); }
+    }
     await showDialog<void>(context:context,builder:(dc)=>StatefulBuilder(builder:(c,sd){
       Future<void> regenerate(int index)async{
         sd(()=>busy=true);
@@ -403,6 +419,12 @@ class _NirasBuilderState extends State<NirasBuilder>{
         target['blocks']=a;changed();Navigator.pop(dc);
       }
       return AlertDialog(title:const Text('Review generated questions'),content:SizedBox(width:650,child:SingleChildScrollView(child:Column(mainAxisSize:MainAxisSize.min,children:[
+        Card(child:ListTile(
+          leading:const Icon(Icons.analytics_outlined),
+          title:const Text('Source coverage'),
+          subtitle:Text('${sourcePageCount>0?'$sourcePageCount selected PDF pages':'Text source'} · ${sourceText.length} characters · ${qs.length} generated questions'),
+          trailing:TextButton.icon(onPressed:exportSource,icon:const Icon(Icons.description_outlined),label:const Text('Word')),
+        )),
         Wrap(spacing:8,children:[
           TextButton(onPressed:()=>sd(()=>selected.addAll(List.generate(qs.length,(i)=>i))),child:const Text('Select all')),
           TextButton(onPressed:()=>sd(selected.clear),child:const Text('Select none')),
