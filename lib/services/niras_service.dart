@@ -445,7 +445,7 @@ class NirasService {
     };
     final raw = await groqChat(
       'You are an expert ELT exam writer. Generate accurate exam questions in valid JSON only. No markdown or extra text.',
-      'Topic/Passage: "$topic"\nType: $questionType — ${typeInstructions[questionType] ?? typeInstructions['mixed']}\nDifficulty: $difficulty\nCount: $count\nReturn a JSON array. Each object must include stem, qtype, difficulty, points:1 and explanation. MCQ: options(4), correct_index; True/False: correct_answer; short_answer/fill_blank: correct_answer; matching: pairs(min 3); ordering: items(3–6); multiple_select: options and correct_indices. Never return mixed as a qtype.',
+      'Topic/Passage: "$topic"\nType: $questionType — ${typeInstructions[questionType] ?? typeInstructions['mixed']}\nDifficulty: ${difficulty == 'mixed' ? 'Mix easy (40%), medium (40%) and hard (20%) questions.' : difficulty}\nCount: $count\nReturn a JSON array. Each object must include stem, qtype, difficulty, points:1 and explanation. MCQ: options(4), correct_index; True/False: correct_answer; short_answer/fill_blank: correct_answer; matching: pairs(min 3); ordering: items(3–6); multiple_select: options and correct_indices. Never return mixed as a qtype.',
       maxTokens: 2500);
     final parsed = parseAiJson(raw);
     if (parsed is! List || parsed.isEmpty) throw const FormatException('NIRAS did not generate questions.');
@@ -557,7 +557,7 @@ class NirasService {
     };
     final raw = await groqChat(
       'You are an expert academic exam designer. Generate source-grounded ELT questions. Return only valid JSON.',
-      'Create exactly $count questions from the source text below. Type: $questionType. ${types[questionType] ?? types['mixed']} Difficulty: $difficulty. Return JSON array of objects with stem, qtype, difficulty, points, explanation and appropriate answer key/options/pairs/items. Never invent facts or use outside knowledge. Every answer must be directly supported by the source. Analysis context: ${jsonEncode(analysis)}\n\nSOURCE TEXT:\n$content',
+      'Create exactly $count questions from the source text below. Type: $questionType. ${types[questionType] ?? types['mixed']} Difficulty: ${difficulty == 'mixed' ? 'Mix easy (40%), medium (40%) and hard (20%) questions.' : difficulty}. Return JSON array of objects with stem, qtype, difficulty, points, explanation and appropriate answer key/options/pairs/items. Never invent facts or use outside knowledge. Every answer must be directly supported by the source. Analysis context: ${jsonEncode(analysis)}\n\nSOURCE TEXT:\n$content',
       maxTokens: maxTokens);
     final parsed = parseAiJson(raw);
     if (parsed is! List) throw const FormatException('Document question generation returned invalid JSON.');
