@@ -174,8 +174,8 @@ class _NirasBuilderState extends State<NirasBuilder>{
         TextField(controller:topic,decoration:const InputDecoration(labelText:'Topic / passage')),
         if(exam.sections.isNotEmpty)DropdownButtonFormField<String>(value:targetSectionId,decoration:const InputDecoration(labelText:'Insert into section'),items:exam.sections.map((s)=>DropdownMenuItem(value:s['id'].toString(),child:Text((s['title']??'Section').toString()))).toList(),onChanged:(v){if(v!=null)sd(()=>targetSectionId=v);}),
         DropdownButtonFormField<String>(value:type,items:const['mixed','mcq','true_false','short_answer','fill_blank','matching','ordering','multiple_select'].map((v)=>DropdownMenuItem(value:v,child:Text(v))).toList(),onChanged:(v){if(v!=null)sd(()=>type=v);}),
-        DropdownButtonFormField<String>(value:difficulty,items:const['easy','medium','hard'].map((v)=>DropdownMenuItem(value:v,child:Text(v))).toList(),onChanged:(v){if(v!=null)sd(()=>difficulty=v);}),
-        DropdownButtonFormField<int>(value:count,items:[3,5,8,10,15,20].map((v)=>DropdownMenuItem(value:v,child:Text(v.toString()))).toList(),onChanged:(v){if(v!=null)sd(()=>count=v);}),
+        DropdownButtonFormField<String>(value:difficulty,items:const['mixed','easy','medium','hard'].map((v)=>DropdownMenuItem(value:v,child:Text(v))).toList(),onChanged:(v){if(v!=null)sd(()=>difficulty=v);}),
+        DropdownButtonFormField<int>(value:count,items:[3,5,8,10,15,20,25,30].map((v)=>DropdownMenuItem(value:v,child:Text(v.toString()))).toList(),onChanged:(v){if(v!=null)sd(()=>count=v);}),
         if(busy)const LinearProgressIndicator(),if(result.isNotEmpty)Wrap(spacing:8,children:[TextButton(onPressed:()=>sd(()=>selected.addAll(List.generate(result.length,(i)=>i))),child:const Text('Select all')),TextButton(onPressed:()=>sd(selected.clear),child:const Text('None'))]),for(var i=0;i<result.length;i++)CheckboxListTile(value:selected.contains(i),title:Text((result[i]['stem']??'').toString()),subtitle:Text((result[i]['qtype']??'').toString()),onChanged:(v)=>sd(()=>v==true?selected.add(i):selected.remove(i))),
       ])),actions:[TextButton(onPressed:()=>Navigator.pop(dc),child:const Text('Close')),if(result.isEmpty)FilledButton(onPressed:busy?null:go,child:const Text('Generate')),if(result.isNotEmpty)FilledButton(onPressed:selected.isEmpty?null:insert,child:Text('Insert selected (${selected.length})'))]);
     }));
@@ -313,10 +313,10 @@ class _NirasBuilderState extends State<NirasBuilder>{
             items:const['mixed','mcq','true_false','short_answer','fill_blank','matching','ordering'].map((v)=>DropdownMenuItem(value:v,child:Text(v))).toList(),
             onChanged:(v){if(v!=null)sd(()=>type=v);}),
           DropdownButtonFormField<String>(value:difficulty,decoration:const InputDecoration(labelText:'Difficulty'),
-            items:const['easy','medium','hard'].map((v)=>DropdownMenuItem(value:v,child:Text(v))).toList(),
+            items:const['mixed','easy','medium','hard'].map((v)=>DropdownMenuItem(value:v,child:Text(v))).toList(),
             onChanged:(v){if(v!=null)sd(()=>difficulty=v);}),
           DropdownButtonFormField<int>(value:count,decoration:const InputDecoration(labelText:'Question count'),
-            items:[5,10,15,20,30].map((v)=>DropdownMenuItem(value:v,child:Text(v.toString()))).toList(),
+            items:[3,5,8,10,15,20,30].map((v)=>DropdownMenuItem(value:v,child:Text(v.toString()))).toList(),
             onChanged:(v){if(v!=null)sd(()=>count=v);}),
           DropdownButtonFormField<String>(value:mode,decoration:const InputDecoration(labelText:'Document processing mode'),
             items:const[
