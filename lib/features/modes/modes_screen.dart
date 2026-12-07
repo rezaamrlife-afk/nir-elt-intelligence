@@ -84,6 +84,9 @@ class ModesScreen extends StatelessWidget {
                     case 'niras':
                       app.setSection(Section.niras);
                       break;
+                    case 'sim':
+                      app.setSection(Section.nirsim);
+                      break;
                     default:
                       app.newChat(mode: m.id);
                   }
