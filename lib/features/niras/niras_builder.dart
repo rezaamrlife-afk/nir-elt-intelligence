@@ -52,8 +52,8 @@ class _NirasBuilderState extends State<NirasBuilder>{
       ],
       if(type=='true_false')Wrap(children:[ChoiceChip(label:const Text('True'),selected:b['correct_answer']=='true',onSelected:(_)=>setB(b,'correct_answer','true')),ChoiceChip(label:const Text('False'),selected:b['correct_answer']=='false',onSelected:(_)=>setB(b,'correct_answer','false'))]),
       if(['short_answer','fill_blank'].contains(type))field('ans-'+id,'Answer key',(b['correct_answer']??'').toString(),(v)=>setB(b,'correct_answer',v)),
-      if(type=='matching')field('pairs-'+id,'Pairs (one pair per line: item -> match)',((b['pairs'] as List? ?? []).map((p)=>(p as List).join(' -> ')).join('\\n')),(v)=>setB(b,'pairs',parsePairs(v)),lines:3),
-      if(type=='ordering')field('items-'+id,'Items in correct order (one per line)',((b['items'] as List? ?? []).join('\\n')),(v)=>setB(b,'items',parseItems(v)),lines:3),
+      if(type=='matching')field('pairs-'+id,'Pairs (one pair per line: item -> match)',((b['pairs'] as List? ?? []).map((p)=>(p as List).join(' -> ')).join('\n')),(v)=>setB(b,'pairs',parsePairs(v)),lines:3),
+      if(type=='ordering')field('items-'+id,'Items in correct order (one per line)',((b['items'] as List? ?? []).join('\n')),(v)=>setB(b,'items',parseItems(v)),lines:3),
       field('points-'+id,'Points',(b['points']??1).toString(),(v)=>setB(b,'points',int.tryParse(v)??1)),
       field('explain-'+id,'Explanation',(b['explanation']??'').toString(),(v)=>setB(b,'explanation',v),lines:2),
     ]);
@@ -66,7 +66,7 @@ class _NirasBuilderState extends State<NirasBuilder>{
     if(type=='reading_task')return Column(children:[
       field('rt-'+id,'Passage title',(b['title']??'').toString(),(v)=>setB(b,'title',v)),
       field('rp-'+id,'Passage',(b['passage']??'').toString(),(v)=>setB(b,'passage',v),lines:6),
-      field('rq-'+id,'Comprehension questions (one per line)',((b['questions'] as List? ?? []).map((q)=>q['text']).join('\n')),(v)=>setB(b,'questions_text',v),lines:4),
+      field('rq-'+id,'Comprehension questions (one per line)',((b['questions'] as List? ?? []).map((q)=>q['text']).join('\n')),(v)=>setB(b,'questions',parseReadingQuestions(v)),lines:4),
       FilledButton.tonal(onPressed:()=>skill('reading',b),child:const Text('AI generate reading')),
     ]);
     if(type=='writing_task')return Column(children:[
@@ -78,7 +78,7 @@ class _NirasBuilderState extends State<NirasBuilder>{
     ]);
     if(type=='speaking_task')return Column(children:[
       field('sp-'+id,'Speaking prompt',(b['prompt']??'').toString(),(v)=>setB(b,'prompt',v),lines:3),
-      field('sq-'+id,'Questions (one per line)',((b['questions'] as List? ?? []).map((q)=>q['text']).join('\n')),(v)=>setB(b,'questions_text',v),lines:3),
+      field('sq-'+id,'Questions (one per line)',((b['questions'] as List? ?? []).map((q)=>q['text']).join('\n')),(v)=>setB(b,'questions',parseSpeakingQuestions(v)),lines:3),
       field('timer-'+id,'Timer seconds',(b['timer']??0).toString(),(v)=>setB(b,'timer',int.tryParse(v)??0)),
       SwitchListTile(title:const Text('Include rubric'),value:b['rubric_on']==true,onChanged:(v)=>setB(b,'rubric_on',v)),
       FilledButton.tonal(onPressed:()=>skill('speaking',b),child:const Text('AI generate speaking')),
