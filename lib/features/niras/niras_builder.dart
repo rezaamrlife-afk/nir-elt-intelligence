@@ -189,16 +189,61 @@ class _NirasBuilderState extends State<NirasBuilder>{
     topic.dispose();
   }
   Future<void> source()async{
-    final paste=TextEditingController();PlatformFile? file;
+    final paste=TextEditingController();
+    PlatformFile? file;
+    String type='mixed',difficulty='medium';
+    int count=10;
     await showDialog<void>(context:context,builder:(dc)=>StatefulBuilder(builder:(c,sd){
-      Future<void> pick()async{final r=await FilePicker.platform.pickFiles(type:FileType.custom,allowedExtensions:['pdf','docx','txt','png','jpg','jpeg','webp'],withData:true);if(r!=null&&r.files.isNotEmpty)sd(()=>file=r.files.first);}
-      Future<void> go()async{Navigator.pop(dc);try{var text=paste.text;if(file!=null){final bytes=file!.bytes!;final ext=file!.extension!.toLowerCase();if(ext=='pdf'){final r=await showDialog<String>(context:context,barrierDismissible:false,builder:(pc)=>Dialog(child:SizedBox(width:750,height:600,child:NirasPdfTextExtractionView(bytes:bytes,onExtracted:(v)=>Navigator.pop(pc,v),onError:(v)=>Navigator.pop(pc,'ERR:'+v)))));if(r==null||r.startsWith('ERR:'))throw Exception(r??'PDF extraction failed');text+='\n'+r;}else if(ext=='docx'){text+='\n'+await docs.extractDocx(bytes);}else if(['png','jpg','jpeg','webp'].contains(ext)){text+='\n'+await docs.extractImage(bytes);}else{text+='\n'+docs.extractPlainText(bytes);}}
-        setState(()=>working=true);setState(()=>progress='Analysing source…');final qs=await api.generateFromDocument(content:text,questionType:'mixed',difficulty:'medium',count:10,onProgress:(v){if(mounted)setState(()=>progress=v);});if(mounted)await review(qs);
-      }catch(e){toast(e.toString(),error:true);}finally{if(mounted)setState(()=>working=false);setState(()=>progress=null);}}
-      return AlertDialog(title:const Text('Source document'),content:Column(mainAxisSize:MainAxisSize.min,children:[
-        OutlinedButton.icon(onPressed:pick,icon:const Icon(Icons.attach_file),label:Text(file?.name??'Select PDF / DOCX / TXT / image')),
-        TextField(controller:paste,maxLines:4,decoration:const InputDecoration(labelText:'Or paste text')),
-      ]),actions:[TextButton(onPressed:()=>Navigator.pop(dc),child:const Text('Cancel')),FilledButton(onPressed:go,child:const Text('Analyse & generate'))]);
+      Future<void> pick()async{
+        final r=await FilePicker.platform.pickFiles(type:FileType.custom,
+          allowedExtensions:['pdf','docx','txt','md','png','jpg','jpeg','webp'],withData:true);
+        if(r!=null&&r.files.isNotEmpty)sd(()=>file=r.files.first);
+      }
+      Future<void> go()async{
+        Navigator.pop(dc);
+        try{
+          var text=paste.text.trim();
+          if(file!=null){
+            final bytes=file!.bytes;
+            if(bytes==null)throw Exception('The selected file could not be read.');
+            final ext=(file!.extension??'').toLowerCase();
+            String extracted;
+            if(ext=='pdf'){
+              final r=await showDialog<String>(context:context,barrierDismissible:false,
+                builder:(pc)=>Dialog(child:SizedBox(width:760,height:620,child:NirasPdfTextExtractionView(
+                  bytes:bytes,onExtracted:(v)=>Navigator.pop(pc,v),onError:(v)=>Navigator.pop(pc,'ERR:'+v)))));
+              if(r==null||r.startsWith('ERR:'))throw Exception(r??'PDF text extraction failed.');
+              extracted=r;
+            }else if(ext=='docx'){extracted=await docs.extractDocx(bytes);}
+            else if(['png','jpg','jpeg','webp'].contains(ext)){extracted=await docs.extractImage(bytes);}
+            else{extracted=docs.extractPlainText(bytes);}
+            text=[text,extracted].where((v)=>v.trim().isNotEmpty).join('\n\n');
+          }
+          if(text.length<80)throw Exception('Choose a readable source file or paste at least 80 characters.');
+          setState(()=>working=true);setState(()=>progress='Analysing source document…');
+          final qs=await api.generateFromDocument(content:text,questionType:type,difficulty:difficulty,count:count,
+            onProgress:(v){if(mounted)setState(()=>progress=v);});
+          if(mounted)await review(qs);
+        }catch(e){if(mounted)toast(e.toString(),error:true);}
+        finally{if(mounted)setState(()=>working=false);setState(()=>progress=null);}
+      }
+      return AlertDialog(title:const Text('Source document analysis'),
+        content:SizedBox(width:560,child:SingleChildScrollView(child:Column(mainAxisSize:MainAxisSize.min,children:[
+          OutlinedButton.icon(onPressed:pick,icon:const Icon(Icons.attach_file),label:Text(file?.name??'Select PDF / DOCX / TXT / image')),
+          if(file!=null)Text(file!.name+' · '+(file!.size/1024).toStringAsFixed(1)+' KB'),
+          TextField(controller:paste,maxLines:4,decoration:const InputDecoration(labelText:'Or paste source text')),
+          DropdownButtonFormField<String>(value:type,decoration:const InputDecoration(labelText:'Question type'),
+            items:const['mixed','mcq','true_false','short_answer','fill_blank','matching','ordering'].map((v)=>DropdownMenuItem(value:v,child:Text(v))).toList(),
+            onChanged:(v){if(v!=null)sd(()=>type=v);}),
+          DropdownButtonFormField<String>(value:difficulty,decoration:const InputDecoration(labelText:'Difficulty'),
+            items:const['easy','medium','hard'].map((v)=>DropdownMenuItem(value:v,child:Text(v))).toList(),
+            onChanged:(v){if(v!=null)sd(()=>difficulty=v);}),
+          DropdownButtonFormField<int>(value:count,decoration:const InputDecoration(labelText:'Question count'),
+            items:[5,10,15,20,30].map((v)=>DropdownMenuItem(value:v,child:Text(v.toString()))).toList(),
+            onChanged:(v){if(v!=null)sd(()=>count=v);}),
+        ]))),
+        actions:[TextButton(onPressed:()=>Navigator.pop(dc),child:const Text('Cancel')),
+          FilledButton(onPressed:go,child:const Text('Analyse & generate'))]);
     }));
     paste.dispose();
   }
