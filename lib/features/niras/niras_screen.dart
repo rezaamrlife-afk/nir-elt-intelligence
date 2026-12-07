@@ -123,7 +123,7 @@ class _NirasScreenState extends State<NirasScreen> {
       builder: (dialogContext) => StatefulBuilder(builder: (context, setDialog) {
         Future<void> chooseAvatar() async {
           final result = await FilePicker.platform.pickFiles(type: FileType.image, withData: true);
-          if (result?.files.firstOrNull?.bytes != null) {
+          if (result != null && result.files.isNotEmpty && result.files.first.bytes != null) {
             final file = result!.files.first;
             final mime = file.extension?.toLowerCase() == 'png' ? 'image/png' : 'image/jpeg';
             setDialog(() => avatar = 'data:$mime;base64,${base64Encode(file.bytes!)}');
@@ -242,7 +242,7 @@ class _NirasScreenState extends State<NirasScreen> {
             module: 'NIRAS',
             description: 'Create and manage academic exams with AI-powered authoring tools. Your NIRAS account and exam library remain independent.',
             onSignIn: (email, password) async { await api.signIn(email, password); await _loadDashboard(); if (mounted) setState(() {}); },
-            onSignUp: (email, password, name) async { await api.signUp(email, password, name); if (api.isSignedIn) await _loadDashboard(); if (mounted) setState(() {}); },
+            onSignUp: (email, password, name) async { await api.signUp(email, password, name); if (!api.isSignedIn) throw Exception('Check your email for the account confirmation link, then sign in.'); await _loadDashboard(); if (mounted) setState(() {}); },
             onResetPassword: api.sendPasswordReset,
             onAuthenticated: () { if (mounted) setState(() {}); },
           )
