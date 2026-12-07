@@ -1,8 +1,9 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:typed_data';
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
-import 'package:printing/printing.dart';
+import 'package:pdf_reader/pdf_reader.dart';
 import '../../services/niras_service.dart';
 import '../../services/niras_document_service.dart';
 import '../../services/niras_export_service.dart';
@@ -266,6 +267,7 @@ class _NirasBuilderState extends State<NirasBuilder>{
   }
   Future<void> preview()async{
     String mode='student';
+    Future<Uint8List> pdfFuture=const NirasExportService().buildPdf(exam,teacher:false);
     await showDialog<void>(context:context,builder:(dc)=>StatefulBuilder(builder:(c,sd)=>Dialog(
       child:SizedBox(width:900,height:MediaQuery.sizeOf(c).height*.9,child:Column(children:[
         Row(children:[
@@ -273,17 +275,19 @@ class _NirasBuilderState extends State<NirasBuilder>{
           SegmentedButton<String>(segments:const[
             ButtonSegment(value:'student',label:Text('Student')),
             ButtonSegment(value:'teacher',label:Text('Teacher key')),
-          ],selected:{mode},onSelectionChanged:(v)=>sd(()=>mode=v.first)),
+          ],selected:{mode},onSelectionChanged:(v)=>sd((){
+            mode=v.first;
+            pdfFuture=const NirasExportService().buildPdf(exam,teacher:mode=='teacher');
+          })),
           IconButton(onPressed:()=>Navigator.pop(dc),icon:const Icon(Icons.close)),
         ]),
         const Divider(height:1),
-        Expanded(child:PdfPreview(
-          build:(_)=>const NirasExportService().buildPdf(exam,teacher:mode=='teacher'),
-          canChangeOrientation:false,
-          canChangePageFormat:false,
-          allowPrinting:true,
-          allowSharing:true,
-        )),
+        Expanded(child:FutureBuilder<Uint8List>(future:pdfFuture,builder:(context,snapshot){
+          if(snapshot.connectionState!=ConnectionState.done)return const Center(child:CircularProgressIndicator());
+          if(snapshot.hasError)return Center(child:Text('Preview failed: '+snapshot.error.toString()));
+          if(snapshot.data==null)return const Center(child:Text('No preview available'));
+          return PdfViewer.fromBytes(snapshot.data!,title:'NIRAS exam preview');
+        })),
       ])),
     )));
   }
