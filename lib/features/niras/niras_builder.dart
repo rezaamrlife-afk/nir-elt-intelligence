@@ -286,7 +286,10 @@ class _NirasBuilderState extends State<NirasBuilder>{
           if(snapshot.connectionState!=ConnectionState.done)return const Center(child:CircularProgressIndicator());
           if(snapshot.hasError)return Center(child:Text('Preview failed: '+snapshot.error.toString()));
           if(snapshot.data==null)return const Center(child:Text('No preview available'));
-          return PdfViewer.fromBytes(snapshot.data!,title:'NIRAS exam preview');
+          return PdfViewer.fromBytes(snapshot.data!,title:'NIRAS exam preview',showSupportBadge:false,
+            theme:Theme.of(context).brightness==Brightness.dark
+              ?PdfViewerTheme.dark(accentColor:Theme.of(context).colorScheme.primary)
+              :PdfViewerTheme.light(accentColor:Theme.of(context).colorScheme.primary));
         })),
       ])),
     )));
