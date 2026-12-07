@@ -179,11 +179,12 @@ class _NirasBuilderState extends State<NirasBuilder>{
   }
   Future<void> skill(String type,Map<String,dynamic>b)async{
     final topic=TextEditingController(text:exam.topic??'');
+    final customExam=TextEditingController();
     String examType='IELTS Academic',level=exam.level??'B2',passageLength='medium',
       questionType='mixed',writingTaskType=(b['task_type']??'task2').toString(),
       speakingPart=(b['part']??'part2').toString();
     int questionCount=5,wordLimit=int.tryParse((b['word_limit']??250).toString())??250;
-    bool busy=false;Map<String,dynamic>? result;
+    bool rubricOn=true, busy=false;Map<String,dynamic>? result;
     const exams=['IELTS Academic','IELTS General','TOEFL iBT','Cambridge B2','Cambridge C1','Cambridge C2','General English','School Exam','Custom'];
     const levels=['A1','A2','B1','B2','C1','C2','Band 5','Band 6','Band 7','Band 8'];
     await showDialog<void>(context:context,builder:(dc)=>StatefulBuilder(builder:(c,sd){
@@ -191,8 +192,8 @@ class _NirasBuilderState extends State<NirasBuilder>{
         sd(()=>busy=true);
         try{
           result=await api.generateSkillContent(
-            skill:type,examType:examType,level:level,topic:topic.text.trim(),
-            passageLength:passageLength,questionCount:questionCount,questionType:questionType,
+            skill:type,examType:examType,customExamType:customExam.text.trim(),level:level,topic:topic.text.trim(),
+            passageLength:passageLength,questionCount:questionCount,questionType:questionType,includeRubric:rubricOn,
             writingTaskType:writingTaskType,wordLimit:wordLimit,speakingPart:speakingPart);
           sd((){});
         }catch(e){toast(e.toString(),error:true);}
@@ -206,12 +207,12 @@ class _NirasBuilderState extends State<NirasBuilder>{
         }else if(type=='writing'){
           b['task_type']=v['task_type']??writingTaskType;
           b['prompt']=v['prompt']??'';b['instructions']=v['instructions']??'';
-          b['word_limit']=v['word_limit']??wordLimit;b['rubric_on']=true;
+          b['word_limit']=v['word_limit']??wordLimit;b['rubric_on']=rubricOn;
         }else{
           b['part']=v['part']??speakingPart;b['prompt']=v['prompt']??'';
           b['questions']=v['questions']??[];b['timer']=v['timer']??b['timer']??0;
           b['examiner_notes']=v['examiner_notes']??b['examiner_notes']??'';
-          b['rubric_on']=true;
+          b['rubric_on']=rubricOn;
         }
         changed();Navigator.pop(dc);setState((){});
       }
@@ -221,6 +222,7 @@ class _NirasBuilderState extends State<NirasBuilder>{
       return AlertDialog(title:Text('Generate '+type),content:SizedBox(width:520,
         child:SingleChildScrollView(child:Column(mainAxisSize:MainAxisSize.min,children:[
           choice('Exam type',examType,exams,(v){if(v!=null)sd(()=>examType=v);}),
+          if(examType=='Custom')TextField(controller:customExam,decoration:const InputDecoration(labelText:'Custom exam name',hintText:'Enter exam name')),
           choice('CEFR / exam level',level,levels,(v){if(v!=null)sd(()=>level=v);}),
           TextField(controller:topic,decoration:const InputDecoration(labelText:'Topic / theme (optional)')),
           if(type=='reading')...[
@@ -228,21 +230,22 @@ class _NirasBuilderState extends State<NirasBuilder>{
             DropdownButtonFormField<int>(value:questionCount,decoration:const InputDecoration(labelText:'Question count'),
               items:const[3,5,8,10].map((v)=>DropdownMenuItem(value:v,child:Text('$v'))).toList(),
               onChanged:(v){if(v!=null)sd(()=>questionCount=v);}),
-            choice('Question type',questionType,['mixed','mcq','true_false','short_answer','fill_blank'],(v){if(v!=null)sd(()=>questionType=v);}),
+            choice('Question type',questionType,['mixed','mcq','true_false','short_answer','fill_blank','matching'],(v){if(v!=null)sd(()=>questionType=v);}),
           ],
           if(type=='writing')...[
-            choice('Writing task',writingTaskType,['task1','task2','essay','letter','report'],(v){if(v!=null)sd(()=>writingTaskType=v);}),
+            choice('Writing task',writingTaskType,['task1','task2','essay','letter','report','custom'],(v){if(v!=null)sd(()=>writingTaskType=v);}),
             DropdownButtonFormField<int>(value:[150,250,350].contains(wordLimit)?wordLimit:250,
               decoration:const InputDecoration(labelText:'Word limit'),
               items:const[150,250,350].map((v)=>DropdownMenuItem(value:v,child:Text('$v words'))).toList(),
               onChanged:(v){if(v!=null)sd(()=>wordLimit=v);}),
           ],
           if(type=='speaking')...[
-            choice('Speaking part',speakingPart,['part1','part2','part3'],(v){if(v!=null)sd(()=>speakingPart=v);}),
+            choice('Speaking part',speakingPart,['part1','part2','part3','custom'],(v){if(v!=null)sd(()=>speakingPart=v);}),
             DropdownButtonFormField<int>(value:questionCount,decoration:const InputDecoration(labelText:'Question count'),
               items:const[3,5,7].map((v)=>DropdownMenuItem(value:v,child:Text('$v'))).toList(),
               onChanged:(v){if(v!=null)sd(()=>questionCount=v);}),
           ],
+          if(type!='reading')SwitchListTile.adaptive(contentPadding:EdgeInsets.zero,title:const Text('Include scoring rubric'),value:rubricOn,onChanged:(v)=>sd(()=>rubricOn=v)),
           if(busy)const LinearProgressIndicator(),
           if(result!=null)Text(result.toString(),maxLines:5,overflow:TextOverflow.ellipsis),
         ]))),
@@ -250,7 +253,7 @@ class _NirasBuilderState extends State<NirasBuilder>{
           if(result==null)FilledButton(onPressed:busy?null:go,child:const Text('Generate')),
           if(result!=null)FilledButton(onPressed:insert,child:const Text('Insert'))]);
     }));
-    topic.dispose();
+    topic.dispose();customExam.dispose();
   }
   Future<void> source()async{
     final paste=TextEditingController();
