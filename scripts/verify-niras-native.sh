@@ -39,6 +39,11 @@ grep -q "extractImage" "$SERVICES/niras_document_service.dart"
 grep -q "PdfViewer.fromBytes" "$SERVICES/niras_document_service.dart"
 grep -q "sharePdf" "$SERVICES/niras_export_service.dart"
 grep -q "shareDocx" "$SERVICES/niras_export_service.dart"
+grep -q "PdfViewer.fromBytes" "$NIRAS/niras_builder.dart"
+if grep -q "PdfPreview" "$NIRAS/niras_builder.dart"; then
+  echo "NIRAS preview must use the native Flutter PDF canvas, not the browser PDF preview." >&2
+  exit 1
+fi
 grep -q "niras-groq.js" "$ROOT/vercel.json"
 if grep -q '"/niras' "$ROOT/vercel.json"; then
   echo "Legacy NIRAS app routes must not be published." >&2
