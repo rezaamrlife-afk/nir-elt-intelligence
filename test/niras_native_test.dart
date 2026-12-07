@@ -3,6 +3,9 @@ import 'package:nir_academy_ai/features/niras/niras_models.dart';
 import 'package:nir_academy_ai/services/niras_export_service.dart';
 import 'package:archive/archive.dart';
 import 'dart:convert';
+import 'dart:typed_data';
+import 'package:pdf/widgets.dart' as pw;
+import 'package:nir_academy_ai/services/niras_document_service.dart';
 
 void main() {
   group('NIRAS native data compatibility', () {
@@ -83,4 +86,26 @@ void main() {
       expect(utf8.decode(bytes.take(8).toList(), allowMalformed: true), startsWith('%PDF-'));
     });
   });
+  group('NIRAS PDF source analysis', () {
+    test('extracts only the selected inclusive page range', () async {
+      final source = pw.Document();
+      source.addPage(pw.Page(build: (_) => pw.Center(child: pw.Text('First page source marker'))));
+      source.addPage(pw.Page(build: (_) => pw.Center(child: pw.Text('Second page source marker'))));
+      source.addPage(pw.Page(build: (_) => pw.Center(child: pw.Text('Third page source marker'))));
+      final bytes = Uint8List.fromList(await source.save());
+      final text = const NirasDocumentService().extractPdfRange(bytes, startPage: 2, endPage: 2);
+      expect(text, contains('Page 2'));
+      expect(text, contains('Second page source marker'));
+      expect(text, isNot(contains('First page source marker')));
+      expect(text, isNot(contains('Third page source marker')));
+    });
+
+    test('rejects invalid PDF page ranges', () async {
+      final source = pw.Document();
+      source.addPage(pw.Page(build: (_) => pw.Center(child: pw.Text('Only page'))));
+      final bytes = Uint8List.fromList(await source.save());
+      expect(() => const NirasDocumentService().extractPdfRange(bytes, startPage: 2, endPage: 3), throwsRangeError);
+    });
+  });
+
 }
