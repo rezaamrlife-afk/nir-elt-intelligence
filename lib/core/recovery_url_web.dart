@@ -4,5 +4,9 @@ import 'dart:html' as html;
 void clearRecoveryFragment() {
   final current = Uri.base;
   if (current.fragment.isEmpty) return;
-  html.window.history.replaceState(null, '', current.replace(fragment: '').toString());
+  final query = Map<String, String>.from(current.queryParameters)..remove('niras_recovery');
+  html.window.history.replaceState(null, '', current.replace(
+    fragment: '',
+    queryParameters: query.isEmpty ? null : query,
+  ).toString());
 }

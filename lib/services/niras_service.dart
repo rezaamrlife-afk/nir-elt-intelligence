@@ -13,6 +13,7 @@ class NirasService {
   static const model = 'openai/gpt-oss-120b';
   static const _sessionKey = 'niras_native_session_v1';
   static const _avatarPrefix = 'niras_avatar_';
+  static const _recoveryPendingKey = 'niras_password_recovery_pending_v1';
   final http.Client _http = http.Client();
   Map<String, dynamic>? _session;
   bool _ready = false;
@@ -39,6 +40,7 @@ class NirasService {
   Future<void> _restore() async {
     try {
       final prefs = await SharedPreferences.getInstance();
+      _passwordRecoveryPending = prefs.getBool(_recoveryPendingKey) ?? false;
       final raw = prefs.getString(_sessionKey);
       if (raw != null) {
         final decoded = jsonDecode(raw);
@@ -82,11 +84,19 @@ class NirasService {
 
   Future<bool> initializePasswordRecovery(Uri uri) async {
     final params = parseRecoveryFragment(uri.fragment);
-    final isRecovery = params['type'] == 'recovery' || uri.queryParameters['niras_recovery'] == '1';
-    if (!isRecovery) return false;
-    _passwordRecoveryPending = true;
-    _passwordRecoveryError = null;
+    final requested = params['type'] == 'recovery' || uri.queryParameters['niras_recovery'] == '1';
     await initialize();
+    if (!requested && !_passwordRecoveryPending) return false;
+    if (requested) {
+      _passwordRecoveryPending = true;
+      _passwordRecoveryError = null;
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setBool(_recoveryPendingKey, true);
+    }
+    if (!requested) {
+      if (!isSignedIn) _passwordRecoveryError = 'This password reset session has expired. Request a new link.';
+      return true;
+    }
     final providerError = params['error_description'] ?? params['error'];
     if (providerError != null && providerError.isNotEmpty) {
       _passwordRecoveryError = providerError;
@@ -126,12 +136,16 @@ class NirasService {
     await _clearSession();
     _passwordRecoveryPending = false;
     _passwordRecoveryError = null;
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.remove(_recoveryPendingKey);
   }
 
   Future<void> cancelPasswordRecovery() async {
     await _clearSession();
     _passwordRecoveryPending = false;
     _passwordRecoveryError = null;
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.remove(_recoveryPendingKey);
   }
 
   Future<Map<String, dynamic>> signIn(String email, String password) async {
