@@ -18,7 +18,7 @@ class NirasExportService {
       margin: const pw.EdgeInsets.all(42),
       header: (ctx) => pw.Container(alignment: pw.Alignment.centerRight,
         margin: const pw.EdgeInsets.only(bottom: 18),
-        child: pw.Text('NIRAS · ${teacher ? 'TEACHER KEY' : 'STUDENT COPY'}',
+        child: pw.Text('NIRAS | ${teacher ? 'TEACHER KEY' : 'STUDENT COPY'}',
           style: pw.TextStyle(fontSize: 8, color: PdfColors.grey600))),
       footer: (ctx) => pw.Container(alignment: pw.Alignment.center,
         margin: const pw.EdgeInsets.only(top: 18),
@@ -38,12 +38,12 @@ class NirasExportService {
         if ((exam.subject ?? '').isNotEmpty) exam.subject!,
         if ((exam.level ?? '').isNotEmpty) exam.level!,
         if ((exam.topic ?? '').isNotEmpty) exam.topic!,
-      ].join(' · '), style: const pw.TextStyle(fontSize: 10, color: PdfColors.grey700)),
+      ].join(' | '), style: const pw.TextStyle(fontSize: 10, color: PdfColors.grey700)),
       if ((exam.bookName ?? '').isNotEmpty || (exam.unitLesson ?? '').isNotEmpty)
         pw.Text([
           if ((exam.bookName ?? '').isNotEmpty) 'Book: ${exam.bookName}',
           if ((exam.unitLesson ?? '').isNotEmpty) 'Unit: ${exam.unitLesson}',
-        ].join(' · '), style: const pw.TextStyle(fontSize: 9, color: PdfColors.grey700)),
+        ].join(' | '), style: const pw.TextStyle(fontSize: 9, color: PdfColors.grey700)),
       pw.SizedBox(height: 14),
     ];
     var number = 0;
@@ -111,7 +111,7 @@ class NirasExportService {
       if (options is List) for (var i = 0; i < options.length; i++) {
         final correct = type == 'mcq' ? q['correct_index'] == i
           : (q['correct_indices'] is List && (q['correct_indices'] as List).contains(i));
-        out.add(_small('${String.fromCharCode(65 + i)}. ${options[i]}${teacher && correct ? ' ✓' : ''}'));
+        out.add(_small('${String.fromCharCode(65 + i)}. ${options[i]}${teacher && correct ? ' [correct]' : ''}'));
       }
     } else if (type == 'matching') {
       final pairs = q['pairs'];
@@ -124,7 +124,7 @@ class NirasExportService {
         out.add(_small('${teacher ? i + 1 : '___'}. ${items[i]}'));
       }
     } else if (type == 'true_false') {
-      out.add(_small('☐ True     ☐ False'));
+      out.add(_small('[ ] True     [ ] False'));
     } else {
       out.add(_small('Answer: ______________________________'));
     }
@@ -151,14 +151,14 @@ class NirasExportService {
         final pairs = q['pairs'];
         return pairs is List ? pairs.whereType<List>().where((p) => p.length > 1).map((p) => '${p[0]} → ${p[1]}').join('; ') : '';
       case 'ordering':
-        final items = q['items']; return items is List ? items.join(' → ') : '';
+        final items = q['items']; return items is List ? items.join(' -> ') : '';
       default:
         return (q['correct_answer'] ?? '').toString();
     }
   }
 
   List<pw.Widget> _writing(Map<String, dynamic> b, bool teacher) => [
-    pw.Text('Writing task · ${b['task_type'] ?? ''}', style: pw.TextStyle(fontSize: 11, fontWeight: pw.FontWeight.bold)),
+    pw.Text('Writing task | ${b['task_type'] ?? ''}', style: pw.TextStyle(fontSize: 11, fontWeight: pw.FontWeight.bold)),
     pw.Text((b['prompt'] ?? '').toString(), style: const pw.TextStyle(fontSize: 10)),
     if ((b['instructions'] ?? '').toString().isNotEmpty) pw.Text((b['instructions'] ?? '').toString(), style: const pw.TextStyle(fontSize: 9)),
     _small('Word limit: ${b['word_limit'] ?? 250}'),
@@ -168,11 +168,11 @@ class NirasExportService {
 
   List<pw.Widget> _speaking(Map<String, dynamic> b, bool teacher) {
     final out = <pw.Widget>[
-      pw.Text('Speaking · ${b['part'] ?? ''}', style: pw.TextStyle(fontSize: 11, fontWeight: pw.FontWeight.bold)),
+      pw.Text('Speaking | ${b['part'] ?? ''}', style: pw.TextStyle(fontSize: 11, fontWeight: pw.FontWeight.bold)),
       pw.Text((b['prompt'] ?? '').toString(), style: const pw.TextStyle(fontSize: 10)),
     ];
     final qs = b['questions'];
-    if (qs is List) for (final q in qs.whereType<Map>()) out.add(_small('• ${q['text'] ?? ''}'));
+    if (qs is List) for (final q in qs.whereType<Map>()) out.add(_small('- ${q['text'] ?? ''}'));
     if (teacher && (b['examiner_notes'] ?? '').toString().isNotEmpty) out.add(_small('Examiner notes: ${b['examiner_notes']}'));
     if (teacher && b['rubric_on'] == true) out.addAll(_rubric(b));
     out.add(pw.SizedBox(height: 10));
@@ -201,7 +201,7 @@ class NirasExportService {
       paragraphs.add('<w:p><w:pPr><w:pStyle w:val="$style"/></w:pPr><w:r><w:t xml:space="preserve">${_xml(text)}</w:t></w:r></w:p>');
     }
     add(exam.title.isEmpty ? 'Exam' : exam.title, style: 'Title');
-    add([if ((exam.subject ?? '').isNotEmpty) exam.subject!, if ((exam.level ?? '').isNotEmpty) exam.level!, if ((exam.topic ?? '').isNotEmpty) exam.topic!].join(' · '));
+    add([if ((exam.subject ?? '').isNotEmpty) exam.subject!, if ((exam.level ?? '').isNotEmpty) exam.level!, if ((exam.topic ?? '').isNotEmpty) exam.topic!].join(' | '));
     if (teacher) add('TEACHER KEY');
     var number = 0;
     for (final section in exam.sections) {
@@ -225,22 +225,22 @@ class NirasExportService {
             }
             break;
           case 'writing_task':
-            add('Writing task · ${b['task_type'] ?? ''}', style: 'Heading2');
+            add('Writing task | ${b['task_type'] ?? ''}', style: 'Heading2');
             add((b['prompt'] ?? '').toString()); add((b['instructions'] ?? '').toString());
             add('Word limit: ${b['word_limit'] ?? 250}');
             if (teacher && b['rubric_on'] == true) _appendRubric(add, b);
             break;
           case 'speaking_task':
-            add('Speaking · ${b['part'] ?? ''}', style: 'Heading2');
+            add('Speaking | ${b['part'] ?? ''}', style: 'Heading2');
             add((b['prompt'] ?? '').toString());
             final qs = b['questions'];
-            if (qs is List) for (final q in qs.whereType<Map>()) add('• ${q['text'] ?? ''}');
+            if (qs is List) for (final q in qs.whereType<Map>()) add('- ${q['text'] ?? ''}');
             if (teacher && (b['examiner_notes'] ?? '').toString().isNotEmpty) add('Examiner notes: ${b['examiner_notes']}');
             if (teacher && b['rubric_on'] == true) _appendRubric(add, b);
             break;
           case 'question':
             number++; add('$number. ${b['stem'] ?? ''}'); _appendQuestion(add, b, teacher); break;
-          case 'divider': add('— — —'); break;
+          case 'divider': add('---'); break;
         }
       }
     }
@@ -266,7 +266,7 @@ class NirasExportService {
       if (options is List) for (var i = 0; i < options.length; i++) {
         final correct = type == 'mcq' ? q['correct_index'] == i
           : (q['correct_indices'] is List && (q['correct_indices'] as List).contains(i));
-        add('${String.fromCharCode(65 + i)}. ${options[i]}${teacher && correct ? ' ✓' : ''}');
+        add('${String.fromCharCode(65 + i)}. ${options[i]}${teacher && correct ? ' [correct]' : ''}');
       }
     } else if (type == 'matching') {
       final pairs = q['pairs'];
@@ -277,7 +277,7 @@ class NirasExportService {
       final items = q['items'];
       if (items is List) for (var i = 0; i < items.length; i++) add('${teacher ? i + 1 : '___'}. ${items[i]}');
     } else if (type == 'true_false') {
-      add('☐ True     ☐ False');
+      add('[ ] True     [ ] False');
     } else {
       add('Answer: __________________________');
     }
@@ -300,7 +300,7 @@ class NirasExportService {
         final pairs = q['pairs'];
         return pairs is List ? pairs.whereType<List>().where((p) => p.length > 1).map((p) => '${p[0]} → ${p[1]}').join('; ') : '';
       case 'ordering':
-        final items = q['items']; return items is List ? items.join(' → ') : '';
+        final items = q['items']; return items is List ? items.join(' -> ') : '';
       default: return (q['correct_answer'] ?? '').toString();
     }
   }
