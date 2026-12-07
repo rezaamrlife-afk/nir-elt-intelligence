@@ -76,6 +76,19 @@ void main() {
       expect(xml, contains('Answer key: Evidence'));
     });
 
+    test('exports extracted source text to a valid Word document', () async {
+      final exam = NirasExam(title: 'Source export', sections: [
+        {'id':'source','title':'Extracted source text','blocks':[
+          {'id':'text','type':'instruction','text':'Original source paragraph'}
+        ]}
+      ]);
+      final bytes = await const NirasExportService().buildDocx(exam, teacher: false);
+      final archive = ZipDecoder().decodeBytes(bytes);
+      final file = archive.findFile('word/document.xml');
+      expect(file, isNotNull);
+      expect(utf8.decode(file!.content as List<int>), contains('Original source paragraph'));
+    });
+
     test('creates a readable PDF signature for student and teacher copies', () async {
       final exam = NirasExam(title: 'PDF parity', sections: [
         {'id':'s1','title':'Questions','blocks':[
@@ -98,6 +111,24 @@ void main() {
       expect(text, contains('Second page source marker'));
       expect(text, isNot(contains('First page source marker')));
       expect(text, isNot(contains('Third page source marker')));
+    });
+
+    test('detects chapter headings and filters the selected PDF scope', () async {
+      final source = pw.Document();
+      source.addPage(pw.Page(build: (_) => pw.Center(child: pw.Column(
+        mainAxisSize: pw.MainAxisSize.min,
+        children: [pw.Text('Chapter 1'), pw.Text('First chapter marker')],
+      ))));
+      source.addPage(pw.Page(build: (_) => pw.Center(child: pw.Column(
+        mainAxisSize: pw.MainAxisSize.min,
+        children: [pw.Text('Chapter 2'), pw.Text('Second chapter marker')],
+      ))));
+      final bytes = Uint8List.fromList(await source.save());
+      final analysis = const NirasDocumentService().analyzePdf(bytes);
+      expect(analysis.chapters, hasLength(2));
+      expect(analysis.textForChapters({1}), contains('Second chapter marker'));
+      expect(analysis.textForChapters({1}), isNot(contains('First chapter marker')));
+      expect(analysis.pagesForChapters({1}), 1);
     });
 
     test('rejects invalid PDF page ranges', () async {
