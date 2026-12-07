@@ -191,7 +191,7 @@ class _NirasBuilderState extends State<NirasBuilder>{
   Future<void> source()async{
     final paste=TextEditingController();
     PlatformFile? file;
-    String type='mixed',difficulty='medium';
+    String type='mixed',difficulty='medium',mode='auto';
     int count=10;
     await showDialog<void>(context:context,builder:(dc)=>StatefulBuilder(builder:(c,sd){
       Future<void> pick()async{
@@ -221,7 +221,7 @@ class _NirasBuilderState extends State<NirasBuilder>{
           }
           if(text.length<80)throw Exception('Choose a readable source file or paste at least 80 characters.');
           setState(()=>working=true);setState(()=>progress='Analysing source document…');
-          final qs=await api.generateFromDocument(content:text,questionType:type,difficulty:difficulty,count:count,
+          final qs=await api.generateFromDocument(content:text,questionType:type,difficulty:difficulty,count:count,processingMode:mode,
             onProgress:(v){if(mounted)setState(()=>progress=v);});
           if(mounted)await review(qs);
         }catch(e){if(mounted)toast(e.toString(),error:true);}
@@ -241,6 +241,13 @@ class _NirasBuilderState extends State<NirasBuilder>{
           DropdownButtonFormField<int>(value:count,decoration:const InputDecoration(labelText:'Question count'),
             items:[5,10,15,20,30].map((v)=>DropdownMenuItem(value:v,child:Text(v.toString()))).toList(),
             onChanged:(v){if(v!=null)sd(()=>count=v);}),
+          DropdownButtonFormField<String>(value:mode,decoration:const InputDecoration(labelText:'Document processing mode'),
+            items:const[
+              DropdownMenuItem(value:'auto',child:Text('Automatic')),
+              DropdownMenuItem(value:'quick',child:Text('Quick')),
+              DropdownMenuItem(value:'standard',child:Text('Standard')),
+              DropdownMenuItem(value:'deep',child:Text('Deep')),
+            ],onChanged:(v){if(v!=null)sd(()=>mode=v);}),
         ]))),
         actions:[TextButton(onPressed:()=>Navigator.pop(dc),child:const Text('Cancel')),
           FilledButton(onPressed:go,child:const Text('Analyse & generate'))]);
