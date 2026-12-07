@@ -38,10 +38,10 @@ jobs:
         run: bash scripts/verify-nirvo-integration.sh
       - name: Run NIREV integration parity checks
         run: bash scripts/verify-nirev-original-parity.sh
-      - name: Test NIRAS same-origin proxy and login-first bootstrap
-        run: node --test scripts/niras-proxy.test.cjs
-      - name: Run NIRAS integration checks
-        run: bash scripts/verify-niras-integration.sh
+      - name: Test native NIRAS Groq bridge
+        run: node --test scripts/niras-groq.test.cjs
+      - name: Run native NIRAS feature parity checks
+        run: bash scripts/verify-niras-native.sh
 
   android:
     runs-on: ubuntu-latest
