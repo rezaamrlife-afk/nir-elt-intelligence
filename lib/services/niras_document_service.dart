@@ -24,8 +24,8 @@ class NirasPdfAnalysis {
       .join('\n\n');
 
   String textForChapters(Set<int> selected) {
-    final ranges = selected.where((i) => i >= 0 && i < chapters.length)
-        .map((i) => chapters[i]).toList();
+    final indices = selected.where((i) => i >= 0 && i < chapters.length).toList()..sort();
+    final ranges = indices.map((i) => chapters[i]).toList();
     if (ranges.isEmpty) return '';
     final chosen = <String>[];
     for (final chapter in ranges) {
@@ -85,7 +85,11 @@ class NirasDocumentService {
       final lines = pages[i].split(RegExp(r'\r?\n'))
           .map((line) => line.trim()).where((line) => line.isNotEmpty).take(12);
       for (final line in lines) {
-        if (line.length <= 100 && heading.hasMatch(line)) {
+        final numberedHeading = line.startsWith(RegExp(r'^\\d+\\.'));
+        final words = line.replaceFirst(RegExp(r'^\\d+\\.\\s*'), '').split(RegExp(r'\\s+')).where((w) => w.isNotEmpty).toList();
+        final capitalizedWords = words.where((w) => w.isNotEmpty && w[0].toUpperCase() == w[0]).length;
+        final titleCase = !numberedHeading || (words.isNotEmpty && capitalizedWords / words.length >= 0.5);
+        if (line.length <= 100 && titleCase && headingPatterns.any((pattern) => pattern.hasMatch(line))) {
           if (starts.isEmpty || starts.last.key != i + 1) {
             starts.add(MapEntry(i + 1, line));
           }
