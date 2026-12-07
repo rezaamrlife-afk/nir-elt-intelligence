@@ -203,7 +203,7 @@ class NirasExportService {
       paragraphs.add('<w:p><w:pPr><w:pStyle w:val="$style"/></w:pPr><w:r><w:t xml:space="preserve">${_xml(text)}</w:t></w:r></w:p>');
     }
     add(exam.title.isEmpty ? 'Exam' : exam.title, style: 'Title');
-    add([if ((exam.subject ?? '').isNotEmpty) exam.subject!, if ((exam.level ?? '').isNotEmpty) exam.level!, if ((exam.topic ?? '').isNotEmpty) exam.topic!].join(' | '));
+    add([if ((exam.subject ?? '').isNotEmpty) exam.subject!, if ((exam.level ?? '').isNotEmpty) exam.level!, if ((exam.topic ?? '').isNotEmpty) exam.topic!, if (exam.totalScore != null) 'Total score: ${exam.totalScore}', if (exam.timeLimit != null) 'Time: ${exam.timeLimit} min'].join(' | '));
     if (teacher) add('TEACHER KEY');
     var number = 0;
     for (final section in exam.sections) {
