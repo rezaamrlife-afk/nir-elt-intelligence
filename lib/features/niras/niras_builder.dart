@@ -42,7 +42,7 @@ class _NirasBuilderState extends State<NirasBuilder>{
     return Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
       DropdownButtonFormField<String>(value:NirasQuestionTypes.all.contains(type)?type:'mcq',decoration:const InputDecoration(labelText:'Question type'),
         items:NirasQuestionTypes.all.map((v)=>DropdownMenuItem(value:v,child:Text(NirasQuestionTypes.labels[v]!))).toList(),onChanged:(v){if(v!=null){setB(b,'qtype',v);setState((){});}}),
-      field('stem-'+id,'Question prompt',(b['stem']??'').toString(),(v)=>setB(b,'stem',v),lines:2),
+      field('stem-'+id,'Question prompt',(b['text']??b['stem']??'').toString(),(v){setB(b,'stem',v);if(b.containsKey('text'))setB(b,'text',v);},lines:2),
       if(type=='mcq'||type=='multiple_select')...[
         for(var i=0;i<opts.length;i++)Row(children:[
           if(type=='mcq')Radio<int>(value:i,groupValue:int.tryParse((b['correct_index']??'').toString()),onChanged:(v)=>setB(b,'correct_index',v))
@@ -63,29 +63,103 @@ class _NirasBuilderState extends State<NirasBuilder>{
     final type=b['type'],id=b['id'].toString();
     if(type=='question')return question(b);
     if(type=='instruction')return field('ins-'+id,'Instruction',(b['text']??'').toString(),(v)=>setB(b,'text',v),lines:3);
-    if(type=='passage')return Column(children:[field('pt-'+id,'Title',(b['title']??'').toString(),(v)=>setB(b,'title',v)),field('pb-'+id,'Passage',(b['text']??'').toString(),(v)=>setB(b,'text',v),lines:6)]);
-    if(type=='reading_task')return Column(children:[
-      field('rt-'+id,'Passage title',(b['title']??'').toString(),(v)=>setB(b,'title',v)),
-      field('rp-'+id,'Passage',(b['passage']??'').toString(),(v)=>setB(b,'passage',v),lines:6),
-      field('rq-'+id,'Comprehension questions (one per line)',((b['questions'] as List? ?? []).map((q)=>q['text']).join('\n')),(v)=>setB(b,'questions',parseReadingQuestions(v)),lines:4),
-      FilledButton.tonal(onPressed:()=>skill('reading',b),child:const Text('AI generate reading')),
+    if(type=='passage')return Column(children:[
+      field('pt-'+id,'Passage title',(b['title']??'').toString(),(v)=>setB(b,'title',v)),
+      field('pb-'+id,'Passage text',(b['text']??'').toString(),(v)=>setB(b,'text',v),lines:6),
     ]);
-    if(type=='writing_task')return Column(children:[
-      field('wp-'+id,'Writing prompt',(b['prompt']??'').toString(),(v)=>setB(b,'prompt',v),lines:3),
-      field('wi-'+id,'Instructions',(b['instructions']??'').toString(),(v)=>setB(b,'instructions',v),lines:2),
-      field('wl-'+id,'Word limit',(b['word_limit']??250).toString(),(v)=>setB(b,'word_limit',int.tryParse(v)??250)),
-      SwitchListTile(title:const Text('Include rubric'),value:b['rubric_on']==true,onChanged:(v)=>setB(b,'rubric_on',v)),
-      FilledButton.tonal(onPressed:()=>skill('writing',b),child:const Text('AI generate writing')),
-    ]);
-    if(type=='speaking_task')return Column(children:[
-      field('sp-'+id,'Speaking prompt',(b['prompt']??'').toString(),(v)=>setB(b,'prompt',v),lines:3),
-      field('sq-'+id,'Questions (one per line)',((b['questions'] as List? ?? []).map((q)=>q['text']).join('\n')),(v)=>setB(b,'questions',parseSpeakingQuestions(v)),lines:3),
-      field('timer-'+id,'Timer seconds',(b['timer']??0).toString(),(v)=>setB(b,'timer',int.tryParse(v)??0)),
-      SwitchListTile(title:const Text('Include rubric'),value:b['rubric_on']==true,onChanged:(v)=>setB(b,'rubric_on',v)),
-      FilledButton.tonal(onPressed:()=>skill('speaking',b),child:const Text('AI generate speaking')),
-    ]);
+    if(type=='reading_task')return readingBlock(b);
+    if(type=='writing_task')return writingBlock(b);
+    if(type=='speaking_task')return speakingBlock(b);
     return const Divider();
   }
+
+  Widget readingBlock(Map<String,dynamic>b){
+    final qs=List<dynamic>.from((b['questions'] as List?)??[]);
+    return Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
+      field('rt-'+b['id'].toString(),'Passage title',(b['title']??'').toString(),(v)=>setB(b,'title',v)),
+      field('rp-'+b['id'].toString(),'Reading passage',(b['passage']??'').toString(),(v)=>setB(b,'passage',v),lines:7),
+      SwitchListTile.adaptive(contentPadding:EdgeInsets.zero,title:const Text('Number paragraphs'),
+        value:b['para_numbers']==true,onChanged:(v)=>setB(b,'para_numbers',v)),
+      const Divider(),
+      const Text('Comprehension questions',style:TextStyle(fontWeight:FontWeight.bold)),
+      for(var i=0;i<qs.length;i++)Card(child:Padding(padding:const EdgeInsets.all(10),child:Column(children:[
+        Text('Question '+(i+1).toString()),
+        question(qs[i] as Map<String,dynamic>),
+        Align(alignment:Alignment.centerRight,child:TextButton.icon(
+          onPressed:(){qs.removeAt(i);setB(b,'questions',qs);setState((){});},
+          icon:const Icon(Icons.delete_outline),label:const Text('Remove'))),
+      ]))),
+      TextButton.icon(onPressed:(){
+        final q=NirasQuestionTypes.block();q.remove('type');q['text']='';
+        qs.add(q);setB(b,'questions',qs);setState((){});
+      },icon:const Icon(Icons.add),label:const Text('Add comprehension question')),
+      FilledButton.tonal(onPressed:()=>skill('reading',b),child:const Text('AI generate reading')),
+    ]);
+  }
+
+  Widget writingBlock(Map<String,dynamic>b)=>Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
+    DropdownButtonFormField<String>(value:['task1','task2','essay','letter','report'].contains(b['task_type'])?b['task_type']:'task2',
+      decoration:const InputDecoration(labelText:'Writing task type'),
+      items:const['task1','task2','essay','letter','report'].map((v)=>DropdownMenuItem(value:v,child:Text(v))).toList(),
+      onChanged:(v){if(v!=null)setB(b,'task_type',v);}),
+    field('wp-'+b['id'].toString(),'Writing prompt',(b['prompt']??'').toString(),(v)=>setB(b,'prompt',v),lines:3),
+    field('wi-'+b['id'].toString(),'Student instructions',(b['instructions']??'').toString(),(v)=>setB(b,'instructions',v),lines:2),
+    field('wl-'+b['id'].toString(),'Word limit',(b['word_limit']??250).toString(),(v)=>setB(b,'word_limit',int.tryParse(v)??250)),
+    SwitchListTile.adaptive(contentPadding:EdgeInsets.zero,title:const Text('Include scoring rubric'),
+      value:b['rubric_on']==true,onChanged:(v)=>setB(b,'rubric_on',v)),
+    if(b['rubric_on']==true)rubricEditor(b),
+    FilledButton.tonal(onPressed:()=>skill('writing',b),child:const Text('AI generate writing')),
+  ]);
+
+  Widget speakingBlock(Map<String,dynamic>b){
+    final qs=List<dynamic>.from((b['questions'] as List?)??[]);
+    return Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
+      DropdownButtonFormField<String>(value:['part1','part2','part3','custom'].contains(b['part'])?b['part']:'part2',
+        decoration:const InputDecoration(labelText:'Speaking part'),
+        items:const['part1','part2','part3','custom'].map((v)=>DropdownMenuItem(value:v,child:Text(v))).toList(),
+        onChanged:(v){if(v!=null)setB(b,'part',v);}),
+      field('sp-'+b['id'].toString(),'Speaking prompt / cue card',(b['prompt']??'').toString(),(v)=>setB(b,'prompt',v),lines:3),
+      field('timer-'+b['id'].toString(),'Timer seconds',(b['timer']??0).toString(),(v)=>setB(b,'timer',int.tryParse(v)??0)),
+      for(var i=0;i<qs.length;i++)Row(children:[
+        Expanded(child:field('sq-'+b['id'].toString()+i.toString(),'Question '+(i+1).toString(),
+          (qs[i] as Map)['text']?.toString()??'',(v){(qs[i] as Map)['text']=v;setB(b,'questions',qs);})),
+        SizedBox(width:125,child:DropdownButtonFormField<String>(
+          value:(qs[i] as Map)['type']=='followup'?'followup':'main',
+          decoration:const InputDecoration(isDense:true),
+          items:const[DropdownMenuItem(value:'main',child:Text('Main')),DropdownMenuItem(value:'followup',child:Text('Follow-up'))],
+          onChanged:(v){if(v!=null){(qs[i] as Map)['type']=v;setB(b,'questions',qs);}})),
+      ]),
+      TextButton.icon(onPressed:(){qs.add({'id':nirasId('sq'),'text':'','type':'main'});setB(b,'questions',qs);setState((){});},
+        icon:const Icon(Icons.add),label:const Text('Add speaking question')),
+      field('examiner-'+b['id'].toString(),'Examiner notes',(b['examiner_notes']??'').toString(),(v)=>setB(b,'examiner_notes',v),lines:2),
+      SwitchListTile.adaptive(contentPadding:EdgeInsets.zero,title:const Text('Include scoring rubric'),
+        value:b['rubric_on']==true,onChanged:(v)=>setB(b,'rubric_on',v)),
+      if(b['rubric_on']==true)rubricEditor(b),
+      FilledButton.tonal(onPressed:()=>skill('speaking',b),child:const Text('AI generate speaking')),
+    ]);
+  }
+
+  Widget rubricEditor(Map<String,dynamic>b){
+    final rows=List<dynamic>.from((b['rubric'] as List?)??[]);
+    return Column(children:[
+      for(var i=0;i<rows.length;i++)Row(children:[
+        Expanded(child:Text((rows[i] as Map)['name'].toString())),
+        SizedBox(width:90,child:field('rubric-'+b['id'].toString()+i.toString(),'Score',
+          (rows[i] as Map)['score'].toString(),(v){(rows[i] as Map)['score']=int.tryParse(v)??0;setB(b,'rubric',rows);})),
+      ]),
+    ]);
+  }
+
+  void moveBlock(Map<String,dynamic>s,int index,int delta){
+    final list=List<Map<String,dynamic>>.from((s['blocks'] as List? ?? []).whereType<Map>().map((e)=>Map<String,dynamic>.from(e)));
+    final next=index+delta;if(next<0||next>=list.length)return;
+    final item=list.removeAt(index);list.insert(next,item);s['blocks']=list;setState((){});changed();
+  }
+  void removeBlock(Map<String,dynamic>s,int index){
+    final list=List<Map<String,dynamic>>.from((s['blocks'] as List? ?? []).whereType<Map>().map((e)=>Map<String,dynamic>.from(e)));
+    list.removeAt(index);s['blocks']=list;setState((){});changed();
+  }
+
   Future<void> aiGenerator()async{
     final topic=TextEditingController(text:exam.topic??'');String type='mixed',difficulty='medium';int count=5;bool busy=false;List<Map<String,dynamic>> result=[];
     await showDialog<void>(context:context,builder:(dc)=>StatefulBuilder(builder:(c,sd){
