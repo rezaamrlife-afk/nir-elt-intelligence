@@ -105,7 +105,7 @@ class _NirasBuilderState extends State<NirasBuilder>{
   Widget writingBlock(Map<String,dynamic>b)=>Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
     DropdownButtonFormField<String>(value:['task1','task2','essay','letter','report'].contains(b['task_type'])?b['task_type']:'task2',
       decoration:const InputDecoration(labelText:'Writing task type'),
-      items:const['task1','task2','essay','letter','report'].map((v)=>DropdownMenuItem(value:v,child:Text(v))).toList(),
+      items:const['task1','task2','essay','letter','report','custom'].map((v)=>DropdownMenuItem(value:v,child:Text(v))).toList(),
       onChanged:(v){if(v!=null)setB(b,'task_type',v);}),
     field('wp-'+b['id'].toString(),'Writing prompt',(b['prompt']??'').toString(),(v)=>setB(b,'prompt',v),lines:3),
     field('wi-'+b['id'].toString(),'Student instructions',(b['instructions']??'').toString(),(v)=>setB(b,'instructions',v),lines:2),
@@ -212,12 +212,12 @@ class _NirasBuilderState extends State<NirasBuilder>{
         }else if(type=='writing'){
           b['task_type']=v['task_type']??writingTaskType;
           b['prompt']=v['prompt']??'';b['instructions']=v['instructions']??'';
-          b['word_limit']=v['word_limit']??wordLimit;b['rubric_on']=rubricOn;
+          b['word_limit']=v['word_limit']??wordLimit;b['rubric_on']=rubricOn;if(v['rubric'] is List)b['rubric']=List<Map<String,dynamic>>.from((v['rubric'] as List).whereType<Map>().map((x)=>Map<String,dynamic>.from(x)));
         }else{
           b['part']=v['part']??speakingPart;b['prompt']=v['prompt']??'';
           b['questions']=(v['questions'] as List? ?? []).whereType<Map>().map((q)=>{...Map<String,dynamic>.from(q),'id':q['id']??nirasId('sq')}).toList();b['timer']=v['timer']??b['timer']??0;
           b['examiner_notes']=v['examiner_notes']??b['examiner_notes']??'';
-          b['rubric_on']=rubricOn;
+          b['rubric_on']=rubricOn;if(v['rubric'] is List)b['rubric']=List<Map<String,dynamic>>.from((v['rubric'] as List).whereType<Map>().map((x)=>Map<String,dynamic>.from(x)));
         }
         changed();Navigator.pop(dc);setState((){});
       }
@@ -371,7 +371,7 @@ class _NirasBuilderState extends State<NirasBuilder>{
             onChanged:(v)=>sd(()=>v==true?selected.add(i):selected.remove(i))),
           Row(mainAxisAlignment:MainAxisAlignment.end,children:[
             TextButton.icon(onPressed:busy?null:()=>regenerate(i),icon:const Icon(Icons.refresh),label:const Text('Regenerate')),
-            TextButton.icon(onPressed:()=>sd((){qs.removeAt(i);selected.remove(i);}),icon:const Icon(Icons.delete_outline),label:const Text('Delete')),
+            TextButton.icon(onPressed:()=>sd((){qs.removeAt(i);final shifted=selected.where((x)=>x!=i).map((x)=>x>i?x-1:x).toSet();selected..clear()..addAll(shifted);}),icon:const Icon(Icons.delete_outline),label:const Text('Delete')),
           ]),
         ]))),
         if(busy)const LinearProgressIndicator(),
