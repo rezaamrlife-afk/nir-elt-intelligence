@@ -116,7 +116,7 @@ class NirasExportService {
     } else if (type == 'matching') {
       final pairs = q['pairs'];
       if (pairs is List) for (final p in pairs.whereType<List>()) {
-        if (p.length > 1) out.add(_small(teacher ? '${p[0]} → ${p[1]}' : '${p[0]} → ______'));
+        if (p.length > 1) out.add(_small(teacher ? '${p[0]} -> ${p[1]}' : '${p[0]} -> ______'));
       }
     } else if (type == 'ordering') {
       final items = q['items'];
@@ -149,7 +149,7 @@ class NirasExportService {
           .map((i) => '${String.fromCharCode(65 + i)}. ${opts[i]}').join('; ') : '';
       case 'matching':
         final pairs = q['pairs'];
-        return pairs is List ? pairs.whereType<List>().where((p) => p.length > 1).map((p) => '${p[0]} → ${p[1]}').join('; ') : '';
+        return pairs is List ? pairs.whereType<List>().where((p) => p.length > 1).map((p) => '${p[0]} -> ${p[1]}').join('; ') : '';
       case 'ordering':
         final items = q['items']; return items is List ? items.join(' -> ') : '';
       default:
@@ -271,7 +271,7 @@ class NirasExportService {
     } else if (type == 'matching') {
       final pairs = q['pairs'];
       if (pairs is List) for (final p in pairs.whereType<List>()) {
-        if (p.length > 1) add(teacher ? '${p[0]} → ${p[1]}' : '${p[0]} → ______');
+        if (p.length > 1) add(teacher ? '${p[0]} -> ${p[1]}' : '${p[0]} -> ______');
       }
     } else if (type == 'ordering') {
       final items = q['items'];
@@ -298,7 +298,7 @@ class NirasExportService {
         return opts is List && ids is List ? ids.whereType<num>().where((i) => i >= 0 && i < opts.length).map((i) => '${String.fromCharCode(65 + i)}. ${opts[i]}').join('; ') : '';
       case 'matching':
         final pairs = q['pairs'];
-        return pairs is List ? pairs.whereType<List>().where((p) => p.length > 1).map((p) => '${p[0]} → ${p[1]}').join('; ') : '';
+        return pairs is List ? pairs.whereType<List>().where((p) => p.length > 1).map((p) => '${p[0]} -> ${p[1]}').join('; ') : '';
       case 'ordering':
         final items = q['items']; return items is List ? items.join(' -> ') : '';
       default: return (q['correct_answer'] ?? '').toString();
