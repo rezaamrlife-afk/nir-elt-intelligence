@@ -24,6 +24,16 @@ class _NirasBuilderState extends State<NirasBuilder>{
   Widget field(String id,String label,String value,ValueChanged<String> fn,{int lines=1})=>TextFormField(key:ValueKey(id),initialValue:value,minLines:lines==1?1:lines,maxLines:lines,onChanged:fn,decoration:InputDecoration(labelText:label,isDense:true));
   void setMeta(String k,String v){switch(k){case'title':exam.title=v;break;case'subject':exam.subject=v;break;case'level':exam.level=v;break;case'topic':exam.topic=v;break;case'book':exam.bookName=v;break;case'unit':exam.unitLesson=v;break;case'score':exam.totalScore=int.tryParse(v);break;case'time':exam.timeLimit=int.tryParse(v);break;}changed();}
   void setB(Map<String,dynamic>b,String k,dynamic v){b[k]=v;changed();}
+  List<List<String>> parsePairs(String value)=>value.split('\n').where((x)=>x.trim().isNotEmpty).map((line){final p=line.split('->');return [p.first.trim(),p.length>1?p.skip(1).join('->').trim():''];}).toList();
+  List<String> parseItems(String value)=>value.split('\n').map((x)=>x.trim()).where((x)=>x.isNotEmpty).toList();
+  List<Map<String,dynamic>> parseReadingQuestions(String value)=>value.split('\n').map((x)=>x.trim()).where((x)=>x.isNotEmpty).map((x)=>{'id':nirasId('rq'),'text':x,'qtype':'short_answer'}).toList();
+  List<Map<String,dynamic>> parseSpeakingQuestions(String value)=>value.split('\n').map((x)=>x.trim()).where((x)=>x.isNotEmpty).map((x)=>{'id':nirasId('sq'),'text':x,'type':'main'}).toList();
+  Future<void> smartFill()async{
+    if(exam.title.trim().isEmpty){toast('Enter an exam title first',error:true);return;}
+    setState(()=>working=true);
+    try{final m=await api.smartFill(exam.title);exam.subject=(m['subject']??exam.subject??'').toString();exam.topic=(m['topic']??exam.topic??'').toString();exam.bookName=(m['book_hint']??exam.bookName??'').toString();exam.level=(m['level']??exam.level??'').toString();changed();setState((){});toast('Smart Fill complete');}
+    catch(e){toast(e.toString(),error:true);}finally{if(mounted)setState(()=>working=false);}
+  }
   Future<void> addSection()async{final t=await showModalBottomSheet<String>(context:context,builder:(c)=>Column(mainAxisSize:MainAxisSize.min,children:[for(final x in const ['questions','reading','writing','speaking','custom'])ListTile(title:Text(x),onTap:()=>Navigator.pop(c,x))]));if(t!=null){setState(()=>exam.sections.add(NirasQuestionTypes.createSection(t)));changed();}}
   Future<void> addBlock(Map<String,dynamic>s)async{final t=await showModalBottomSheet<String>(context:context,builder:(c)=>Column(mainAxisSize:MainAxisSize.min,children:[for(final x in const ['question','instruction','passage','reading_task','writing_task','speaking_task','divider'])ListTile(title:Text(x),onTap:()=>Navigator.pop(c,x))]));if(t!=null){final a=(s['blocks'] as List?)??[];a.add(t=='question'?NirasQuestionTypes.block():NirasQuestionTypes.createBlock(t));s['blocks']=a;setState((){});changed();}}
   Widget question(Map<String,dynamic>b){
@@ -42,8 +52,8 @@ class _NirasBuilderState extends State<NirasBuilder>{
       ],
       if(type=='true_false')Wrap(children:[ChoiceChip(label:const Text('True'),selected:b['correct_answer']=='true',onSelected:(_)=>setB(b,'correct_answer','true')),ChoiceChip(label:const Text('False'),selected:b['correct_answer']=='false',onSelected:(_)=>setB(b,'correct_answer','false'))]),
       if(['short_answer','fill_blank'].contains(type))field('ans-'+id,'Answer key',(b['correct_answer']??'').toString(),(v)=>setB(b,'correct_answer',v)),
-      if(type=='matching')field('pairs-'+id,'Pairs (one pair per line, use →)',(b['pairs']??[]).toString(),(v)=>setB(b,'pairs_text',v),lines:3),
-      if(type=='ordering')field('items-'+id,'Items in correct order',(b['items']??[]).toString(),(v)=>setB(b,'items_text',v),lines:3),
+      if(type=='matching')field('pairs-'+id,'Pairs (one pair per line: item -> match)',((b['pairs'] as List? ?? []).map((p)=>(p as List).join(' -> ')).join('\\n')),(v)=>setB(b,'pairs',parsePairs(v)),lines:3),
+      if(type=='ordering')field('items-'+id,'Items in correct order (one per line)',((b['items'] as List? ?? []).join('\\n')),(v)=>setB(b,'items',parseItems(v)),lines:3),
       field('points-'+id,'Points',(b['points']??1).toString(),(v)=>setB(b,'points',int.tryParse(v)??1)),
       field('explain-'+id,'Explanation',(b['explanation']??'').toString(),(v)=>setB(b,'explanation',v),lines:2),
     ]);
