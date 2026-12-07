@@ -1,3 +1,28 @@
+  Widget reading(Map<String,dynamic>b){
+    final qs=List<dynamic>.from((b['questions'] as List?)??[]);
+    return Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
+      field('rtitle-'+b['id'].toString(),'Passage title',(b['title']??'').toString(),(v)=>setB(b,'title',v)),
+      const SizedBox(height:8),
+      field('rpassage-'+b['id'].toString(),'Reading passage',(b['passage']??'').toString(),(v)=>setB(b,'passage',v),lines:7),
+      SwitchListTile.adaptive(contentPadding:EdgeInsets.zero,title:const Text('Number paragraphs'),
+        value:b['para_numbers']==true,onChanged:(v)=>setB(b,'para_numbers',v)),
+      const Divider(),
+      const Text('Comprehension questions',style:TextStyle(fontWeight:FontWeight.bold)),
+      for(var i=0;i<qs.length;i++)...[
+        Text('Question '+(i+1).toString(),style:Theme.of(context).textTheme.labelLarge),
+        question(Map<String,dynamic>.from(qs[i] as Map)..['text']=(qs[i] as Map)['text']??''),
+        Align(alignment:Alignment.centerRight,child:TextButton.icon(
+          onPressed:(){qs.removeAt(i);setB(b,'questions',qs);setState((){});},
+          icon:const Icon(Icons.delete_outline),label:const Text('Remove question'))),
+      ],
+      TextButton.icon(onPressed:(){
+        final q=NirasQuestionTypes.block();
+        q.remove('type');q['text']='';
+        qs.add(q);setB(b,'questions',qs);setState((){});
+      },icon:const Icon(Icons.add),label:const Text('Add comprehension question')),
+      FilledButton.tonal(onPressed:()=>skill('reading',b),child:const Text('AI generate reading')),
+    ]);
+  }
 import 'dart:async';
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
@@ -42,7 +67,7 @@ class _NirasBuilderState extends State<NirasBuilder>{
     return Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
       DropdownButtonFormField<String>(value:NirasQuestionTypes.all.contains(type)?type:'mcq',decoration:const InputDecoration(labelText:'Question type'),
         items:NirasQuestionTypes.all.map((v)=>DropdownMenuItem(value:v,child:Text(NirasQuestionTypes.labels[v]!))).toList(),onChanged:(v){if(v!=null){setB(b,'qtype',v);setState((){});}}),
-      field('stem-'+id,'Question prompt',(b['stem']??'').toString(),(v)=>setB(b,'stem',v),lines:2),
+      field('stem-'+id,'Question prompt',(b['text']??b['stem']??'').toString(),(v){setB(b,'stem',v);if(b.containsKey('text'))setB(b,'text',v);},lines:2),
       if(type=='mcq'||type=='multiple_select')...[
         for(var i=0;i<opts.length;i++)Row(children:[
           if(type=='mcq')Radio<int>(value:i,groupValue:int.tryParse((b['correct_index']??'').toString()),onChanged:(v)=>setB(b,'correct_index',v))
