@@ -36,6 +36,23 @@ class NirasDocumentService {
     }
   }
 
+  String extractPdfRange(Uint8List bytes, {required int startPage, required int endPage}) {
+    final document = PdfDocument.fromBytes(bytes);
+    if (startPage < 1 || endPage < startPage || endPage > document.pageCount) {
+      throw RangeError('PDF page range must be within 1..${document.pageCount}.');
+    }
+    final pages = <String>[];
+    for (var page = startPage; page <= endPage; page++) {
+      final text = document.extractText(pageNumber: page).trim();
+      if (text.isNotEmpty) pages.add('Page ${page}\\n${text}');
+    }
+    final result = pages.join('\\n\\n');
+    if (result.trim().isEmpty) {
+      throw const FormatException('No selectable text was found in the selected PDF pages.');
+    }
+    return result;
+  }
+
   String extractPlainText(Uint8List bytes) => utf8.decode(bytes, allowMalformed: true).trim();
 }
 
