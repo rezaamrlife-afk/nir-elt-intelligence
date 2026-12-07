@@ -166,7 +166,7 @@ class _NirasBuilderState extends State<NirasBuilder>{
     final topic=TextEditingController(text:exam.topic??'');String type='mixed',difficulty='medium';String targetSectionId=exam.sections.isNotEmpty?exam.sections.first['id'].toString():'';int count=5;bool busy=false;List<Map<String,dynamic>> result=[];
     await showDialog<void>(context:context,builder:(dc)=>StatefulBuilder(builder:(c,sd){
       Future<void> go()async{sd(()=>busy=true);try{result=await api.generateQuestions(topic:topic.text,questionType:type,difficulty:difficulty,count:count);sd((){});}catch(e){toast(e.toString(),error:true);}finally{sd(()=>busy=false);}}
-      void insert(){final target=exam.sections.where((s)=>s['id'].toString()==targetSectionId).firstOrNull;if(target==null){toast('Select a target section first',error:true);return;}final a=(target['blocks'] as List?)??[];for(final q in result)a.add(NirasQuestionTypes.block(source:q));target['blocks']=a;changed();Navigator.pop(dc);}
+      void insert(){final targetIndex=exam.sections.indexWhere((s)=>s['id'].toString()==targetSectionId);if(targetIndex<0){toast('Select a target section first',error:true);return;}final target=exam.sections[targetIndex];final a=(target['blocks'] as List?)??[];for(final q in result)a.add(NirasQuestionTypes.block(source:q));target['blocks']=a;changed();Navigator.pop(dc);}
       return AlertDialog(title:const Text('AI Question Generator'),content:SizedBox(width:560,child:Column(mainAxisSize:MainAxisSize.min,children:[
         TextField(controller:topic,decoration:const InputDecoration(labelText:'Topic / passage')),
         if(exam.sections.isNotEmpty)DropdownButtonFormField<String>(value:targetSectionId,decoration:const InputDecoration(labelText:'Insert into section'),items:exam.sections.map((s)=>DropdownMenuItem(value:s['id'].toString(),child:Text((s['title']??'Section').toString()))).toList(),onChanged:(v){if(v!=null)sd(()=>targetSectionId=v);}),
@@ -351,8 +351,9 @@ class _NirasBuilderState extends State<NirasBuilder>{
         finally{sd(()=>busy=false);}
       }
       void insert(){
-        final target=exam.sections.where((s)=>s['id'].toString()==targetSectionId).firstOrNull;
-        if(target==null){toast('Select a target section first',error:true);return;}
+        final targetIndex=exam.sections.indexWhere((s)=>s['id'].toString()==targetSectionId);
+        if(targetIndex<0){toast('Select a target section first',error:true);return;}
+        final target=exam.sections[targetIndex];
         final a=(target['blocks'] as List?)??[];
         for(final i in selected.where((i)=>i>=0&&i<qs.length).toList())a.add(NirasQuestionTypes.block(source:qs[i]));
         target['blocks']=a;changed();Navigator.pop(dc);
