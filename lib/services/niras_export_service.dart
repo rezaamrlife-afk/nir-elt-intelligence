@@ -111,7 +111,7 @@ class NirasExportService {
       if (options is List) for (var i = 0; i < options.length; i++) {
         final correct = type == 'mcq' ? q['correct_index'] == i
           : (q['correct_indices'] is List && (q['correct_indices'] as List).contains(i));
-        out.add(_small('${String.fromCharCode(65 + i)}. ${options[i]}${teacher && correct ? ' [correct]' : ''}'));
+        out.add(_small('${String.fromCharCode(65 + i.toInt())}. ${options[i]}${teacher && correct ? ' [correct]' : ''}'));
       }
     } else if (type == 'matching') {
       final pairs = q['pairs'];
@@ -146,7 +146,7 @@ class NirasExportService {
       case 'multiple_select':
         final opts = q['options']; final ids = q['correct_indices'];
         return opts is List && ids is List ? ids.whereType<num>().where((i) => i >= 0 && i < opts.length)
-          .map((i) => '${String.fromCharCode(65 + i)}. ${opts[i]}').join('; ') : '';
+          .map((i) => '${String.fromCharCode(65 + i.toInt())}. ${opts[i]}').join('; ') : '';
       case 'matching':
         final pairs = q['pairs'];
         return pairs is List ? pairs.whereType<List>().where((p) => p.length > 1).map((p) => '${p[0]} -> ${p[1]}').join('; ') : '';
@@ -268,7 +268,7 @@ class NirasExportService {
       if (options is List) for (var i = 0; i < options.length; i++) {
         final correct = type == 'mcq' ? q['correct_index'] == i
           : (q['correct_indices'] is List && (q['correct_indices'] as List).contains(i));
-        add('${String.fromCharCode(65 + i)}. ${options[i]}${teacher && correct ? ' [correct]' : ''}');
+        add('${String.fromCharCode(65 + i.toInt())}. ${options[i]}${teacher && correct ? ' [correct]' : ''}');
       }
     } else if (type == 'matching') {
       final pairs = q['pairs'];
@@ -287,23 +287,6 @@ class NirasExportService {
       final answer = _answer(q);
       if (answer.isNotEmpty) add('Answer key: $answer');
       if ((q['explanation'] ?? '').toString().isNotEmpty) add('Explanation: ${q['explanation']}');
-    }
-  }
-
-  String _answer(Map<String, dynamic> q) {
-    switch (q['qtype']) {
-      case 'mcq':
-        final opts = q['options']; final index = int.tryParse((q['correct_index'] ?? '').toString());
-        return opts is List && index != null && index >= 0 && index < opts.length ? '${String.fromCharCode(65 + index)}. ${opts[index]}' : '';
-      case 'multiple_select':
-        final opts = q['options']; final ids = q['correct_indices'];
-        return opts is List && ids is List ? ids.whereType<num>().where((i) => i >= 0 && i < opts.length).map((i) => '${String.fromCharCode(65 + i)}. ${opts[i]}').join('; ') : '';
-      case 'matching':
-        final pairs = q['pairs'];
-        return pairs is List ? pairs.whereType<List>().where((p) => p.length > 1).map((p) => '${p[0]} -> ${p[1]}').join('; ') : '';
-      case 'ordering':
-        final items = q['items']; return items is List ? items.join(' -> ') : '';
-      default: return (q['correct_answer'] ?? '').toString();
     }
   }
 
