@@ -38,11 +38,12 @@ class NirasDocumentService {
 
   String extractPdfRange(Uint8List bytes, {required int startPage, required int endPage}) {
     final document = PdfDocument.fromBytes(bytes);
-    if (startPage < 1 || endPage < startPage || endPage > document.pageCount) {
-      throw RangeError('PDF page range must be within 1..${document.pageCount}.');
+    if (startPage < 1 || endPage < startPage || startPage > document.pageCount) {
+      throw RangeError('PDF page range must start within 1..${document.pageCount} and end after its start.');
     }
+    final lastPage = endPage > document.pageCount ? document.pageCount : endPage;
     final pages = <String>[];
-    for (var page = startPage; page <= endPage; page++) {
+    for (var page = startPage; page <= lastPage; page++) {
       final text = document.extractText(pageNumber: page).trim();
       if (text.isNotEmpty) pages.add('Page ${page}\\n${text}');
     }
