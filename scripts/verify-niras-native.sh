@@ -35,6 +35,7 @@ done
 
 grep -q "generateFromDocument" "$SERVICES/niras_service.dart"
 grep -q "extractDocx" "$SERVICES/niras_document_service.dart"
+grep -q "extractPdfRange" "$SERVICES/niras_document_service.dart"
 grep -q "extractImage" "$SERVICES/niras_document_service.dart"
 grep -q "PdfViewer.fromBytes" "$SERVICES/niras_document_service.dart"
 grep -q "sharePdf" "$SERVICES/niras_export_service.dart"
