@@ -178,15 +178,77 @@ class _NirasBuilderState extends State<NirasBuilder>{
     topic.dispose();
   }
   Future<void> skill(String type,Map<String,dynamic>b)async{
-    final topic=TextEditingController(text:exam.topic??'');String level=exam.level??'B2';bool busy=false;Map<String,dynamic>? result;
+    final topic=TextEditingController(text:exam.topic??'');
+    String examType='IELTS Academic',level=exam.level??'B2',passageLength='medium',
+      questionType='mixed',writingTaskType=(b['task_type']??'task2').toString(),
+      speakingPart=(b['part']??'part2').toString();
+    int questionCount=5,wordLimit=int.tryParse((b['word_limit']??250).toString())??250;
+    bool busy=false;Map<String,dynamic>? result;
+    const exams=['IELTS Academic','IELTS General','TOEFL iBT','Cambridge B2','Cambridge C1','Cambridge C2','General English','School Exam','Custom'];
+    const levels=['A1','A2','B1','B2','C1','C2','Band 5','Band 6','Band 7','Band 8'];
     await showDialog<void>(context:context,builder:(dc)=>StatefulBuilder(builder:(c,sd){
-      Future<void> go()async{sd(()=>busy=true);try{result=await api.generateSkillContent(skill:type,examType:'IELTS Academic',level:level,topic:topic.text);sd((){});}catch(e){toast(e.toString(),error:true);}finally{sd(()=>busy=false);}}
-      void insert(){final v=result!;if(type=='reading'){b['title']=v['title']??'';b['passage']=v['passage']??'';b['questions']=v['questions']??[];}else{b['prompt']=v['prompt']??'';b['instructions']=v['instructions']??'';b['questions']=v['questions']??[];b['rubric_on']=true;}changed();Navigator.pop(dc);setState((){});}
-      return AlertDialog(title:Text('Generate '+type),content:Column(mainAxisSize:MainAxisSize.min,children:[
-        TextField(controller:topic,decoration:const InputDecoration(labelText:'Topic')),
-        DropdownButtonFormField<String>(value:level,items:const['A1','A2','B1','B2','C1','C2'].map((v)=>DropdownMenuItem(value:v,child:Text(v))).toList(),onChanged:(v){if(v!=null)sd(()=>level=v);}),
-        if(busy)const LinearProgressIndicator(),if(result!=null)Text(result.toString(),maxLines:5,overflow:TextOverflow.ellipsis),
-      ]),actions:[TextButton(onPressed:()=>Navigator.pop(dc),child:const Text('Close')),if(result==null)FilledButton(onPressed:busy?null:go,child:const Text('Generate')),if(result!=null)FilledButton(onPressed:insert,child:const Text('Insert'))]);
+      Future<void> go()async{
+        sd(()=>busy=true);
+        try{
+          result=await api.generateSkillContent(
+            skill:type,examType:examType,level:level,topic:topic.text.trim(),
+            passageLength:passageLength,questionCount:questionCount,questionType:questionType,
+            writingTaskType:writingTaskType,wordLimit:wordLimit,speakingPart:speakingPart);
+          sd((){});
+        }catch(e){toast(e.toString(),error:true);}
+        finally{sd(()=>busy=false);}
+      }
+      void insert(){
+        final v=result!;
+        if(type=='reading'){
+          b['title']=v['title']??'';b['passage']=v['passage']??'';
+          b['questions']=v['questions']??[];
+        }else if(type=='writing'){
+          b['task_type']=v['task_type']??writingTaskType;
+          b['prompt']=v['prompt']??'';b['instructions']=v['instructions']??'';
+          b['word_limit']=v['word_limit']??wordLimit;b['rubric_on']=true;
+        }else{
+          b['part']=v['part']??speakingPart;b['prompt']=v['prompt']??'';
+          b['questions']=v['questions']??[];b['timer']=v['timer']??b['timer']??0;
+          b['examiner_notes']=v['examiner_notes']??b['examiner_notes']??'';
+          b['rubric_on']=true;
+        }
+        changed();Navigator.pop(dc);setState((){});
+      }
+      Widget choice(String label,String value,List<String> values,ValueChanged<String?> onChanged)=>
+        DropdownButtonFormField<String>(value:values.contains(value)?value:values.first,
+          decoration:InputDecoration(labelText:label),items:values.map((v)=>DropdownMenuItem(value:v,child:Text(v))).toList(),onChanged:onChanged);
+      return AlertDialog(title:Text('Generate '+type),content:SizedBox(width:520,
+        child:SingleChildScrollView(child:Column(mainAxisSize:MainAxisSize.min,children:[
+          choice('Exam type',examType,exams,(v){if(v!=null)sd(()=>examType=v);}),
+          choice('CEFR / exam level',level,levels,(v){if(v!=null)sd(()=>level=v);}),
+          TextField(controller:topic,decoration:const InputDecoration(labelText:'Topic / theme (optional)')),
+          if(type=='reading')...[
+            choice('Passage length',passageLength,['short','medium','long'],(v){if(v!=null)sd(()=>passageLength=v);}),
+            DropdownButtonFormField<int>(value:questionCount,decoration:const InputDecoration(labelText:'Question count'),
+              items:const[3,5,8,10].map((v)=>DropdownMenuItem(value:v,child:Text('$v'))).toList(),
+              onChanged:(v){if(v!=null)sd(()=>questionCount=v);}),
+            choice('Question type',questionType,['mixed','mcq','true_false','short_answer','fill_blank'],(v){if(v!=null)sd(()=>questionType=v);}),
+          ],
+          if(type=='writing')...[
+            choice('Writing task',writingTaskType,['task1','task2','essay','letter','report'],(v){if(v!=null)sd(()=>writingTaskType=v);}),
+            DropdownButtonFormField<int>(value:[150,250,350].contains(wordLimit)?wordLimit:250,
+              decoration:const InputDecoration(labelText:'Word limit'),
+              items:const[150,250,350].map((v)=>DropdownMenuItem(value:v,child:Text('$v words'))).toList(),
+              onChanged:(v){if(v!=null)sd(()=>wordLimit=v);}),
+          ],
+          if(type=='speaking')...[
+            choice('Speaking part',speakingPart,['part1','part2','part3'],(v){if(v!=null)sd(()=>speakingPart=v);}),
+            DropdownButtonFormField<int>(value:questionCount,decoration:const InputDecoration(labelText:'Question count'),
+              items:const[3,5,7].map((v)=>DropdownMenuItem(value:v,child:Text('$v'))).toList(),
+              onChanged:(v){if(v!=null)sd(()=>questionCount=v);}),
+          ],
+          if(busy)const LinearProgressIndicator(),
+          if(result!=null)Text(result.toString(),maxLines:5,overflow:TextOverflow.ellipsis),
+        ]))),
+        actions:[TextButton(onPressed:busy?null:()=>Navigator.pop(dc),child:const Text('Close')),
+          if(result==null)FilledButton(onPressed:busy?null:go,child:const Text('Generate')),
+          if(result!=null)FilledButton(onPressed:insert,child:const Text('Insert'))]);
     }));
     topic.dispose();
   }
