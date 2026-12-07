@@ -102,3 +102,68 @@ test('NIR CEFR rejects unsupported input types and invalid target levels', async
   }), { GROQ_API_KEY: 'test-secret' });
   assert.equal(invalidLevel.status, 400);
 });
+
+
+test('General AI uses its server-owned prompt, configured model and 3000-token response budget', async () => {
+  const originalFetch = globalThis.fetch;
+  let upstream;
+  globalThis.fetch = async (_url, init) => {
+    upstream = JSON.parse(init.body);
+    return new Response(JSON.stringify({
+      model: 'openai/gpt-oss-120b',
+      choices: [{ message: { content: 'A clear, reasoned General AI answer.' } }],
+    }), { status: 200, headers: { 'Content-Type': 'application/json' } });
+  };
+  try {
+    const limiter = { limit: async ({ key }) => ({ success: key === '203.0.113.7' }) };
+    const request = new Request('https://nir-sim-api.reza-amrlife.workers.dev/api/nirsim', {
+      method: 'POST',
+      headers: { Origin: origin, 'Content-Type': 'application/json', 'CF-Connecting-IP': '203.0.113.7' },
+      body: JSON.stringify({
+        task: 'general_chat',
+        role: 'teacher',
+        depth: 'detailed',
+        language: 'en',
+        messages: [{ role: 'user', content: 'Explain formative assessment with examples.' }],
+      }),
+    });
+    const response = await worker.fetch(request, {
+      GROQ_API_KEY: 'test-secret',
+      GENERAL_AI_LIMITER: limiter,
+    });
+    assert.equal(response.status, 200);
+    assert.match((await response.json()).reply, /clear, reasoned/);
+    assert.match(upstream.messages[0].content, /General AI inside NIR Intelligence/);
+    assert.match(upstream.messages[0].content, /preferred language=en/);
+    assert.equal(upstream.model, 'openai/gpt-oss-120b');
+    assert.equal(upstream.max_completion_tokens, 3000);
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});
+
+test('General AI rate limiter rejects requests over the configured allowance', async () => {
+  const request = new Request('https://nir-sim-api.reza-amrlife.workers.dev/api/nirsim', {
+    method: 'POST',
+    headers: { Origin: origin, 'Content-Type': 'application/json', 'CF-Connecting-IP': '203.0.113.8' },
+    body: JSON.stringify({
+      task: 'general_chat',
+      messages: [{ role: 'user', content: 'One more request.' }],
+    }),
+  });
+  const response = await worker.fetch(request, {
+    GROQ_API_KEY: 'test-secret',
+    GENERAL_AI_LIMITER: { limit: async () => ({ success: false }) },
+  });
+  assert.equal(response.status, 429);
+  assert.match((await response.json()).error, /20 requests per minute/);
+});
+
+test('NIR SIM and CEFR retain their independent task paths when General AI is added', async () => {
+  const response = await worker.fetch(makeRequest({
+    task: 'general_chat',
+    level: 'B1',
+    messages: [{ role: 'user', content: 'Hello.' }],
+  }), { GROQ_API_KEY: 'test-secret' });
+  assert.equal(response.status, 400);
+});
