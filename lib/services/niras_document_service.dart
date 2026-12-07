@@ -103,6 +103,12 @@ class _NirasPdfTextExtractionViewState extends State<NirasPdfTextExtractionView>
   }
 
   @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
   Widget build(BuildContext context) {
     return Column(
       children: [
