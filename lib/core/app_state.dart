@@ -86,7 +86,15 @@ class AppState extends ChangeNotifier {
     final navChat = _p.getString('nav_chat');
     if (navChat != null && chats.any((c) => c.id == navChat)) activeId = navChat;
     final navSection = _p.getString('nav');
-    section = Section.values.firstWhere((s) => s.name == navSection, orElse: () => Section.chat);
+    final restoredSection = Section.values.firstWhere(
+      (s) => s.name == navSection,
+      orElse: () => Section.chat,
+    );
+    // Migrate older sessions that stored NIR SIM as a chat mode to its
+    // dedicated module page instead of restoring the generic chat screen.
+    section = restoredSection == Section.chat && navMode == 'sim'
+        ? Section.nirsim
+        : restoredSection;
   }
 
   String _id() => DateTime.now().microsecondsSinceEpoch.toString();
