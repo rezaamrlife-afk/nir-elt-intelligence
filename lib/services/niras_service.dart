@@ -91,7 +91,7 @@ class NirasService {
   }
 
   Future<void> sendPasswordReset(String email) async {
-    final redirect = kIsWeb ? Uri.base.origin : 'https://nir-elt-intelligence.vercel.app';
+    const redirect = 'https://niras-nir-academy-ai.vercel.app';
     final response = await _http.post(
       Uri.parse('$supabaseUrl/auth/v1/recover?redirect_to=${Uri.encodeComponent(redirect)}'),
       headers: _headers(authenticated: false),
