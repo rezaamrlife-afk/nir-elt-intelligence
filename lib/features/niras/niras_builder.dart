@@ -260,6 +260,45 @@ class _NirasBuilderState extends State<NirasBuilder>{
     }));
     topic.dispose();customExam.dispose();
   }
+  Future<({String text, int pages})?> selectPdfScope(NirasPdfAnalysis analysis) async {
+    final selected = <int>{...List.generate(analysis.chapters.length, (i) => i)};
+    return showDialog<({String text, int pages})>(
+      context: context,
+      builder: (dc) => StatefulBuilder(builder: (c, sd) => AlertDialog(
+        title: const Text('Choose document scope'),
+        content: SizedBox(width: 560, child: SingleChildScrollView(child: Column(
+          mainAxisSize: MainAxisSize.min, children: [
+            Text('${analysis.pages.length} PDF pages · ${analysis.chapters.length} detected sections'),
+            Wrap(spacing: 8, children: [
+              TextButton(onPressed: () => sd(() => selected.addAll(
+                List.generate(analysis.chapters.length, (i) => i))),
+                child: const Text('Select all')),
+              TextButton(onPressed: () => sd(selected.clear),
+                child: const Text('Select none')),
+            ]),
+            for (var i = 0; i < analysis.chapters.length; i++)
+              CheckboxListTile(
+                dense: true, value: selected.contains(i),
+                title: Text(analysis.chapters[i].title),
+                subtitle: Text('Pages ${analysis.chapters[i].startPage}–${analysis.chapters[i].endPage}'),
+                onChanged: (v) => sd(() => v == true ? selected.add(i) : selected.remove(i)),
+              ),
+          ],
+        ))),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(dc), child: const Text('Cancel')),
+          FilledButton(
+            onPressed: selected.isEmpty ? null : () {
+              final text = analysis.textForChapters(selected);
+              Navigator.pop(dc, (text: text, pages: analysis.pagesForChapters(selected)));
+            },
+            child: Text('Use selected (${selected.length})'),
+          ),
+        ],
+      )),
+    );
+  }
+
   Future<void> source()async{
     final paste=TextEditingController();
     PlatformFile? file;
@@ -296,10 +335,11 @@ class _NirasBuilderState extends State<NirasBuilder>{
           }
           if(mode=='page_range'&&file==null)throw Exception('Select a PDF file to use page-range analysis.');
           if(text.length<80)throw Exception('Choose a readable source file or paste at least 80 characters.');
+          if(sourcePageCount==0&&file!=null&&file!.extension?.toLowerCase()=='pdf'&&mode!='page_range')sourcePageCount=docs.analyzePdf(file!.bytes!).pages.length;
           setState(()=>working=true);setState(()=>progress='Analysing source document…');
           final qs=await api.generateFromDocument(content:text,questionType:type,difficulty:difficulty,count:count,processingMode:mode=='page_range'?'standard':mode,
             onProgress:(v){if(mounted)setState(()=>progress=v);});
-          if(mounted)await review(qs,sourceText:text,questionType:type,difficulty:difficulty,targetSectionId:targetSectionId);
+          if(mounted)await review(qs,sourceText:text,questionType:type,difficulty:difficulty,targetSectionId:targetSectionId,sourcePageCount:sourcePageCount);
         }catch(e){if(mounted)toast(e.toString(),error:true);}
         finally{if(mounted)setState(()=>working=false);setState(()=>progress=null);}
       }
@@ -325,6 +365,7 @@ class _NirasBuilderState extends State<NirasBuilder>{
               DropdownMenuItem(value:'standard',child:Text('Standard')),
               DropdownMenuItem(value:'deep',child:Text('Deep')),
               DropdownMenuItem(value:'page_range',child:Text('PDF page range')),
+              DropdownMenuItem(value:'chapter_scope',child:Text('PDF chapters / sections')),
             ],onChanged:(v){if(v!=null)sd(()=>mode=v);}),
           if(mode=='page_range')Row(children:[
             Expanded(child:TextFormField(initialValue:fromPage.toString(),keyboardType:TextInputType.number,
@@ -339,7 +380,7 @@ class _NirasBuilderState extends State<NirasBuilder>{
     }));
     paste.dispose();
   }
-  Future<void> review(List<Map<String,dynamic>> generated,{required String sourceText,required String questionType,required String difficulty,required String targetSectionId})async{
+  Future<void> review(List<Map<String,dynamic>> generated,{required String sourceText,required String questionType,required String difficulty,required String targetSectionId,required int sourcePageCount})async{
     final qs=generated.map((q)=>Map<String,dynamic>.from(q)).toList();
     final selected=<int>{...List.generate(qs.length,(i)=>i)};
     bool busy=false;
