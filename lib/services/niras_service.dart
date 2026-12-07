@@ -226,8 +226,9 @@ class NirasService {
       method: 'PATCH', headers: {'Prefer': 'return=minimal'}, body: payload);
   }
 
-  Future<void> deleteExam(String id) async =>
-      _authRequest('/rest/v1/exams?id=eq.${Uri.encodeQueryComponent(id)}', method: 'DELETE');
+  Future<void> deleteExam(String id) async {
+    await _authRequest('/rest/v1/exams?id=eq.${Uri.encodeQueryComponent(id)}', method: 'DELETE');
+  }
 
   Future<void> incrementExportCount(String id, int currentCount) async {
     await _authRequest('/rest/v1/exams?id=eq.${Uri.encodeQueryComponent(id)}',
