@@ -69,11 +69,11 @@ class NirasExportService {
           case 'reading_task':
             out.addAll(_passage(b['title']?.toString() ?? '', b['passage']?.toString() ?? ''));
             final qs = b['questions'];
-            if (qs is List) for (final q in qs.whereType<Map>()) {
+            if (qs is List) for (final rawQuestion in qs.whereType<Map>()) {
               number++;
-              out.add(pw.Text('$number. ${q['text'] ?? ''}', style: pw.TextStyle(fontSize: 10, fontWeight: pw.FontWeight.bold)));
-              if (teacher && (q['correct_answer'] ?? '').toString().isNotEmpty) out.add(_small('Answer: ${q['correct_answer']}'));
-              out.add(pw.SizedBox(height: 8));
+              final question = Map<String, dynamic>.from(rawQuestion);
+              question['stem'] = question['text'] ?? question['stem'] ?? '';
+              out.addAll(_question(question, number, teacher));
             }
             break;
           case 'writing_task':
