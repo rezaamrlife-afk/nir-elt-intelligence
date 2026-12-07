@@ -69,7 +69,7 @@ class NirasExportService {
             out.addAll(_passage(b['title']?.toString() ?? '', b['text']?.toString() ?? ''));
             break;
           case 'reading_task':
-            out.addAll(_passage(b['title']?.toString() ?? '', b['passage']?.toString() ?? ''));
+            out.addAll(_passage(b['title']?.toString() ?? '', b['passage']?.toString() ?? '', numberParagraphs: b['para_numbers'] == true));
             final qs = b['questions'];
             if (qs is List) for (final rawQuestion in qs.whereType<Map>()) {
               number++;
@@ -97,11 +97,24 @@ class NirasExportService {
     return out;
   }
 
-  List<pw.Widget> _passage(String title, String text) => [
-    if (title.trim().isNotEmpty) pw.Text(title, style: pw.TextStyle(fontSize: 12, fontWeight: pw.FontWeight.bold)),
-    if (text.trim().isNotEmpty) pw.Padding(padding: const pw.EdgeInsets.only(top: 5, bottom: 10),
-      child: pw.Text(text, style: const pw.TextStyle(fontSize: 10, lineSpacing: 3))),
-  ];
+  String _formatPassage(String text, bool numbered) {
+    if (!numbered) return text;
+    final paragraphs = text.split(RegExp(r'\n\s*\n')).where((p) => p.trim().isNotEmpty).toList();
+    return paragraphs.asMap().entries.map((entry) {
+      final index = entry.key;
+      final label = index < 26 ? String.fromCharCode(65 + index) : (index + 1).toString();
+      return '$label. ${entry.value.trim()}';
+    }).join('\n\n');
+  }
+
+  List<pw.Widget> _passage(String title, String text, {bool numberParagraphs = false}) {
+    final formatted = _formatPassage(text, numberParagraphs);
+    return [
+      if (title.trim().isNotEmpty) pw.Text(title, style: pw.TextStyle(fontSize: 12, fontWeight: pw.FontWeight.bold)),
+      if (formatted.trim().isNotEmpty) pw.Padding(padding: const pw.EdgeInsets.only(top: 5, bottom: 10),
+        child: pw.Text(formatted, style: const pw.TextStyle(fontSize: 10, lineSpacing: 3))),
+    ];
+  }
 
   List<pw.Widget> _question(Map<String, dynamic> q, int number, bool teacher) {
     final out = <pw.Widget>[
@@ -219,7 +232,7 @@ class NirasExportService {
             add((b['text'] ?? '').toString()); break;
           case 'reading_task':
             if ((b['title'] ?? '').toString().isNotEmpty) add(b['title'].toString(), style: 'Heading2');
-            add((b['passage'] ?? '').toString());
+            add(_formatPassage((b['passage'] ?? '').toString(), b['para_numbers'] == true));
             final qs = b['questions'];
             if (qs is List) for (final rawQuestion in qs.whereType<Map>()) {
               number++;
