@@ -4,6 +4,8 @@ import 'package:flutter_localizations/flutter_localizations.dart';
 import 'services/nir_cloud_service.dart';
 
 import 'core/app_state.dart';
+import 'core/recovery_url.dart';
+import 'services/niras_service.dart';
 import 'core/l10n.dart';
 import 'core/sync_banner.dart';
 import 'core/theme.dart';
@@ -16,7 +18,10 @@ Future<void> main() async {
   } catch (_) {
     // Cloud auth is optional: the app must remain usable with local storage.
   }
+  final passwordRecovery = await NirasService.instance.initializePasswordRecovery(Uri.base);
+  if (passwordRecovery) clearRecoveryFragment();
   final state = await AppState.load();
+  if (passwordRecovery) state.setSection(Section.niras);
   state.initWebSync();
   runApp(AppScope(notifier: state, child: const NirApp()));
 }

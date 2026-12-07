@@ -9,6 +9,7 @@ class ModuleLoginGate extends StatefulWidget {
     required this.onSignUp,
     required this.onResetPassword,
     this.onAuthenticated,
+    this.requirePasswordConfirmation = false,
   });
 
   final String module;
@@ -17,6 +18,7 @@ class ModuleLoginGate extends StatefulWidget {
   final Future<void> Function(String email, String password, String name) onSignUp;
   final Future<void> Function(String email) onResetPassword;
   final VoidCallback? onAuthenticated;
+  final bool requirePasswordConfirmation;
 
   @override
   State<ModuleLoginGate> createState() => _ModuleLoginGateState();
@@ -25,6 +27,7 @@ class ModuleLoginGate extends StatefulWidget {
 class _ModuleLoginGateState extends State<ModuleLoginGate> {
   final _email = TextEditingController();
   final _password = TextEditingController();
+  final _confirmPassword = TextEditingController();
   final _name = TextEditingController();
   bool _create = false, _reset = false, _busy = false, _showPassword = false;
   String? _error, _message;
@@ -33,12 +36,17 @@ class _ModuleLoginGateState extends State<ModuleLoginGate> {
   void dispose() {
     _email.dispose();
     _password.dispose();
+    _confirmPassword.dispose();
     _name.dispose();
     super.dispose();
   }
 
   Future<void> _submit() async {
     if (_busy) return;
+    if (_create && widget.requirePasswordConfirmation && _password.text != _confirmPassword.text) {
+      setState(() { _error = 'Passwords do not match.'; _message = null; });
+      return;
+    }
     setState(() { _busy = true; _error = null; _message = null; });
     try {
       if (_reset) {
@@ -89,12 +97,19 @@ class _ModuleLoginGateState extends State<ModuleLoginGate> {
                   if (!_reset) ...[
                     const SizedBox(height: 12),
                     TextField(controller: _password, obscureText: !_showPassword,
-                      textInputAction: TextInputAction.done, onSubmitted: (_) => _submit(),
+                      textInputAction: widget.requirePasswordConfirmation && _create ? TextInputAction.next : TextInputAction.done,
+                      onSubmitted: (_) { if (!widget.requirePasswordConfirmation || !_create) _submit(); },
                       decoration: InputDecoration(labelText: 'Password', suffixIcon: IconButton(
                         tooltip: _showPassword ? 'Hide password' : 'Show password',
                         onPressed: () => setState(() => _showPassword = !_showPassword),
                         icon: Icon(_showPassword ? Icons.visibility_off_outlined : Icons.visibility_outlined),
                       ))),
+                    if (_create && widget.requirePasswordConfirmation) ...[
+                      const SizedBox(height: 12),
+                      TextField(controller: _confirmPassword, obscureText: !_showPassword,
+                        textInputAction: TextInputAction.done, onSubmitted: (_) => _submit(),
+                        decoration: const InputDecoration(labelText: 'Confirm password')),
+                    ],
                   ],
                   const SizedBox(height: 16),
                   FilledButton(

@@ -17,6 +17,11 @@ class NirasService {
   Map<String, dynamic>? _session;
   bool _ready = false;
   Future<void>? _initializing;
+  bool _passwordRecoveryPending = false;
+  String? _passwordRecoveryError;
+
+  bool get isPasswordRecoveryPending => _passwordRecoveryPending;
+  String? get passwordRecoveryError => _passwordRecoveryError;
 
   Map<String, dynamic>? get user => _session?['user'] is Map
       ? Map<String, dynamic>.from(_session!['user'] as Map)
@@ -60,13 +65,82 @@ class NirasService {
         ...?extra,
       };
 
+  Future<http.Response> _authCall(Future<http.Response> Function() request) async {
+    try {
+      return await request().timeout(const Duration(seconds: 20));
+    } on TimeoutException {
+      throw Exception('NIRAS authentication timed out. Please try again.');
+    } on http.ClientException {
+      throw Exception('Could not connect to NIRAS authentication. Check your connection and try again.');
+    }
+  }
+
+  static Map<String, String> parseRecoveryFragment(String fragment) {
+    if (fragment.isEmpty) return {};
+    try { return Uri.splitQueryString(fragment); } catch (_) { return {}; }
+  }
+
+  Future<bool> initializePasswordRecovery(Uri uri) async {
+    final params = parseRecoveryFragment(uri.fragment);
+    final isRecovery = params['type'] == 'recovery' || uri.queryParameters['niras_recovery'] == '1';
+    if (!isRecovery) return false;
+    _passwordRecoveryPending = true;
+    _passwordRecoveryError = null;
+    await initialize();
+    final providerError = params['error_description'] ?? params['error'];
+    if (providerError != null && providerError.isNotEmpty) {
+      _passwordRecoveryError = providerError;
+      return true;
+    }
+    final accessToken = params['access_token'];
+    if (accessToken == null || accessToken.isEmpty) {
+      _passwordRecoveryError = 'This password reset link is invalid or expired. Request a new link.';
+      return true;
+    }
+    try {
+      final response = await _authCall(() => _http.get(
+        Uri.parse(supabaseUrl + '/auth/v1/user'),
+        headers: {'apikey': anonKey, 'Authorization': 'Bearer ' + accessToken, 'Content-Type': 'application/json'},
+      ));
+      final userData = _decodeResponse(response);
+      if (response.statusCode < 200 || response.statusCode >= 300 || userData['id'] == null) {
+        throw Exception(_authMessage(userData, response.statusCode));
+      }
+      await _saveSession({
+        'access_token': accessToken,
+        'refresh_token': params['refresh_token'] ?? '',
+        'expires_in': params['expires_in'] ?? '3600',
+        'user': userData,
+      });
+    } catch (error) {
+      _passwordRecoveryError = error.toString().replaceFirst('Exception: ', '');
+    }
+    return true;
+  }
+
+  Future<void> completePasswordRecovery(String password) async {
+    if (!_passwordRecoveryPending || _passwordRecoveryError != null || !isSignedIn) {
+      throw Exception('This password reset link is no longer valid. Request a new one.');
+    }
+    await updatePassword(password);
+    await _clearSession();
+    _passwordRecoveryPending = false;
+    _passwordRecoveryError = null;
+  }
+
+  Future<void> cancelPasswordRecovery() async {
+    await _clearSession();
+    _passwordRecoveryPending = false;
+    _passwordRecoveryError = null;
+  }
+
   Future<Map<String, dynamic>> signIn(String email, String password) async {
     await initialize();
-    final response = await _http.post(
-      Uri.parse('$supabaseUrl/auth/v1/token?grant_type=password'),
+    final response = await _authCall(() => _http.post(
+      Uri.parse(supabaseUrl + '/auth/v1/token?grant_type=password'),
       headers: _headers(authenticated: false),
       body: jsonEncode({'email': email.trim(), 'password': password}),
-    );
+    ));
     final data = _decodeResponse(response);
     if (response.statusCode < 200 || response.statusCode >= 300 || data['access_token'] == null) {
       throw Exception(_authMessage(data, response.statusCode));
@@ -77,11 +151,11 @@ class NirasService {
 
   Future<Map<String, dynamic>> signUp(String email, String password, String name) async {
     await initialize();
-    final response = await _http.post(
-      Uri.parse('$supabaseUrl/auth/v1/signup'),
+    final response = await _authCall(() => _http.post(
+      Uri.parse(supabaseUrl + '/auth/v1/signup'),
       headers: _headers(authenticated: false),
       body: jsonEncode({'email': email.trim(), 'password': password, 'data': {'full_name': name.trim()}}),
-    );
+    ));
     final data = _decodeResponse(response);
     if (response.statusCode < 200 || response.statusCode >= 300) {
       throw Exception(_authMessage(data, response.statusCode));
@@ -91,23 +165,23 @@ class NirasService {
   }
 
   Future<void> sendPasswordReset(String email) async {
-    const redirect = 'https://niras-nir-academy-ai.vercel.app';
-    final response = await _http.post(
-      Uri.parse('$supabaseUrl/auth/v1/recover?redirect_to=${Uri.encodeComponent(redirect)}'),
+    const redirect = 'https://nir-elt-intelligence.vercel.app/?niras_recovery=1';
+    final response = await _authCall(() => _http.post(
+      Uri.parse(supabaseUrl + '/auth/v1/recover?redirect_to=' + Uri.encodeComponent(redirect)),
       headers: _headers(authenticated: false),
       body: jsonEncode({'email': email.trim()}),
-    );
+    ));
     if (response.statusCode < 200 || response.statusCode >= 300) {
       throw Exception(_authMessage(_decodeResponse(response), response.statusCode));
     }
   }
 
   Future<void> updatePassword(String password) async {
-    final response = await _http.put(
-      Uri.parse('$supabaseUrl/auth/v1/user'),
+    final response = await _authCall(() => _http.put(
+      Uri.parse(supabaseUrl + '/auth/v1/user'),
       headers: _headers(),
       body: jsonEncode({'password': password}),
-    );
+    ));
     if (response.statusCode < 200 || response.statusCode >= 300) {
       throw Exception(_authMessage(_decodeResponse(response), response.statusCode));
     }
