@@ -2,7 +2,7 @@ name: Build NIR Intelligence
 
 on:
   push:
-    branches: [main, integrate-niras-original-workspace, feature/niron-parity-phase1, integrate/nirve-native-workspace, feature/nirve-original-parity, feat/niron-native-parity-completion]
+    branches: [main, integrate-niras-original-workspace, feature/niron-parity-phase1, integrate/nirve-native-workspace, feature/nirve-original-parity, feat/niron-native-parity-completion, feat/niras-native-flutter]
   pull_request:
     branches: [main]
   workflow_dispatch:
@@ -11,6 +11,10 @@ permissions:
   contents: read
   pages: write
   id-token: write
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.head.ref || github.ref_name }}
+  cancel-in-progress: true
 
 jobs:
   quality:
@@ -38,10 +42,10 @@ jobs:
         run: bash scripts/verify-nirvo-integration.sh
       - name: Run NIREV integration parity checks
         run: bash scripts/verify-nirev-original-parity.sh
-      - name: Test NIRAS same-origin proxy and login-first bootstrap
-        run: node --test scripts/niras-proxy.test.cjs
-      - name: Run NIRAS integration checks
-        run: bash scripts/verify-niras-integration.sh
+      - name: Test native NIRAS Groq bridge
+        run: node --test scripts/niras-groq.test.cjs
+      - name: Run native NIRAS feature parity checks
+        run: bash scripts/verify-niras-native.sh
 
   android:
     runs-on: ubuntu-latest

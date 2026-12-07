@@ -22,10 +22,12 @@ dependencies:
   speech_to_text: ^7.4.0
   audioplayers: ^6.5.1
   universal_html: ^2.2.4
-  in_app_webview_flutter: ^1.0.0
   share_plus: ^10.1.4
   cross_file: ^0.3.4+2
   file_picker: ^10.3.10
+  flutter_ocr: ^1.0.0
+  pdf_reader: ^1.1.1
+  xml: ^6.5.0
 
 dev_dependencies:
   flutter_test:
