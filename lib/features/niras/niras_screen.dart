@@ -82,7 +82,7 @@ class _NirasScreenState extends State<NirasScreen> {
       } else {
         await api.updateExam(exam);
       }
-      if (mounted) { _showMessage('Exam saved'); await _loadDashboard(); }
+      exam.updatedAt = DateTime.now();
     } catch (e) {
       if (mounted) _showMessage('Save failed: ${_message(e)}', error: true);
       rethrow;
@@ -273,8 +273,6 @@ class _NirasScreenState extends State<NirasScreen> {
           statusDetail: 'Signed in as $name',
           actions: [
             FilledButton.icon(onPressed: _newExam, icon: const Icon(Icons.add_rounded), label: const Text('New exam')),
-            OutlinedButton.icon(onPressed: _newExam, icon: const Icon(Icons.auto_awesome_rounded), label: const Text('AI question generator')),
-            OutlinedButton.icon(onPressed: _newExam, icon: const Icon(Icons.upload_file_rounded), label: const Text('Source document')),
           ],
         ),
         const SizedBox(height: 18),
