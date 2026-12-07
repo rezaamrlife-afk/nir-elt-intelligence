@@ -421,11 +421,12 @@ class NirasService {
 
   Future<List<Map<String, dynamic>>> generateFromDocument({
     required String content, required String questionType, required String difficulty, required int count,
-    int pageCount = 1, void Function(String message)? onProgress,
+    int pageCount = 1, String processingMode = 'auto', void Function(String message)? onProgress,
   }) async {
     if (content.trim().length < 80) throw Exception('The document contains too little readable text. Upload a clearer source or paste the text.');
-    final mode = content.length <= 8000 || pageCount <= 3 ? 'quick'
-        : content.length <= 50000 || pageCount <= 20 ? 'standard' : 'deep';
+    final automaticMode = content.length <= 8000 && pageCount <= 3 ? 'quick'
+        : content.length <= 50000 && pageCount <= 20 ? 'standard' : 'deep';
+    final mode = const ['quick', 'standard', 'deep'].contains(processingMode) ? processingMode : automaticMode;
     onProgress?.call('Analysing document and verifying key facts…');
     final analysis = await analyzeDocument(content);
     final started = DateTime.now();
