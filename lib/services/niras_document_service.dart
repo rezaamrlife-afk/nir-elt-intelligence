@@ -20,7 +20,7 @@ class NirasPdfAnalysis {
 
   String get fullText => pages.asMap().entries
       .where((entry) => entry.value.trim().isNotEmpty)
-      .map((entry) => 'Page \${entry.key + 1}\n\${entry.value}')
+      .map((entry) => 'Page ${entry.key + 1}\n${entry.value}')
       .join('\n\n');
 
   String textForChapters(Set<int> selected) {
@@ -96,7 +96,7 @@ class NirasDocumentService {
     final chapters = <NirasPdfChapter>[];
     if (starts.isEmpty) {
       for (var i = 0; i < pages.length; i++) {
-        chapters.add(NirasPdfChapter(title: 'Page \${i + 1}',
+        chapters.add(NirasPdfChapter(title: 'Page ${i + 1}',
             startPage: i + 1, endPage: i + 1));
       }
     } else {
@@ -116,7 +116,7 @@ class NirasDocumentService {
   String extractPdfRange(Uint8List bytes, {required int startPage, required int endPage}) {
     final document = PdfDocument.fromBytes(bytes);
     if (startPage < 1 || endPage < startPage || startPage > document.pageCount) {
-      throw RangeError('PDF page range must start within 1..\${document.pageCount} and end after its start.');
+      throw RangeError('PDF page range must start within 1..${document.pageCount} and end after its start.');
     }
     final lastPage = endPage > document.pageCount ? document.pageCount : endPage;
     final pages = <String>[];
