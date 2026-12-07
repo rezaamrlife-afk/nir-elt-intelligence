@@ -310,6 +310,16 @@ class NirasExportService {
     if (rows is List) for (final row in rows.whereType<Map>()) add('${row['name']}: ${row['score']}');
   }
 
+  Future<void> shareExtractedTextDocx(String text, {String title = 'Extracted source text'}) async {
+    if (text.trim().isEmpty) throw const FormatException('There is no extracted text to export.');
+    final exam = NirasExam(title: title, sections: [
+      {'id': 'source-text', 'title': 'Extracted source text', 'blocks': [
+        {'id': 'source-content', 'type': 'instruction', 'text': text}
+      ]}
+    ]);
+    await shareDocx(exam, teacher: false);
+  }
+
   Future<void> shareDocx(NirasExam exam, {required bool teacher}) async {
     final bytes = await buildDocx(exam, teacher: teacher);
     await Share.shareXFiles([
