@@ -10,7 +10,7 @@
       const Text('Comprehension questions',style:TextStyle(fontWeight:FontWeight.bold)),
       for(var i=0;i<qs.length;i++)...[
         Text('Question '+(i+1).toString(),style:Theme.of(context).textTheme.labelLarge),
-        question(Map<String,dynamic>.from(qs[i] as Map)..['text']=(qs[i] as Map)['text']??''),
+        question(qs[i] as Map<String,dynamic>),
         Align(alignment:Alignment.centerRight,child:TextButton.icon(
           onPressed:(){qs.removeAt(i);setB(b,'questions',qs);setState((){});},
           icon:const Icon(Icons.delete_outline),label:const Text('Remove question'))),
