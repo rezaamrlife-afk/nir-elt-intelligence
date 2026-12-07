@@ -142,9 +142,9 @@ class NirasService {
   }
 
   Future<void> cancelPasswordRecovery() async {
-    await _clearSession();
     _passwordRecoveryPending = false;
     _passwordRecoveryError = null;
+    await _clearSession();
     final prefs = await SharedPreferences.getInstance();
     await prefs.remove(_recoveryPendingKey);
   }
