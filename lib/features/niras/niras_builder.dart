@@ -163,12 +163,13 @@ class _NirasBuilderState extends State<NirasBuilder>{
   }
 
   Future<void> aiGenerator()async{
-    final topic=TextEditingController(text:exam.topic??'');String type='mixed',difficulty='medium';int count=5;bool busy=false;List<Map<String,dynamic>> result=[];
+    final topic=TextEditingController(text:exam.topic??'');String type='mixed',difficulty='medium';String targetSectionId=exam.sections.isNotEmpty?exam.sections.first['id'].toString():'';int count=5;bool busy=false;List<Map<String,dynamic>> result=[];
     await showDialog<void>(context:context,builder:(dc)=>StatefulBuilder(builder:(c,sd){
       Future<void> go()async{sd(()=>busy=true);try{result=await api.generateQuestions(topic:topic.text,questionType:type,difficulty:difficulty,count:count);sd((){});}catch(e){toast(e.toString(),error:true);}finally{sd(()=>busy=false);}}
-      void insert(){if(exam.sections.isEmpty){toast('Add a section first',error:true);return;}final a=(exam.sections.first['blocks'] as List?)??[];for(final q in result)a.add(NirasQuestionTypes.block(source:q));exam.sections.first['blocks']=a;changed();Navigator.pop(dc);}
+      void insert(){final target=exam.sections.where((s)=>s['id'].toString()==targetSectionId).firstOrNull;if(target==null){toast('Select a target section first',error:true);return;}final a=(target['blocks'] as List?)??[];for(final q in result)a.add(NirasQuestionTypes.block(source:q));target['blocks']=a;changed();Navigator.pop(dc);}
       return AlertDialog(title:const Text('AI Question Generator'),content:SizedBox(width:560,child:Column(mainAxisSize:MainAxisSize.min,children:[
         TextField(controller:topic,decoration:const InputDecoration(labelText:'Topic / passage')),
+        if(exam.sections.isNotEmpty)DropdownButtonFormField<String>(value:targetSectionId,decoration:const InputDecoration(labelText:'Insert into section'),items:exam.sections.map((s)=>DropdownMenuItem(value:s['id'].toString(),child:Text((s['title']??'Section').toString()))).toList(),onChanged:(v){if(v!=null)sd(()=>targetSectionId=v);}),
         DropdownButtonFormField<String>(value:type,items:const['mixed','mcq','true_false','short_answer','fill_blank','matching','ordering','multiple_select'].map((v)=>DropdownMenuItem(value:v,child:Text(v))).toList(),onChanged:(v){if(v!=null)sd(()=>type=v);}),
         DropdownButtonFormField<String>(value:difficulty,items:const['easy','medium','hard'].map((v)=>DropdownMenuItem(value:v,child:Text(v))).toList(),onChanged:(v){if(v!=null)sd(()=>difficulty=v);}),
         DropdownButtonFormField<int>(value:count,items:[3,5,8,10,15,20].map((v)=>DropdownMenuItem(value:v,child:Text(v.toString()))).toList(),onChanged:(v){if(v!=null)sd(()=>count=v);}),
@@ -204,14 +205,14 @@ class _NirasBuilderState extends State<NirasBuilder>{
         final v=result!;
         if(type=='reading'){
           b['title']=v['title']??'';b['passage']=v['passage']??'';
-          b['questions']=(v['questions'] as List? ?? []).whereType<Map>().map((q)=>{'id':q['id']??nirasId('rq'),...Map<String,dynamic>.from(q)}).toList();
+          b['questions']=(v['questions'] as List? ?? []).whereType<Map>().map((q)=>{...Map<String,dynamic>.from(q),'id':q['id']??nirasId('rq')}).toList();
         }else if(type=='writing'){
           b['task_type']=v['task_type']??writingTaskType;
           b['prompt']=v['prompt']??'';b['instructions']=v['instructions']??'';
           b['word_limit']=v['word_limit']??wordLimit;b['rubric_on']=rubricOn;
         }else{
           b['part']=v['part']??speakingPart;b['prompt']=v['prompt']??'';
-          b['questions']=(v['questions'] as List? ?? []).whereType<Map>().map((q)=>{'id':q['id']??nirasId('sq'),...Map<String,dynamic>.from(q)}).toList();b['timer']=v['timer']??b['timer']??0;
+          b['questions']=(v['questions'] as List? ?? []).whereType<Map>().map((q)=>{...Map<String,dynamic>.from(q),'id':q['id']??nirasId('sq')}).toList();b['timer']=v['timer']??b['timer']??0;
           b['examiner_notes']=v['examiner_notes']??b['examiner_notes']??'';
           b['rubric_on']=rubricOn;
         }
@@ -260,6 +261,7 @@ class _NirasBuilderState extends State<NirasBuilder>{
     final paste=TextEditingController();
     PlatformFile? file;
     String type='mixed',difficulty='medium',mode='auto';
+    String targetSectionId=exam.sections.isNotEmpty?exam.sections.first['id'].toString():'';
     int count=10,fromPage=1,toPage=10;
     await showDialog<void>(context:context,builder:(dc)=>StatefulBuilder(builder:(c,sd){
       Future<void> pick()async{
@@ -294,7 +296,7 @@ class _NirasBuilderState extends State<NirasBuilder>{
           setState(()=>working=true);setState(()=>progress='Analysing source document…');
           final qs=await api.generateFromDocument(content:text,questionType:type,difficulty:difficulty,count:count,processingMode:mode=='page_range'?'standard':mode,
             onProgress:(v){if(mounted)setState(()=>progress=v);});
-          if(mounted)await review(qs,sourceText:text,questionType:type,difficulty:difficulty);
+          if(mounted)await review(qs,sourceText:text,questionType:type,difficulty:difficulty,targetSectionId:targetSectionId);
         }catch(e){if(mounted)toast(e.toString(),error:true);}
         finally{if(mounted)setState(()=>working=false);setState(()=>progress=null);}
       }
@@ -303,6 +305,7 @@ class _NirasBuilderState extends State<NirasBuilder>{
           OutlinedButton.icon(onPressed:pick,icon:const Icon(Icons.attach_file),label:Text(file?.name??'Select PDF / DOCX / TXT / image')),
           if(file!=null)Text(file!.name+' · '+(file!.size/1024).toStringAsFixed(1)+' KB'),
           TextField(controller:paste,maxLines:4,decoration:const InputDecoration(labelText:'Or paste source text')),
+          if(exam.sections.isNotEmpty)DropdownButtonFormField<String>(value:targetSectionId,decoration:const InputDecoration(labelText:'Insert into section'),items:exam.sections.map((s)=>DropdownMenuItem(value:s['id'].toString(),child:Text((s['title']??'Section').toString()))).toList(),onChanged:(v){if(v!=null)sd(()=>targetSectionId=v);}),
           DropdownButtonFormField<String>(value:type,decoration:const InputDecoration(labelText:'Question type'),
             items:const['mixed','mcq','true_false','short_answer','fill_blank','matching','ordering'].map((v)=>DropdownMenuItem(value:v,child:Text(v))).toList(),
             onChanged:(v){if(v!=null)sd(()=>type=v);}),
@@ -333,7 +336,7 @@ class _NirasBuilderState extends State<NirasBuilder>{
     }));
     paste.dispose();
   }
-  Future<void> review(List<Map<String,dynamic>> generated,{required String sourceText,required String questionType,required String difficulty})async{
+  Future<void> review(List<Map<String,dynamic>> generated,{required String sourceText,required String questionType,required String difficulty,required String targetSectionId})async{
     final qs=generated.map((q)=>Map<String,dynamic>.from(q)).toList();
     final selected=<int>{...List.generate(qs.length,(i)=>i)};
     bool busy=false;
@@ -348,10 +351,11 @@ class _NirasBuilderState extends State<NirasBuilder>{
         finally{sd(()=>busy=false);}
       }
       void insert(){
-        if(exam.sections.isEmpty){toast('Add a section first',error:true);return;}
-        final a=(exam.sections.first['blocks'] as List?)??[];
+        final target=exam.sections.where((s)=>s['id'].toString()==targetSectionId).firstOrNull;
+        if(target==null){toast('Select a target section first',error:true);return;}
+        final a=(target['blocks'] as List?)??[];
         for(final i in selected.where((i)=>i>=0&&i<qs.length).toList())a.add(NirasQuestionTypes.block(source:qs[i]));
-        exam.sections.first['blocks']=a;changed();Navigator.pop(dc);
+        target['blocks']=a;changed();Navigator.pop(dc);
       }
       return AlertDialog(title:const Text('Review generated questions'),content:SizedBox(width:650,child:SingleChildScrollView(child:Column(mainAxisSize:MainAxisSize.min,children:[
         Wrap(spacing:8,children:[
