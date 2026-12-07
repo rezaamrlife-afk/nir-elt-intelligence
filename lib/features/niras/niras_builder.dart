@@ -44,12 +44,15 @@ class _NirasBuilderState extends State<NirasBuilder>{
     return Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
       DropdownButtonFormField<String>(value:NirasQuestionTypes.all.contains(type)?type:'mcq',decoration:const InputDecoration(labelText:'Question type'),
         items:NirasQuestionTypes.all.map((v)=>DropdownMenuItem(value:v,child:Text(NirasQuestionTypes.labels[v]!))).toList(),onChanged:(v){if(v!=null){setB(b,'qtype',v);setState((){});}}),
+      DropdownButtonFormField<String>(value:['easy','medium','hard'].contains(b['difficulty'])?b['difficulty']:'medium',decoration:const InputDecoration(labelText:'Difficulty'),
+        items:const['easy','medium','hard'].map((v)=>DropdownMenuItem(value:v,child:Text(v))).toList(),onChanged:(v){if(v!=null)setB(b,'difficulty',v);}),
       field('stem-'+id,'Question prompt',(b['text']??b['stem']??'').toString(),(v){setB(b,'stem',v);if(b.containsKey('text'))setB(b,'text',v);},lines:2),
       if(type=='mcq'||type=='multiple_select')...[
         for(var i=0;i<opts.length;i++)Row(children:[
           if(type=='mcq')Radio<int>(value:i,groupValue:int.tryParse((b['correct_index']??'').toString()),onChanged:(v)=>setB(b,'correct_index',v))
           else Checkbox(value:((b['correct_indices'] as List? ?? []).contains(i)),onChanged:(v){final a=List<dynamic>.from((b['correct_indices'] as List?)??[]);if(v==true)a.add(i);else a.remove(i);setB(b,'correct_indices',a);}),
           Expanded(child:field('opt-'+id+i.toString(),'Option '+String.fromCharCode(65+i),opts[i].toString(),(v){opts[i]=v;setB(b,'options',opts);})),
+          if(opts.length>2)IconButton(tooltip:'Remove option',onPressed:(){opts.removeAt(i);setB(b,'options',opts);setState((){});},icon:const Icon(Icons.close,size:18)),
         ]),
         TextButton(onPressed:(){opts.add('');setB(b,'options',opts);setState((){});},child:const Text('Add option')),
       ],
