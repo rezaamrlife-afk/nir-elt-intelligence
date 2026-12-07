@@ -85,18 +85,19 @@ class NirasService {
   Future<bool> initializePasswordRecovery(Uri uri) async {
     final params = parseRecoveryFragment(uri.fragment);
     final requested = params['type'] == 'recovery' || uri.queryParameters['niras_recovery'] == '1';
-    await initialize();
-    if (!requested && !_passwordRecoveryPending) return false;
-    if (requested) {
-      _passwordRecoveryPending = true;
-      _passwordRecoveryError = null;
-      final prefs = await SharedPreferences.getInstance();
-      await prefs.setBool(_recoveryPendingKey, true);
-    }
     if (!requested) {
+      final prefs = await SharedPreferences.getInstance();
+      _passwordRecoveryPending = prefs.getBool(_recoveryPendingKey) ?? false;
+      if (!_passwordRecoveryPending) return false;
+      await initialize();
       if (!isSignedIn) _passwordRecoveryError = 'This password reset session has expired. Request a new link.';
       return true;
     }
+    await initialize();
+    _passwordRecoveryPending = true;
+    _passwordRecoveryError = null;
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setBool(_recoveryPendingKey, true);
     final providerError = params['error_description'] ?? params['error'];
     if (providerError != null && providerError.isNotEmpty) {
       _passwordRecoveryError = providerError;
