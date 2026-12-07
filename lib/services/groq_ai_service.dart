@@ -22,7 +22,8 @@ class GroqAiService implements AiService {
 
   @override
   Future<AiReply> send(AiRequest request) async {
-    if (request.modeId == 'cefr') return _sendCefr(request);\n    if (request.modeId == 'general') return _sendGeneral(request);
+    if (request.modeId == 'cefr') return _sendCefr(request);
+    if (request.modeId == 'general') return _sendGeneral(request);
 
     final baseUrl = _baseUrl ?? NironApiService.baseUrl;
     if (baseUrl.isEmpty) {
