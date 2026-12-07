@@ -198,7 +198,7 @@ class NirasService {
   }
 
   Future<List<Map<String, dynamic>>> getExams() async {
-    final response = await _authRequest('/rest/v1/exams?select=id,title,subject,level,export_count,created_at,updated_at&order=updated_at.desc');
+    final response = await _authRequest('/rest/v1/exams?select=id,title,subject,level,export_count,created_at,updated_at,content&order=updated_at.desc');
     final data = jsonDecode(response.body);
     if (data is! List) throw const FormatException('NIRAS exam library returned an invalid response.');
     return data.whereType<Map>().map((e) => Map<String, dynamic>.from(e)).toList();
