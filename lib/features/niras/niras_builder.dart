@@ -223,6 +223,7 @@ class _NirasBuilderState extends State<NirasBuilder>{
             else{extracted=docs.extractPlainText(bytes);}
             text=[text,extracted].where((v)=>v.trim().isNotEmpty).join('\n\n');
           }
+          if(mode=='page_range'&&file==null)throw Exception('Select a PDF file to use page-range analysis.');
           if(text.length<80)throw Exception('Choose a readable source file or paste at least 80 characters.');
           setState(()=>working=true);setState(()=>progress='Analysing source document…');
           final qs=await api.generateFromDocument(content:text,questionType:type,difficulty:difficulty,count:count,processingMode:mode=='page_range'?'standard':mode,
