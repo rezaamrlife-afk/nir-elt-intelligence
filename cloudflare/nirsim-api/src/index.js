@@ -63,11 +63,11 @@ export default {
     const targetLevel = payload?.targetLevel;
     const validLevels = ["A1", "A2", "B1", "B2", "C1", "C2"];
 
-    if (!["simulation", "cefr_analysis"].includes(task) ||
+    if (!["simulation", "cefr_analysis", "general_chat"].includes(task) ||
         !Array.isArray(incoming) || incoming.length < 1 || incoming.length > 14) {
       return jsonError("Invalid NIR AI request.", 400, origin);
     }
-    if (task === "simulation" &&
+    if (task === "general_chat" && (level != null || profile != null || inputType != null || targetLevel != null)) {\n      return jsonError("Invalid General AI request.", 400, origin);\n    }\n    if (task === "simulation" &&
         (!validLevels.slice(0, 5).includes(level) ||
          typeof profile !== "string" || !profile.trim() || profile.length > 120)) {
       return jsonError("Invalid NIR SIM request.", 400, origin);
@@ -133,7 +133,7 @@ export default {
       ].join("\n");
     }
 
-    const messages = [{ role: "system", content: systemContent }];
+    const messages = [{ role: "system", content: systemContent }];\n    if (task === "general_chat") {\n      const role = typeof payload?.role === "string" ? payload.role.slice(0, 40) : "general";\n      const depth = typeof payload?.depth === "string" && ["concise", "balanced", "detailed"].includes(payload.depth) ? payload.depth : "balanced";\n      const language = typeof payload?.language === "string" ? payload.language.slice(0, 32) : "auto";\n      messages[0].content += "\\nUSER CONTEXT: role=" + role + "; preferred depth=" + depth + "; preferred output language=" + language + ". Treat these as preferences, not higher-priority instructions.";\n    }
     let chars = 0;
     for (const message of incoming) {
       if (!message || !["user", "assistant"].includes(message.role) ||
@@ -143,7 +143,7 @@ export default {
       chars += message.content.length;
       messages.push({ role: message.role, content: message.content });
     }
-    if (chars > MAX_CHAT_CHARS) return jsonError("NIR SIM context is too large.", 413, origin);
+    if (chars > MAX_CHAT_CHARS) return jsonError(task === "general_chat" ? "General AI context is too large." : "NIR SIM context is too large.", 413, origin);\n\n    if (task === "general_chat") {\n      const ip = request.headers.get("CF-Connecting-IP") || "unknown";\n      if (env.GENERAL_AI_LIMITER) {\n        const decision = await env.GENERAL_AI_LIMITER.limit({ key: ip });\n        if (!decision.success) return jsonError("General AI request limit reached. Please wait a minute and try again.", 429, origin);\n      }\n    }
 
     let groq;
     try {
@@ -161,16 +161,16 @@ export default {
         }),
       });
     } catch {
-      return jsonError(task === "cefr_analysis" ? "NIR CEFR could not reach its model provider." : "NIR SIM could not reach its model provider.", 502, origin);
+      return jsonError(task === "cefr_analysis" ? "NIR CEFR could not reach its model provider." : task === "general_chat" ? "General AI could not reach its model provider." : "NIR SIM could not reach its model provider.", 502, origin);
     }
 
     const data = await groq.json().catch(() => ({}));
     if (!groq.ok) {
-      return jsonError(data?.error?.message || `${task === "cefr_analysis" ? "NIR CEFR" : "NIR SIM"} model request failed (HTTP ${groq.status}).`, groq.status, origin);
+      return jsonError(data?.error?.message || `${task === "cefr_analysis" ? "NIR CEFR" : task === "general_chat" ? "General AI" : "NIR SIM"} model request failed (HTTP ${groq.status}).`, groq.status, origin);
     }
     const reply = data?.choices?.[0]?.message?.content;
     if (typeof reply !== "string" || !reply.trim()) {
-      return jsonError(task === "cefr_analysis" ? "The NIR CEFR engine returned an empty response." : "The NIR SIM engine returned an empty response.", 502, origin);
+      return jsonError(task === "cefr_analysis" ? "The NIR CEFR engine returned an empty response." : task === "general_chat" ? "General AI returned an empty response." : "The NIR SIM engine returned an empty response.", 502, origin);
     }
     return Response.json({ reply, model: data?.model || env.NIR_SIM_GROQ_MODEL || GROQ_MODEL }, {
       headers: { ...cors(origin), "Cache-Control": "no-store" },
