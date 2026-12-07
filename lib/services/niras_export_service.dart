@@ -146,7 +146,7 @@ class NirasExportService {
       case 'multiple_select':
         final opts = q['options']; final ids = q['correct_indices'];
         return opts is List && ids is List ? ids.whereType<num>().where((i) => i >= 0 && i < opts.length)
-          .map((i) => '${String.fromCharCode(65 + i.toInt())}. ${opts[i]}').join('; ') : '';
+          .map((i) => '${String.fromCharCode(65 + i.toInt())}. ${opts[i.toInt()]}').join('; ') : '';
       case 'matching':
         final pairs = q['pairs'];
         return pairs is List ? pairs.whereType<List>().where((p) => p.length > 1).map((p) => '${p[0]} -> ${p[1]}').join('; ') : '';
