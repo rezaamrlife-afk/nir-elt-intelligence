@@ -2,3 +2,9 @@ name = "nir-sim-api"
 main = "src/index.js"
 compatibility_date = "2026-11-30"
 workers_dev = true
+
+ 
+[[ratelimits]]
+name = "GENERAL_AI_LIMITER"
+namespace_id = "12071207"
+simple = { limit = 20, period = 60 }
