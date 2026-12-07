@@ -17,5 +17,6 @@
     "api/niras-groq.js": {
       "maxDuration": 60
     }
-  }
+  },
+  "ignoreCommand": "if [ \"$VERCEL_GIT_COMMIT_REF\" = \"feat/niras-native-flutter\" ]; then exit 0; else exit 1; fi"
 }
