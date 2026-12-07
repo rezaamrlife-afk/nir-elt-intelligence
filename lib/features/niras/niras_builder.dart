@@ -189,6 +189,7 @@ class _NirasBuilderState extends State<NirasBuilder>{
     const levels=['A1','A2','B1','B2','C1','C2','Band 5','Band 6','Band 7','Band 8'];
     await showDialog<void>(context:context,builder:(dc)=>StatefulBuilder(builder:(c,sd){
       Future<void> go()async{
+        if(examType=='Custom'&&customExam.text.trim().isEmpty){toast('Enter the custom exam name first',error:true);return;}
         sd(()=>busy=true);
         try{
           result=await api.generateSkillContent(
@@ -203,14 +204,14 @@ class _NirasBuilderState extends State<NirasBuilder>{
         final v=result!;
         if(type=='reading'){
           b['title']=v['title']??'';b['passage']=v['passage']??'';
-          b['questions']=v['questions']??[];
+          b['questions']=(v['questions'] as List? ?? []).whereType<Map>().map((q)=>{'id':q['id']??nirasId('rq'),...Map<String,dynamic>.from(q)}).toList();
         }else if(type=='writing'){
           b['task_type']=v['task_type']??writingTaskType;
           b['prompt']=v['prompt']??'';b['instructions']=v['instructions']??'';
           b['word_limit']=v['word_limit']??wordLimit;b['rubric_on']=rubricOn;
         }else{
           b['part']=v['part']??speakingPart;b['prompt']=v['prompt']??'';
-          b['questions']=v['questions']??[];b['timer']=v['timer']??b['timer']??0;
+          b['questions']=(v['questions'] as List? ?? []).whereType<Map>().map((q)=>{'id':q['id']??nirasId('sq'),...Map<String,dynamic>.from(q)}).toList();b['timer']=v['timer']??b['timer']??0;
           b['examiner_notes']=v['examiner_notes']??b['examiner_notes']??'';
           b['rubric_on']=rubricOn;
         }
