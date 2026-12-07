@@ -445,7 +445,7 @@ class NirasService {
     };
     final raw = await groqChat(
       'You are an expert ELT exam writer. Generate accurate exam questions in valid JSON only. No markdown or extra text.',
-      'Topic/Passage: "$topic"\nType: $questionType — ${typeInstructions[questionType] ?? typeInstructions['mixed']}\nDifficulty: $difficulty\nCount: $count\nReturn a JSON array. Each object must include stem, qtype, difficulty, points:1 and explanation. MCQ: options(4), correct_index; True/False: correct_answer; short_answer/fill_blank: correct_answer; matching: pairs(min 3); ordering: items(3–6); multiple_select: options and correct_indices. Never return mixed as a qtype.',
+      'Topic/Passage: "$topic"\nType: $questionType — ${typeInstructions[questionType] ?? typeInstructions['mixed']}\nDifficulty: ${difficulty == 'mixed' ? 'Mix easy (40%), medium (40%) and hard (20%) questions.' : difficulty}\nCount: $count\nReturn a JSON array. Each object must include stem, qtype, difficulty, points:1 and explanation. MCQ: options(4), correct_index; True/False: correct_answer; short_answer/fill_blank: correct_answer; matching: pairs(min 3); ordering: items(3–6); multiple_select: options and correct_indices. Never return mixed as a qtype.',
       maxTokens: 2500);
     final parsed = parseAiJson(raw);
     if (parsed is! List || parsed.isEmpty) throw const FormatException('NIRAS did not generate questions.');
@@ -479,18 +479,19 @@ class NirasService {
 
   Future<Map<String, dynamic>> generateSkillContent({
     required String skill, required String examType, required String level, required String topic,
-    String passageLength = 'medium', int questionCount = 5, String questionType = 'mixed',
-    String writingTaskType = 'task2', int wordLimit = 250, String speakingPart = 'part2',
+    String customExamType = '', String passageLength = 'medium', int questionCount = 5, String questionType = 'mixed',
+    String writingTaskType = 'task2', int wordLimit = 250, String speakingPart = 'part2', bool includeRubric = true,
   }) async {
-    final system = 'You are an expert $examType exam content creator. Generate professional, accurate exam content. Return ONLY valid JSON, no markdown, no explanation.';
+    final resolvedExamType = examType == 'Custom' && customExamType.trim().isNotEmpty ? customExamType.trim() : examType;
+    final system = 'You are an expert $resolvedExamType exam content creator. Generate professional, accurate exam content. Return ONLY valid JSON, no markdown, no explanation.';
     late String prompt;
     if (skill == 'reading') {
       final length = {'short': '150-200', 'medium': '280-320', 'long': '550-650'}[passageLength] ?? '280-320';
-      prompt = 'Create an $examType reading passage at $level level. Topic: ${topic.isEmpty ? 'choose a suitable academic topic' : topic}. Passage length: $length words. Question count: $questionCount. Question type: $questionType. Return JSON with title, passage, questions. Each question must have text, qtype, options if needed, correct_index or correct_answer.';
+      prompt = 'Create an $resolvedExamType reading passage at $level level. Topic: ${topic.isEmpty ? 'choose a suitable academic topic' : topic}. Passage length: $length words. Question count: $questionCount. Question type: $questionType. Include matching pairs when matching is selected. Return JSON with title, passage, questions. Each question must have text, qtype, options if needed, correct_index or correct_answer.';
     } else if (skill == 'writing') {
-      prompt = 'Create an $examType $writingTaskType writing task at $level level on $topic. Word limit: $wordLimit. Return JSON with task_type, prompt, instructions and word_limit.';
+      prompt = 'Create an $resolvedExamType $writingTaskType writing task at $level level on $topic. Word limit: $wordLimit. Return JSON with task_type, prompt, instructions and word_limit. ${includeRubric ? 'Include a suitable four-criterion scoring rubric.' : 'Do not include a scoring rubric.'}';
     } else {
-      prompt = 'Create an $examType speaking task for $speakingPart at $level level on $topic. Generate $questionCount main and follow-up questions. Return JSON with part, prompt, questions [{text,type}], timer and examiner_notes.';
+      prompt = 'Create an $resolvedExamType speaking task for $speakingPart at $level level on $topic. Generate $questionCount main and follow-up questions. Return JSON with part, prompt, questions [{text,type}], timer and examiner_notes. ${includeRubric ? 'Include a suitable four-criterion speaking scoring rubric.' : 'Do not include a scoring rubric.'}';
     }
     final parsed = parseAiJson(await groqChat(system, prompt, maxTokens: 2500));
     if (parsed is! Map) throw const FormatException('Skill Generator returned an invalid result.');
@@ -556,7 +557,7 @@ class NirasService {
     };
     final raw = await groqChat(
       'You are an expert academic exam designer. Generate source-grounded ELT questions. Return only valid JSON.',
-      'Create exactly $count questions from the source text below. Type: $questionType. ${types[questionType] ?? types['mixed']} Difficulty: $difficulty. Return JSON array of objects with stem, qtype, difficulty, points, explanation and appropriate answer key/options/pairs/items. Never invent facts or use outside knowledge. Every answer must be directly supported by the source. Analysis context: ${jsonEncode(analysis)}\n\nSOURCE TEXT:\n$content',
+      'Create exactly $count questions from the source text below. Type: $questionType. ${types[questionType] ?? types['mixed']} Difficulty: ${difficulty == 'mixed' ? 'Mix easy (40%), medium (40%) and hard (20%) questions.' : difficulty}. Return JSON array of objects with stem, qtype, difficulty, points, explanation and appropriate answer key/options/pairs/items. Never invent facts or use outside knowledge. Every answer must be directly supported by the source. Analysis context: ${jsonEncode(analysis)}\n\nSOURCE TEXT:\n$content',
       maxTokens: maxTokens);
     final parsed = parseAiJson(raw);
     if (parsed is! List) throw const FormatException('Document question generation returned invalid JSON.');

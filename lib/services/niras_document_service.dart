@@ -6,6 +6,42 @@ import 'package:flutter_ocr/flutter_ocr.dart';
 import 'package:pdf_reader/pdf_reader.dart';
 import 'package:xml/xml.dart';
 
+class NirasPdfChapter {
+  const NirasPdfChapter({required this.title, required this.startPage, required this.endPage});
+  final String title;
+  final int startPage;
+  final int endPage;
+}
+
+class NirasPdfAnalysis {
+  const NirasPdfAnalysis({required this.pages, required this.chapters});
+  final List<String> pages;
+  final List<NirasPdfChapter> chapters;
+
+  String get fullText => pages.asMap().entries
+      .where((entry) => entry.value.trim().isNotEmpty)
+      .map((entry) => 'Page ${entry.key + 1}\n${entry.value}')
+      .join('\n\n');
+
+  String textForChapters(Set<int> selected) {
+    final indices = selected.where((i) => i >= 0 && i < chapters.length).toList()..sort();
+    final ranges = indices.map((i) => chapters[i]).toList();
+    if (ranges.isEmpty) return '';
+    final chosen = <String>[];
+    for (final chapter in ranges) {
+      for (var page = chapter.startPage; page <= chapter.endPage; page++) {
+        final text = pages[page - 1].trim();
+        if (text.isNotEmpty) chosen.add('Page $page\n$text');
+      }
+    }
+    return chosen.join('\n\n');
+  }
+
+  int pagesForChapters(Set<int> selected) => selected
+      .where((i) => i >= 0 && i < chapters.length)
+      .fold<int>(0, (total, i) => total + chapters[i].endPage - chapters[i].startPage + 1);
+}
+
 class NirasDocumentService {
   const NirasDocumentService();
 
@@ -36,6 +72,52 @@ class NirasDocumentService {
     }
   }
 
+  NirasPdfAnalysis analyzePdf(Uint8List bytes) {
+    final document = PdfDocument.fromBytes(bytes);
+    final pages = List<String>.generate(document.pageCount,
+        (i) => document.extractText(pageNumber: i + 1).trim());
+    final headingPatterns = <RegExp>[
+      RegExp(r'^(?:CHAPTER|UNIT|SECTION|PART)\s+(?:\d+|[IVXLCDM]+)(?:\s*[:.\-–—]?\s*.*)?$', caseSensitive: false),
+      RegExp(r'^\d+\.\s+[A-Z][^\n]{3,50}$'),
+      RegExp(r'^(?:Introduction|Conclusion|Overview|Summary|Appendix)\s*:?$', caseSensitive: false),
+    ];
+    final starts = <MapEntry<int, String>>[];
+    for (var i = 0; i < pages.length; i++) {
+      final lines = pages[i].split(RegExp(r'\r?\n'))
+          .map((line) => line.trim()).where((line) => line.isNotEmpty).take(12);
+      for (final line in lines) {
+        final numberedHeading = line.startsWith(RegExp(r'^\\d+\\.'));
+        final words = line.replaceFirst(RegExp(r'^\\d+\\.\\s*'), '').split(RegExp(r'\\s+')).where((w) => w.isNotEmpty).toList();
+        final capitalizedWords = words.where((w) => w.isNotEmpty && w[0].toUpperCase() == w[0]).length;
+        final titleCase = !numberedHeading || (words.isNotEmpty && capitalizedWords / words.length >= 0.5);
+        if (line.length <= 100 && titleCase && headingPatterns.any((pattern) => pattern.hasMatch(line))) {
+          if (starts.isEmpty || starts.last.key != i + 1) {
+            starts.add(MapEntry(i + 1, line));
+          }
+          break;
+        }
+      }
+    }
+    final chapters = <NirasPdfChapter>[];
+    if (starts.isEmpty) {
+      for (var i = 0; i < pages.length; i++) {
+        chapters.add(NirasPdfChapter(title: 'Page ${i + 1}',
+            startPage: i + 1, endPage: i + 1));
+      }
+    } else {
+      if (starts.first.key > 1) {
+        chapters.add(NirasPdfChapter(title: 'Introduction / Front matter',
+            startPage: 1, endPage: starts.first.key - 1));
+      }
+      for (var i = 0; i < starts.length; i++) {
+        chapters.add(NirasPdfChapter(title: starts[i].value,
+            startPage: starts[i].key,
+            endPage: i + 1 < starts.length ? starts[i + 1].key - 1 : pages.length));
+      }
+    }
+    return NirasPdfAnalysis(pages: pages, chapters: chapters);
+  }
+
   String extractPdfRange(Uint8List bytes, {required int startPage, required int endPage}) {
     final document = PdfDocument.fromBytes(bytes);
     if (startPage < 1 || endPage < startPage || startPage > document.pageCount) {
@@ -45,9 +127,9 @@ class NirasDocumentService {
     final pages = <String>[];
     for (var page = startPage; page <= lastPage; page++) {
       final text = document.extractText(pageNumber: page).trim();
-      if (text.isNotEmpty) pages.add('Page ${page}\\n${text}');
+      if (text.isNotEmpty) pages.add('Page $page\n$text');
     }
-    final result = pages.join('\\n\\n');
+    final result = pages.join('\n\n');
     if (result.trim().isEmpty) {
       throw const FormatException('No selectable text was found in the selected PDF pages.');
     }
