@@ -362,7 +362,7 @@ class _NirasBuilderState extends State<NirasBuilder>{
             onChanged:(v)=>sd(()=>v==true?selected.add(i):selected.remove(i))),
           Row(mainAxisAlignment:MainAxisAlignment.end,children:[
             TextButton.icon(onPressed:busy?null:()=>regenerate(i),icon:const Icon(Icons.refresh),label:const Text('Regenerate')),
-            TextButton.icon(onPressed:()=>sd(()=>{qs.removeAt(i);selected.remove(i);}),icon:const Icon(Icons.delete_outline),label:const Text('Delete')),
+            TextButton.icon(onPressed:()=>sd((){qs.removeAt(i);selected.remove(i);}),icon:const Icon(Icons.delete_outline),label:const Text('Delete')),
           ]),
         ]))),
         if(busy)const LinearProgressIndicator(),
