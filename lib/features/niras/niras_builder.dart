@@ -343,6 +343,7 @@ class _NirasBuilderState extends State<NirasBuilder>{
             text=[text,extracted].where((v)=>v.trim().isNotEmpty).join('\n\n');
           }
           if(mode=='page_range'&&file==null)throw Exception('Select a PDF file to use page-range analysis.');
+          if(mode=='chapter_scope'&&(file==null||file!.extension?.toLowerCase()!='pdf'))throw Exception('Select a PDF file to use chapter / section analysis.');
           if(text.length<80)throw Exception('Choose a readable source file or paste at least 80 characters.');
           if(sourcePageCount==0&&file!=null&&file!.extension?.toLowerCase()=='pdf'&&mode!='page_range')sourcePageCount=docs.analyzePdf(file!.bytes!).pages.length;
           setState(()=>working=true);setState(()=>progress='Analysing source document…');
@@ -373,7 +374,7 @@ class _NirasBuilderState extends State<NirasBuilder>{
               DropdownMenuItem(value:'quick',child:Text('Quick')),
               DropdownMenuItem(value:'standard',child:Text('Standard')),
               DropdownMenuItem(value:'deep',child:Text('Deep')),
-              DropdownMenuItem(value:'page_range',child:Text('PDF page range')),\n              DropdownMenuItem(value:'chapter_scope',child:Text('PDF chapters / sections')),
+              DropdownMenuItem(value:'page_range',child:Text('PDF page range')),
               DropdownMenuItem(value:'chapter_scope',child:Text('PDF chapters / sections')),
             ],onChanged:(v){if(v!=null)sd(()=>mode=v);}),
           if(mode=='page_range')Row(children:[
