@@ -38,6 +38,8 @@ class NirasExportService {
         if ((exam.subject ?? '').isNotEmpty) exam.subject!,
         if ((exam.level ?? '').isNotEmpty) exam.level!,
         if ((exam.topic ?? '').isNotEmpty) exam.topic!,
+        if (exam.totalScore != null) 'Total score: ${exam.totalScore}',
+        if (exam.timeLimit != null) 'Time: ${exam.timeLimit} min',
       ].join(' | '), style: const pw.TextStyle(fontSize: 10, color: PdfColors.grey700)),
       if ((exam.bookName ?? '').isNotEmpty || (exam.unitLesson ?? '').isNotEmpty)
         pw.Text([
