@@ -213,16 +213,26 @@ class _NirasBuilderState extends State<NirasBuilder>{
   }
   Future<void> preview()async{
     String mode='student';
-    await showDialog<void>(context:context,builder:(dc)=>StatefulBuilder(builder:(c,sd)=>Dialog(child:SizedBox(width:850,height:MediaQuery.sizeOf(c).height*.85,child:Column(children:[
-      Row(children:[const Expanded(child:Text('Exam preview')),SegmentedButton<String>(segments:const[ButtonSegment(value:'student',label:Text('Student')),ButtonSegment(value:'teacher',label:Text('Teacher'))],selected:{mode},onSelectionChanged:(v)=>sd(()=>mode=v.first)),IconButton(onPressed:()=>Navigator.pop(dc),icon:const Icon(Icons.close))]),
-      Expanded(child:ListView(padding:const EdgeInsets.all(20),children:[
-        Text(exam.title,style:Theme.of(c).textTheme.headlineMedium),
-        for(final s in exam.sections)...[
-          Text((s['title']??'').toString(),style:Theme.of(c).textTheme.titleLarge),
-          for(final b in (s['blocks'] as List? ?? []).whereType<Map>())Text((b['stem']??b['passage']??b['prompt']??b['text']??'').toString()),
-        ],
+    await showDialog<void>(context:context,builder:(dc)=>StatefulBuilder(builder:(c,sd)=>Dialog(
+      child:SizedBox(width:900,height:MediaQuery.sizeOf(c).height*.9,child:Column(children:[
+        Row(children:[
+          const Expanded(child:Padding(padding:EdgeInsets.all(12),child:Text('Exam preview',style:TextStyle(fontWeight:FontWeight.bold)))),
+          SegmentedButton<String>(segments:const[
+            ButtonSegment(value:'student',label:Text('Student')),
+            ButtonSegment(value:'teacher',label:Text('Teacher key')),
+          ],selected:{mode},onSelectionChanged:(v)=>sd(()=>mode=v.first)),
+          IconButton(onPressed:()=>Navigator.pop(dc),icon:const Icon(Icons.close)),
+        ]),
+        const Divider(height:1),
+        Expanded(child:PdfPreview(
+          build:(_)=>const NirasExportService().buildPdf(exam,teacher:mode=='teacher'),
+          canChangeOrientation:false,
+          canChangePageFormat:false,
+          allowPrinting:true,
+          allowSharing:true,
+        )),
       ])),
-    ])))));
+    )));
   }
   Future<void> export()async{
     final v=await showModalBottomSheet<String>(context:context,builder:(c)=>Column(mainAxisSize:MainAxisSize.min,children:[
