@@ -325,7 +325,7 @@ class _NirasBuilderState extends State<NirasBuilder>{
     OutlinedButton.icon(onPressed:addSection,icon:const Icon(Icons.add),label:const Text('Add section')),
   ]);
   Widget section(Map<String,dynamic>s,int index){
-    final blocks=(s['blocks'] as List? ?? []).whereType<Map>().map((x)=>Map<String,dynamic>.from(x)).toList();
+    final blocks=(s['blocks'] as List? ?? []).whereType<Map<String,dynamic>>().toList();
     return Card(key:ValueKey(s['id']??index),child:Padding(padding:const EdgeInsets.all(12),child:Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
       Row(children:[
         Expanded(child:field('section-'+s['id'].toString(),'Section title',(s['title']??'').toString(),(v){s['title']=v;changed();})),
