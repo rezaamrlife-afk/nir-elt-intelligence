@@ -70,7 +70,7 @@ void main() {
       expect(xml, contains('Source passage'));
       expect(xml, contains('Write an essay'));
       expect(xml, contains('Describe a place'));
-      expect(xml, contains('Answer: Evidence'));
+      expect(xml, contains('Answer key: Evidence'));
     });
 
     test('creates a readable PDF signature for student and teacher copies', () async {
