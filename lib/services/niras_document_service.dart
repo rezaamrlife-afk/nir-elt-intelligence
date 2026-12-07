@@ -76,10 +76,11 @@ class NirasDocumentService {
     final document = PdfDocument.fromBytes(bytes);
     final pages = List<String>.generate(document.pageCount,
         (i) => document.extractText(pageNumber: i + 1).trim());
-    final heading = RegExp(
-      r'^(?:CHAPTER|UNIT|SECTION|PART)\s+(?:\d+|[IVXLCDM]+)(?:\s*[:.\-–—]?\s*.*)?$',
-      caseSensitive: false,
-    );
+    final headingPatterns = <RegExp>[
+      RegExp(r'^(?:CHAPTER|UNIT|SECTION|PART)\s+(?:\d+|[IVXLCDM]+)(?:\s*[:.\-–—]?\s*.*)?$', caseSensitive: false),
+      RegExp(r'^\d+\.\s+[A-Z][^\n]{3,50}$'),
+      RegExp(r'^(?:Introduction|Conclusion|Overview|Summary|Appendix)\s*:?$', caseSensitive: false),
+    ];
     final starts = <MapEntry<int, String>>[];
     for (var i = 0; i < pages.length; i++) {
       final lines = pages[i].split(RegExp(r'\r?\n'))
