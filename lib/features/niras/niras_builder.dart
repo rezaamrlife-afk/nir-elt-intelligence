@@ -293,7 +293,7 @@ class _NirasBuilderState extends State<NirasBuilder>{
           setState(()=>working=true);setState(()=>progress='Analysing source document…');
           final qs=await api.generateFromDocument(content:text,questionType:type,difficulty:difficulty,count:count,processingMode:mode=='page_range'?'standard':mode,
             onProgress:(v){if(mounted)setState(()=>progress=v);});
-          if(mounted)await review(qs);
+          if(mounted)await review(qs,sourceText:text,questionType:type,difficulty:difficulty);
         }catch(e){if(mounted)toast(e.toString(),error:true);}
         finally{if(mounted)setState(()=>working=false);setState(()=>progress=null);}
       }
@@ -332,13 +332,41 @@ class _NirasBuilderState extends State<NirasBuilder>{
     }));
     paste.dispose();
   }
-  Future<void> review(List<Map<String,dynamic>> qs)async{
+  Future<void> review(List<Map<String,dynamic>> generated,{required String sourceText,required String questionType,required String difficulty})async{
+    final qs=generated.map((q)=>Map<String,dynamic>.from(q)).toList();
     final selected=<int>{...List.generate(qs.length,(i)=>i)};
+    bool busy=false;
     await showDialog<void>(context:context,builder:(dc)=>StatefulBuilder(builder:(c,sd){
-      void insert(){if(exam.sections.isEmpty){toast('Add a section first',error:true);return;}final a=(exam.sections.first['blocks'] as List?)??[];for(final i in selected)a.add(NirasQuestionTypes.block(source:qs[i]));exam.sections.first['blocks']=a;changed();Navigator.pop(dc);}
-      return AlertDialog(title:const Text('Review generated questions'),content:SizedBox(width:600,child:SingleChildScrollView(child:Column(mainAxisSize:MainAxisSize.min,children:[
-        for(var i=0;i<qs.length;i++)CheckboxListTile(value:selected.contains(i),title:Text((qs[i]['stem']??'').toString()),onChanged:(v)=>sd((){if(v==true)selected.add(i);else selected.remove(i);})),
-      ]))),actions:[TextButton(onPressed:()=>Navigator.pop(dc),child:const Text('Discard')),FilledButton(onPressed:insert,child:const Text('Insert selected'))]);
+      Future<void> regenerate(int index)async{
+        sd(()=>busy=true);
+        try{
+          final replacement=await api.generateFromDocument(content:sourceText,questionType:qs[index]['qtype']?.toString()??questionType,
+            difficulty:qs[index]['difficulty']?.toString()??difficulty,count:1,processingMode:'quick');
+          if(replacement.isNotEmpty){qs[index]=replacement.first;sd((){});}
+        }catch(e){toast('Regeneration failed: $e',error:true);}
+        finally{sd(()=>busy=false);}
+      }
+      void insert(){
+        if(exam.sections.isEmpty){toast('Add a section first',error:true);return;}
+        final a=(exam.sections.first['blocks'] as List?)??[];
+        for(final i in selected.where((i)=>i>=0&&i<qs.length).toList())a.add(NirasQuestionTypes.block(source:qs[i]));
+        exam.sections.first['blocks']=a;changed();Navigator.pop(dc);
+      }
+      return AlertDialog(title:const Text('Review generated questions'),content:SizedBox(width:650,child:SingleChildScrollView(child:Column(mainAxisSize:MainAxisSize.min,children:[
+        Wrap(spacing:8,children:[
+          TextButton(onPressed:()=>sd(()=>selected.addAll(List.generate(qs.length,(i)=>i))),child:const Text('Select all')),
+          TextButton(onPressed:()=>sd(selected.clear),child:const Text('Select none')),
+        ]),
+        for(var i=0;i<qs.length;i++)Card(child:Padding(padding:const EdgeInsets.all(8),child:Column(children:[
+          CheckboxListTile(dense:true,value:selected.contains(i),title:Text('Q${i+1} · ${qs[i]['qtype']??'question'}'),subtitle:Text((qs[i]['stem']??'').toString()),
+            onChanged:(v)=>sd(()=>v==true?selected.add(i):selected.remove(i))),
+          Row(mainAxisAlignment:MainAxisAlignment.end,children:[
+            TextButton.icon(onPressed:busy?null:()=>regenerate(i),icon:const Icon(Icons.refresh),label:const Text('Regenerate')),
+            TextButton.icon(onPressed:()=>sd(()=>{qs.removeAt(i);selected.remove(i);}),icon:const Icon(Icons.delete_outline),label:const Text('Delete')),
+          ]),
+        ]))),
+        if(busy)const LinearProgressIndicator(),
+      ]))),actions:[TextButton(onPressed:()=>Navigator.pop(dc),child:const Text('Discard')),FilledButton(onPressed:selected.isEmpty?null:insert,child:Text('Insert selected (${selected.length})'))]);
     }));
   }
   Future<void> preview()async{
