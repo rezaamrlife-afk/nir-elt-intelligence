@@ -1,3 +1,39 @@
+  Widget speaking(Map<String,dynamic>b){
+    final qs=List<dynamic>.from((b['questions'] as List?)??[]);
+    return Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
+      DropdownButtonFormField<String>(value:['part1','part2','part3','custom'].contains(b['part'])?b['part']:'part2',
+        decoration:const InputDecoration(labelText:'Speaking part'),
+        items:const['part1','part2','part3','custom'].map((v)=>DropdownMenuItem(value:v,child:Text(v))).toList(),
+        onChanged:(v){if(v!=null)setB(b,'part',v);}),
+      field('sp-'+b['id'].toString(),'Speaking prompt',(b['prompt']??'').toString(),(v)=>setB(b,'prompt',v),lines:3),
+      field('timer-'+b['id'].toString(),'Timer seconds',(b['timer']??0).toString(),(v)=>setB(b,'timer',int.tryParse(v)??0)),
+      for(var i=0;i<qs.length;i++)Row(children:[
+        Expanded(child:field('sq-'+b['id'].toString()+i.toString(),'Question '+(i+1).toString(),(qs[i] as Map)['text']?.toString()??'',
+          (v){(qs[i] as Map)['text']=v;setB(b,'questions',qs);})),
+        SizedBox(width:125,child:DropdownButtonFormField<String>(
+          value:(qs[i] as Map)['type']=='followup'?'followup':'main',
+          decoration:const InputDecoration(isDense:true),
+          items:const[DropdownMenuItem(value:'main',child:Text('Main')),DropdownMenuItem(value:'followup',child:Text('Follow-up'))],
+          onChanged:(v){if(v!=null){(qs[i] as Map)['type']=v;setB(b,'questions',qs);}})),
+      ]),
+      TextButton.icon(onPressed:(){qs.add({'id':nirasId('sq'),'text':'','type':'main'});setB(b,'questions',qs);setState((){});},
+        icon:const Icon(Icons.add),label:const Text('Add speaking question')),
+      field('examiner-'+b['id'].toString(),'Examiner notes',(b['examiner_notes']??'').toString(),(v)=>setB(b,'examiner_notes',v),lines:2),
+      SwitchListTile(title:const Text('Include rubric'),value:b['rubric_on']==true,onChanged:(v)=>setB(b,'rubric_on',v)),
+      if(b['rubric_on']==true)rubricEditor(b),
+      FilledButton.tonal(onPressed:()=>skill('speaking',b),child:const Text('AI generate speaking')),
+    ]);
+  }
+  Widget rubricEditor(Map<String,dynamic>b){
+    final rows=List<dynamic>.from((b['rubric'] as List?)??[]);
+    return Column(children:[
+      for(var i=0;i<rows.length;i++)Row(children:[
+        Expanded(child:Text((rows[i] as Map)['name'].toString())),
+        SizedBox(width:90,child:field('rubric-'+b['id'].toString()+i.toString(),'Score',(rows[i] as Map)['score'].toString(),
+          (v){(rows[i] as Map)['score']=int.tryParse(v)??0;setB(b,'rubric',rows);})),
+      ]),
+    ]);
+  }
   Widget reading(Map<String,dynamic>b){
     final qs=List<dynamic>.from((b['questions'] as List?)??[]);
     return Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
@@ -81,6 +117,7 @@ class _NirasBuilderState extends State<NirasBuilder>{
       if(type=='matching')field('pairs-'+id,'Pairs (one pair per line: item -> match)',((b['pairs'] as List? ?? []).map((p)=>(p as List).join(' -> ')).join('\n')),(v)=>setB(b,'pairs',parsePairs(v)),lines:3),
       if(type=='ordering')field('items-'+id,'Items in correct order (one per line)',((b['items'] as List? ?? []).join('\n')),(v)=>setB(b,'items',parseItems(v)),lines:3),
       field('points-'+id,'Points',(b['points']??1).toString(),(v)=>setB(b,'points',int.tryParse(v)??1)),
+      DropdownButtonFormField<String>(value:['','easy','medium','hard'].contains(b['difficulty'])?(b['difficulty']??'') as String:'',decoration:const InputDecoration(labelText:'Difficulty'),items:const[DropdownMenuItem(value:'',child:Text('Not set')),DropdownMenuItem(value:'easy',child:Text('Easy')),DropdownMenuItem(value:'medium',child:Text('Medium')),DropdownMenuItem(value:'hard',child:Text('Hard'))],onChanged:(v){if(v!=null)setB(b,'difficulty',v);}),
       field('explain-'+id,'Explanation',(b['explanation']??'').toString(),(v)=>setB(b,'explanation',v),lines:2),
     ]);
   }
