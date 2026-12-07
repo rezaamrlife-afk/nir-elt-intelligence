@@ -23,6 +23,7 @@ class GroqAiService implements AiService {
   @override
   Future<AiReply> send(AiRequest request) async {
     if (request.modeId == 'cefr') return _sendCefr(request);
+    if (request.modeId == 'general') return _sendGeneral(request);
 
     final baseUrl = _baseUrl ?? NironApiService.baseUrl;
     if (baseUrl.isEmpty) {
@@ -98,6 +99,43 @@ class GroqAiService implements AiService {
     return AiReply(text: answer, prototype: false);
   }
 
+
+
+  Future<AiReply> _sendGeneral(AiRequest request) async {
+    final recent = request.history
+        .where((m) => m.kind == MsgKind.user || m.kind == MsgKind.assistant)
+        .toList()
+        .reversed
+        .take(14)
+        .toList()
+        .reversed;
+    final messages = <Map<String, String>>[];
+    var totalChars = 0;
+    for (final message in recent) {
+      final content = message.text.trim();
+      if (content.isEmpty) continue;
+      if (totalChars + content.length > 20000) break;
+      messages.add({
+        'role': message.kind == MsgKind.user ? 'user' : 'assistant',
+        'content': content,
+      });
+      totalChars += content.length;
+    }
+    final api = NirSimApiService(client: _client);
+    try {
+      final answer = await api.generalChat(
+        messages: messages,
+        role: request.preferences['role'] ?? 'general',
+        depth: request.preferences['aiDepth'] ?? 'balanced',
+        language: request.preferences['aiLang'] == 'ui'
+            ? (request.preferences['uiLanguage'] ?? 'en')
+            : 'auto',
+      );
+      return AiReply(text: answer, prototype: false);
+    } on NirSimApiException catch (error) {
+      throw AiServiceException(error.message);
+    }
+  }
 
   Future<AiReply> _sendCefr(AiRequest request) async {
     String selected(String label) {

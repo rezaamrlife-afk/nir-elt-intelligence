@@ -220,6 +220,70 @@ class NirSimApiService {
     return reply;
   }
 
+  /// Sends General AI conversations through the dedicated NIR SIM Worker.
+  /// The Worker owns the system prompt, model and rate limit.
+  Future<String> generalChat({
+    required List<Map<String, String>> messages,
+    String role = 'general',
+    String depth = 'balanced',
+    String language = 'auto',
+  }) async {
+    if (messages.isEmpty || messages.length > 14) {
+      throw const NirSimApiException('The General AI conversation is invalid.');
+    }
+    var chars = 0;
+    for (final message in messages) {
+      if (!const {'user', 'assistant'}.contains(message['role']) ||
+          (message['content'] ?? '').trim().isEmpty) {
+        throw const NirSimApiException('The General AI message format is invalid.');
+      }
+      chars += message['content']!.length;
+    }
+    if (chars > 20000) {
+      throw const NirSimApiException('The General AI conversation is too long.');
+    }
+    final baseUrl = _configuredBaseUrl.trim();
+    if (baseUrl.isEmpty) {
+      throw const NirSimApiException('The NIR SIM API endpoint is not configured.');
+    }
+    final uri = Uri.parse(baseUrl.replaceFirst(RegExp(r'/+$'), '') + '/api/nirsim');
+    final body = jsonEncode({
+      'task': 'general_chat',
+      'role': role,
+      'depth': depth,
+      'language': language,
+      'messages': messages,
+    });
+    final headers = <String, String>{
+      'Content-Type': 'application/json',
+      'Accept': 'application/json',
+    };
+    if (!kIsWeb) headers['Origin'] = 'https://nir-elt-intelligence.vercel.app';
+    http.Response response;
+    try {
+      response = await _client.post(uri, headers: headers, body: body)
+          .timeout(const Duration(seconds: 75));
+    } on Exception {
+      throw const NirSimApiException('Could not connect to General AI. Check your connection and try again.');
+    }
+    Map<String, dynamic> data;
+    try {
+      final decoded = jsonDecode(response.body);
+      if (decoded is! Map) throw const FormatException();
+      data = Map<String, dynamic>.from(decoded);
+    } on FormatException {
+      throw NirSimApiException('General AI returned an unreadable response (HTTP ${response.statusCode}).');
+    }
+    if (response.statusCode < 200 || response.statusCode >= 300) {
+      throw NirSimApiException(data['error']?.toString() ?? 'General AI request failed (HTTP ${response.statusCode}).');
+    }
+    final reply = data['reply']?.toString().trim() ?? '';
+    if (reply.isEmpty) {
+      throw const NirSimApiException('General AI returned an empty response.');
+    }
+    return reply;
+  }
+
   void dispose() => _client.close();
 }
 
