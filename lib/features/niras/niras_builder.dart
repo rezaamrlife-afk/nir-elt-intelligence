@@ -194,7 +194,7 @@ class _NirasBuilderState extends State<NirasBuilder>{
     final paste=TextEditingController();
     PlatformFile? file;
     String type='mixed',difficulty='medium',mode='auto';
-    int count=10;
+    int count=10,fromPage=1,toPage=10;
     await showDialog<void>(context:context,builder:(dc)=>StatefulBuilder(builder:(c,sd){
       Future<void> pick()async{
         final r=await FilePicker.platform.pickFiles(type:FileType.custom,
@@ -210,20 +210,22 @@ class _NirasBuilderState extends State<NirasBuilder>{
             if(bytes==null)throw Exception('The selected file could not be read.');
             final ext=(file!.extension??'').toLowerCase();
             String extracted;
-            if(ext=='pdf'){
+            if(ext=='pdf'&&mode=='page_range'){
+              extracted=docs.extractPdfRange(bytes,startPage:fromPage,endPage:toPage);
+            }else if(ext=='pdf'){
               final r=await showDialog<String>(context:context,barrierDismissible:false,
                 builder:(pc)=>Dialog(child:SizedBox(width:760,height:620,child:NirasPdfTextExtractionView(
                   bytes:bytes,onExtracted:(v)=>Navigator.pop(pc,v),onError:(v)=>Navigator.pop(pc,'ERR:'+v)))));
               if(r==null||r.startsWith('ERR:'))throw Exception(r??'PDF text extraction failed.');
               extracted=r;
-            }else if(ext=='docx'){extracted=await docs.extractDocx(bytes);}
+            }else if(ext=='docx'){if(mode=='page_range')throw Exception('Page-range mode is available for PDF files only.');extracted=await docs.extractDocx(bytes);}
             else if(['png','jpg','jpeg','webp'].contains(ext)){extracted=await docs.extractImage(bytes);}
             else{extracted=docs.extractPlainText(bytes);}
             text=[text,extracted].where((v)=>v.trim().isNotEmpty).join('\n\n');
           }
           if(text.length<80)throw Exception('Choose a readable source file or paste at least 80 characters.');
           setState(()=>working=true);setState(()=>progress='Analysing source document…');
-          final qs=await api.generateFromDocument(content:text,questionType:type,difficulty:difficulty,count:count,processingMode:mode,
+          final qs=await api.generateFromDocument(content:text,questionType:type,difficulty:difficulty,count:count,processingMode:mode=='page_range'?'standard':mode,
             onProgress:(v){if(mounted)setState(()=>progress=v);});
           if(mounted)await review(qs);
         }catch(e){if(mounted)toast(e.toString(),error:true);}
@@ -249,7 +251,15 @@ class _NirasBuilderState extends State<NirasBuilder>{
               DropdownMenuItem(value:'quick',child:Text('Quick')),
               DropdownMenuItem(value:'standard',child:Text('Standard')),
               DropdownMenuItem(value:'deep',child:Text('Deep')),
+              DropdownMenuItem(value:'page_range',child:Text('PDF page range')),
             ],onChanged:(v){if(v!=null)sd(()=>mode=v);}),
+          if(mode=='page_range')Row(children:[
+            Expanded(child:TextFormField(initialValue:fromPage.toString(),keyboardType:TextInputType.number,
+              decoration:const InputDecoration(labelText:'From page'),onChanged:(v)=>fromPage=int.tryParse(v)??1)),
+            const SizedBox(width:12),
+            Expanded(child:TextFormField(initialValue:toPage.toString(),keyboardType:TextInputType.number,
+              decoration:const InputDecoration(labelText:'To page'),onChanged:(v)=>toPage=int.tryParse(v)??10)),
+          ]),
         ]))),
         actions:[TextButton(onPressed:()=>Navigator.pop(dc),child:const Text('Cancel')),
           FilledButton(onPressed:go,child:const Text('Analyse & generate'))]);
