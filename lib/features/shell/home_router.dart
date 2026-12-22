@@ -29,23 +29,25 @@ class HomeRouter extends StatelessWidget {
     final requiresGeneralAccount = s == Section.chat ||
         s == Section.history || s == Section.profile || s == Section.settings;
     if (requiresGeneralAccount && NirCloudService.instance.currentUser == null) {
-      return ShellScaffold(
-        title: 'NIR Intelligence',
-        body: ModuleLoginGate(
-          module: 'NIR Intelligence',
-          description: 'Sign in to your NIR Intelligence account to access General AI, chat history, profile and settings.',
-          onSignIn: (email, password) => NirCloudService.instance.signIn(email, password),
-          onSignUp: (email, password, name) async {
-            await NirCloudService.instance.signUp(email, password, displayName: name);
-            if (NirCloudService.instance.currentUser == null) {
-              throw Exception('Check your email to confirm your NIR Intelligence account, then sign in.');
-            }
-          },
-          onResetPassword: (email) async {
-            await NirCloudService.instance.initialize();
-            await NirCloudService.instance.client.auth.resetPasswordForEmail(email);
-          },
-          onAuthenticated: () => app.setSection(app.section),
+      return SelectionArea(
+        child: ShellScaffold(
+          title: 'NIR Intelligence',
+          body: ModuleLoginGate(
+            module: 'NIR Intelligence',
+            description: 'Sign in to your NIR Intelligence account to access General AI, chat history, profile and settings.',
+            onSignIn: (email, password) => NirCloudService.instance.signIn(email, password),
+            onSignUp: (email, password, name) async {
+              await NirCloudService.instance.signUp(email, password, displayName: name);
+              if (NirCloudService.instance.currentUser == null) {
+                throw Exception('Check your email to confirm your NIR Intelligence account, then sign in.');
+              }
+            },
+            onResetPassword: (email) async {
+              await NirCloudService.instance.initialize();
+              await NirCloudService.instance.client.auth.resetPasswordForEmail(email);
+            },
+            onAuthenticated: () => app.setSection(app.section),
+          ),
         ),
       );
     }
@@ -75,12 +77,14 @@ class HomeRouter extends StatelessWidget {
     };
     final themedScreen = module == null ? screen : ModuleTheme(module: module, child: screen);
 
-    return PopScope(
-      canPop: s == Section.chat,
-      onPopInvokedWithResult: (didPop, _) {
-        if (!didPop) app.setSection(Section.chat);
-      },
-      child: KeyedSubtree(key: ValueKey(s), child: themedScreen),
+    return SelectionArea(
+      child: PopScope(
+        canPop: s == Section.chat,
+        onPopInvokedWithResult: (didPop, _) {
+          if (!didPop) app.setSection(Section.chat);
+        },
+        child: KeyedSubtree(key: ValueKey(s), child: themedScreen),
+      ),
     );
   }
 }

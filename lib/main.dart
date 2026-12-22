@@ -55,7 +55,7 @@ class NirApp extends StatelessWidget {
           child: Column(
             children: [
               const SyncBanner(),
-              Expanded(child: SelectionArea(child: child!)),
+              Expanded(child: child!),
             ],
           ),
         );

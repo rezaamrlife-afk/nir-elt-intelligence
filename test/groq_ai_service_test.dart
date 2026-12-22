@@ -86,11 +86,13 @@ void main() {
     final service = GroqAiService(client: client, baseUrl: 'https://worker.example');
 
     await expectLater(
-      service.send(const AiRequest(
+      service.send(AiRequest(
         modeId: 'general',
         prompt: 'Hello',
         options: '',
-        history: [],
+        history: [
+          Message(id: 'user', kind: MsgKind.user, text: 'Hello'),
+        ],
       )),
       throwsA(isA<AiServiceException>().having(
         (error) => error.message,
