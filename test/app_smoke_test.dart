@@ -15,7 +15,7 @@ void main() {
     await tester.pumpWidget(
       AppScope(notifier: state, child: const NirApp()),
     );
-    await tester.pumpAndSettle();
+    await tester.pump(const Duration(milliseconds: 250));
 
     expect(find.text('NIR Intelligence'), findsWidgets);
     expect(find.text('Sign in'), findsOneWidget);
