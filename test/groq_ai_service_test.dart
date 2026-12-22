@@ -90,7 +90,9 @@ void main() {
         modeId: 'general',
         prompt: 'Hello',
         options: '',
-        history: [],
+        history: [
+          Message(id: 'user', kind: MsgKind.user, text: 'Hello'),
+        ],
       )),
       throwsA(isA<AiServiceException>().having(
         (error) => error.message,
